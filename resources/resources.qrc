@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="field_background.png">field_background.png</file>
+        <file alias="field_background.jpg">field_background.jpg</file>
+    </qresource>
+</RCC>
