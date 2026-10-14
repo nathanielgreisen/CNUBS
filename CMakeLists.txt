@@ -119,6 +119,15 @@ if(Qt6_FOUND)
         Qt6::Core
         Qt6::Gui
     )
+
+    if(APPLE)
+        add_custom_target(bundle_dmg
+            COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/scripts/deploy_mac.sh"
+            DEPENDS CNUBSPathEditor
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            COMMENT "Deploying standalone macOS application bundle and creating DMG"
+        )
+    endif()
 else()
     message(STATUS "Qt 6 not found in default search paths.")
     message(STATUS "To build the GUI application, install Qt 6 (e.g., 'brew install qt' on macOS or via Qt Installer on Windows) and set CMAKE_PREFIX_PATH.")
