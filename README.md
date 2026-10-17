@@ -170,10 +170,19 @@ To create a standalone macOS `.app` bundle with all required Qt frameworks:
   ```
 
 #### 2. Configure with CMake
-Open **x64 Native Tools Command Prompt for VS 2022**:
+For a **vcpkg** installation, use PowerShell and the vcpkg CMake toolchain. The following finds the vcpkg installation on your `PATH` and refreshes any previous configuration that did not find Qt:
+```powershell
+$vcpkgRoot = Split-Path (Get-Command vcpkg).Source
+cmake --fresh -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$vcpkgRoot/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+```
+`--fresh` requires CMake 3.24 or newer. With older CMake versions, use a new build directory instead.
+
+For a **Qt Online Installer** installation, open **x64 Native Tools Command Prompt for VS 2022** and set the prefix to your actual Qt installation:
 ```cmd
 cmake -B build -DCMAKE_PREFIX_PATH="C:\Qt\6.6.2\msvc2019_64"
 ```
+
+Check that configuration prints `Qt 6 found: enabling GUI target 'CNUBSPathEditor'`. If Qt is not found, only the core library and tests are built; the GUI executable will not exist.
 
 #### 3. Build
 ```cmd
@@ -193,10 +202,27 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 #### 6. Deployment with `windeployqt`
+The executable needs the DLLs and Qt plugin subfolders beside it. Moving only `CNUBSPathEditor.exe` will cause missing-DLL or platform-plugin errors.
+
+For a portable **vcpkg** release with the Visual C++ runtime included, run:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy_windows.ps1
+```
+This creates `build\CNUBSPathEditor-windows-x64.zip`. Extract the ZIP in the destination folder and run the executable inside the extracted `CNUBSPathEditor` folder. Keep that whole folder together. The script requires the x64 vcpkg Release build and Visual Studio C++ redistributable files.
+
 To deploy Qt DLLs into your executable folder for distribution:
+For **vcpkg**, run in PowerShell after building:
+```powershell
+$vcpkgRoot = Split-Path (Get-Command vcpkg).Source
+& "$vcpkgRoot/installed/x64-windows/tools/Qt6/bin/windeployqt.exe" --release .\build\Release\CNUBSPathEditor.exe
+```
+
+For a **Qt Online Installer** installation:
 ```cmd
 C:\Qt\6.6.2\msvc2019_64\bin\windeployqt.exe .\build\Release\CNUBSPathEditor.exe
 ```
+
+These manual commands deploy into `build\Release`; copy that whole folder to move the application. Unlike the packaging script, manual deployment may require installing the Microsoft Visual C++ x64 Redistributable on the destination computer if `windeployqt` cannot locate Visual Studio. Missing translation catalogs do not prevent this English-language application from starting. The Direct3D 12 compiler warning does not affect the application's Qt Widgets graphics view.
 
 ---
 
