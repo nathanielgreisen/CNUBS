@@ -4,6 +4,10 @@
 #include <QColor>
 #include "gui/MainWindow.hpp"
 
+#ifdef Q_OS_MACOS
+namespace cnubs { void installMacAccessibilityWorkaround(); }
+#endif
+
 static void applyDarkEngineeringTheme(QApplication& app) {
     app.setStyle(QStyleFactory::create("Fusion"));
 
@@ -29,6 +33,9 @@ static void applyDarkEngineeringTheme(QApplication& app) {
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
+#ifdef Q_OS_MACOS
+    cnubs::installMacAccessibilityWorkaround();
+#endif
 
     QApplication::setApplicationName("CNUBS Path Editor");
     QApplication::setOrganizationName("Robotics Engineering");

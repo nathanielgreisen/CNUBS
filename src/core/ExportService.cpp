@@ -2,6 +2,8 @@
 #include <sstream>
 #include <iomanip>
 #include <cctype>
+#include <stdexcept>
+#include <numbers>
 
 namespace cnubs {
 
@@ -23,13 +25,23 @@ static std::string sanitizeIdentifier(const std::string& input) {
 std::string ExportService::exportSpline(
     const std::string& splineName,
     const QuarticCNUBS& spline,
-    const ExportOptions& options
+    const ExportOptions& options,
+    const HeadingPlan* headingPlan
 ) {
     std::vector<CNUBSSample> samples;
     if (options.samplingMode == SamplingMode::ArcLength) {
         samples = spline.sampleByArcLength(options.intervals);
     } else {
         samples = spline.sampleByParameter(options.intervals);
+    }
+
+    if (headingPlan && options.includeHeading) {
+        const HeadingProfile profile(spline, *headingPlan);
+        if (!profile.valid()) throw std::invalid_argument(profile.error());
+        for (auto& sample : samples) {
+            sample.headingRad = profile.evaluate(sample.u).angle;
+            sample.headingDeg = sample.headingRad * 180.0 / std::numbers::pi;
+        }
     }
 
     switch (options.format) {

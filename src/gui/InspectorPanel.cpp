@@ -93,6 +93,7 @@ InspectorPanel::InspectorPanel(SplineDocument& doc, QWidget* parent)
 
 void InspectorPanel::refreshInspector() {
     const auto* sp = m_doc.activeSpline();
+    m_headingProfile = sp ? HeadingProfile(sp->spline, sp->headingPlan) : HeadingProfile{};
     if (!sp || !sp->spline.isValid() || !sp->visible) {
         stopPlayback();
         m_spinU->setEnabled(false);
@@ -107,7 +108,7 @@ void InspectorPanel::refreshInspector() {
     m_isUpdatingUI = true;
     m_spinU->setEnabled(true);
     m_sliderU->setEnabled(true);
-    if (m_btnPlay) m_btnPlay->setEnabled(!sp->locked);
+    if (m_btnPlay) m_btnPlay->setEnabled(!sp->locked && m_headingProfile.valid());
     m_spinU->setRange(uMin, uMax);
 
     if (m_currentU < uMin || m_currentU > uMax) {
@@ -141,7 +142,7 @@ void InspectorPanel::stopPlayback() {
 void InspectorPanel::onPlayToggled(bool checked) {
     if (checked) {
         const auto* sp = m_doc.activeSpline();
-        if (!sp || !sp->spline.isValid() || !sp->visible) {
+        if (!sp || !sp->spline.isValid() || !sp->visible || !m_headingProfile.valid()) {
             stopPlayback();
             return;
         }
@@ -254,7 +255,8 @@ void InspectorPanel::updateInspectionValues() {
     Vec2 acc = spline.derivative(m_currentU, 2);
     Vec2 jrk = spline.derivative(m_currentU, 3);
     Vec2 tan = spline.unitTangent(m_currentU);
-    double heading = spline.headingDeg(m_currentU);
+    double heading = m_headingProfile.valid()
+        ? m_headingProfile.evaluate(m_currentU).angle * 180.0 / std::acos(-1.0) : 0.0;
     double curv = spline.curvature(m_currentU);
 
     double totalLen = spline.totalArcLength(200);
@@ -266,7 +268,8 @@ void InspectorPanel::updateInspectionValues() {
     m_lblAcceleration->setText(QString("(%1, %2) in/u²").arg(acc.x, 0, 'f', 2).arg(acc.y, 0, 'f', 2));
     m_lblJerk->setText(QString("(%1, %2) in/u³").arg(jrk.x, 0, 'f', 2).arg(jrk.y, 0, 'f', 2));
     m_lblTangent->setText(QString("(%1, %2)").arg(tan.x, 0, 'f', 3).arg(tan.y, 0, 'f', 3));
-    m_lblHeading->setText(QString("%1°").arg(heading, 0, 'f', 1));
+    m_lblHeading->setText(m_headingProfile.valid() ? QString("%1°").arg(heading, 0, 'f', 1) : "Undefined");
+    m_lblHeading->setToolTip(QString::fromStdString(m_headingProfile.error()));
     m_lblCurvature->setText(QString("%1 1/in").arg(curv, 0, 'f', 5));
     m_lblArcLength->setText(QString("%1 in").arg(s, 0, 'f', 2));
     m_lblRemainingLength->setText(QString("%1 in").arg(rem, 0, 'f', 2));

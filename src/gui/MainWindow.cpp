@@ -14,6 +14,7 @@
 #include <QKeySequence>
 #include <QApplication>
 #include <QSplitter>
+#include <QTabWidget>
 
 namespace cnubs {
 
@@ -46,6 +47,7 @@ MainWindow::MainWindow(QWidget* parent)
     m_splineListPanel->refreshList();
     m_controlPointPanel->refreshPoints();
     m_knotPanel->refreshKnots();
+    m_headingPanel->refreshHeading();
     m_inspectorPanel->refreshInspector();
 }
 
@@ -161,9 +163,13 @@ void MainWindow::setupDocks() {
     m_controlPointPanel = new ControlPointPanel(m_doc, m_undoStack.get(), rightSplitter);
     rightSplitter->addWidget(makeScrollableDock(m_controlPointPanel));
 
-    // Knot Vector
-    m_knotPanel = new KnotPanel(m_doc, m_undoStack.get(), rightSplitter);
-    rightSplitter->addWidget(makeScrollableDock(m_knotPanel));
+    // Share the existing middle pane to keep the field and inspector layout intact.
+    auto* pathTabs = new QTabWidget(rightSplitter);
+    m_knotPanel = new KnotPanel(m_doc, m_undoStack.get(), pathTabs);
+    pathTabs->addTab(makeScrollableDock(m_knotPanel), "Knots");
+    m_headingPanel = new HeadingPanel(m_doc, m_undoStack.get(), pathTabs);
+    pathTabs->addTab(makeScrollableDock(m_headingPanel), "Heading");
+    rightSplitter->addWidget(pathTabs);
 
     // Inspector & Kinematics
     m_inspectorPanel = new InspectorPanel(m_doc, rightSplitter);
@@ -181,6 +187,13 @@ void MainWindow::setupDocks() {
     connect(m_controlPointPanel, &ControlPointPanel::constrainToFieldChanged, m_scene, &FieldScene::setConstrainToField);
     connect(m_knotPanel, &KnotPanel::knotDataChanged, this, &MainWindow::onSplineDataChanged);
     connect(m_inspectorPanel, &InspectorPanel::inspectorParameterChanged, this, &MainWindow::onInspectorParameterChanged);
+    connect(m_headingPanel, &HeadingPanel::inspectParameter, this, &MainWindow::onCurveClicked);
+    connect(m_headingPanel, &HeadingPanel::headingDataChanged, this, [this] {
+        m_inspectorPanel->stopPlayback();
+        m_scene->updateActiveSplineCurve();
+        m_inspectorPanel->refreshInspector();
+        m_scene->updateInspector(m_inspectorPanel->currentParameter());
+    });
 }
 
 void MainWindow::setupStatusBar() {
@@ -249,6 +262,7 @@ void MainWindow::onNewProject() {
     m_splineListPanel->refreshList();
     m_controlPointPanel->refreshPoints();
     m_knotPanel->refreshKnots();
+    m_headingPanel->refreshHeading();
     m_inspectorPanel->refreshInspector();
 }
 
@@ -268,6 +282,7 @@ void MainWindow::onOpenProject() {
         m_splineListPanel->refreshList();
         m_controlPointPanel->refreshPoints();
         m_knotPanel->refreshKnots();
+        m_headingPanel->refreshHeading();
         m_inspectorPanel->refreshInspector();
     } else {
         QMessageBox::critical(this, "Failed to Open Project", QString::fromStdString(err));
@@ -346,6 +361,7 @@ void MainWindow::onSplineListModified() {
     m_scene->rebuildScene();
     m_controlPointPanel->refreshPoints();
     m_knotPanel->refreshKnots();
+    m_headingPanel->refreshHeading();
     m_inspectorPanel->refreshInspector();
 }
 
@@ -355,6 +371,7 @@ void MainWindow::onActiveSplineChanged(int) {
     m_scene->rebuildScene();
     m_controlPointPanel->refreshPoints();
     m_knotPanel->refreshKnots();
+    m_headingPanel->refreshHeading();
     m_inspectorPanel->refreshInspector();
 }
 
@@ -369,6 +386,7 @@ void MainWindow::onSplineDataChanged() {
     m_scene->updateActiveSplineCurve();
     m_controlPointPanel->refreshPoints();
     m_knotPanel->refreshKnots();
+    m_headingPanel->refreshHeading();
     m_inspectorPanel->refreshInspector();
 }
 
@@ -389,6 +407,7 @@ void MainWindow::onControlPointMoved(int splineIndex, int pointIndex, const Vec2
             m_scene->updateActiveSplineCurve();
             m_controlPointPanel->refreshPoints();
             m_inspectorPanel->refreshInspector();
+            m_headingPanel->refreshHeading();
 
             if (finished) {
                 // Record undo command only when dragging finishes!
@@ -404,10 +423,12 @@ void MainWindow::onControlPointMoved(int splineIndex, int pointIndex, const Vec2
 void MainWindow::onCurveClicked(double u) {
     m_inspectorPanel->setParameter(u);
     m_scene->updateInspector(u);
+    m_headingPanel->setCurrentParameter(u);
 }
 
 void MainWindow::onInspectorParameterChanged(double u) {
     m_scene->updateInspector(u);
+    m_headingPanel->setCurrentParameter(u);
 }
 
 void MainWindow::onCursorPositionChanged(const Vec2& fieldPt) {

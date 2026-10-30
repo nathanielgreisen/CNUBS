@@ -2,6 +2,7 @@
 
 #include "QuarticCNUBS.hpp"
 #include "KnotGenerator.hpp"
+#include "HeadingProfile.hpp"
 #include <string>
 
 namespace cnubs {
@@ -37,6 +38,7 @@ struct SplineData {
 
     // The mathematical spline engine
     QuarticCNUBS spline;
+    HeadingPlan headingPlan;
 
     // Display options
     SplineDisplayOptions displayOptions;

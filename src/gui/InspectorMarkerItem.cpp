@@ -10,11 +10,12 @@ InspectorMarkerItem::InspectorMarkerItem(QGraphicsItem* parent)
     setZValue(20.0);
 }
 
-void InspectorMarkerItem::setSample(const Vec2& fieldPos, const Vec2& tangent, double curvature, bool inBounds) {
+void InspectorMarkerItem::setSample(const Vec2& fieldPos, const Vec2& tangent, double curvature, bool inBounds, double heading) {
     prepareGeometryChange();
     m_fieldPos = fieldPos;
     m_tangent = tangent;
     m_curvature = curvature;
+    m_heading = heading;
     m_inBounds = inBounds;
 
     Vec2 scenePos = FieldTransform::fieldToScene(fieldPos);
@@ -34,9 +35,9 @@ QRectF InspectorMarkerItem::boundingRect() const {
 void InspectorMarkerItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*) {
     painter->setRenderHint(QPainter::Antialiasing, true);
 
-    // Tangent arrow (in field coordinates, y points up; in scene, y points down)
-    if (m_showTangent && m_tangent.lengthSquared() > 0.01) {
-        Vec2 sceneTan = FieldTransform::fieldToScene(m_tangent);
+    // Robot heading arrow; curvature still uses the geometric path tangent.
+    if (m_showTangent) {
+        Vec2 sceneTan = FieldTransform::fieldToScene({std::cos(m_heading), std::sin(m_heading)});
         QPointF p0(0, 0);
         QPointF p1(sceneTan.x * 18.0, sceneTan.y * 18.0);
 

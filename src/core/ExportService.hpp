@@ -1,6 +1,7 @@
 #pragma once
 
 #include "QuarticCNUBS.hpp"
+#include "HeadingProfile.hpp"
 #include <string>
 #include <vector>
 
@@ -38,7 +39,8 @@ public:
     static std::string exportSpline(
         const std::string& splineName,
         const QuarticCNUBS& spline,
-        const ExportOptions& options
+        const ExportOptions& options,
+        const HeadingPlan* headingPlan = nullptr
     );
 
     static std::string toCSV(

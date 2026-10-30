@@ -31,7 +31,13 @@ The application is built in **C++20** with **Qt 6 Widgets**, **Qt Graphics View 
   - Interactive parameter slider and fine numerical spinner.
   - Clicking near curve snaps inspector to nearest location via coarse sampling + 1D Golden Section search.
   - Real-time display of position, derivatives, unit tangent, heading angle ($\theta$), signed curvature, and accumulated/remaining arc length.
-  - On-curve inspector marker and tangent heading vector.
+  - On-curve inspector marker and robot heading vector (independent of the geometric tangent).
+- **Heading Sections (in the existing right sidebar):**
+  - **Constant heading:** Hold the initial or inherited heading exactly.
+  - **Tangent heading:** Follow the path tangent with an optional angular offset.
+  - **Linear heading:** Interpolate heading linearly in `u` from the inherited start to a chosen end heading.
+  - **Lock heading:** Face a fixed field point while moving.
+  - Contiguous, editable `u` ranges with inherited boundary headings and undo/redo.
 - **Trajectory Sampling & Export:**
   - Export $S$ intervals $\implies S + 1$ samples (both exact endpoints included).
   - Arc-length uniform sampling (via high-resolution cumulative arc-length inversion) or parameter uniform sampling.
@@ -41,7 +47,8 @@ The application is built in **C++20** with **Qt 6 Widgets**, **Qt Graphics View 
   - Qt `QUndoStack` commands for dragging points, editing coordinates, inserting knots, adding/deleting points, and editing knots.
   - Mouse dragging records a single undo action upon mouse release.
 - **Project Save & Load:**
-  - Versioned JSON project format (`formatVersion: "1.0.0"`).
+  - Versioned JSON project format (`formatVersion: "1.1.0"`); older projects load with tangent heading.
+  - Heading sections, angles, offsets, and target coordinates are saved with each spline.
   - Dirty tracking with unsaved changes confirmation prompts.
 
 ---
@@ -225,6 +232,25 @@ C:\Qt\6.6.2\msvc2019_64\bin\windeployqt.exe .\build\Release\CNUBSPathEditor.exe
 These manual commands deploy into `build\Release`; copy that whole folder to move the application. Unlike the packaging script, manual deployment may require installing the Microsoft Visual C++ x64 Redistributable on the destination computer if `windeployqt` cannot locate Visual Studio. Missing translation catalogs do not prevent this English-language application from starting. The Direct3D 12 compiler warning does not affect the application's Qt Widgets graphics view.
 
 ---
+
+## Editing Heading
+
+Open the **Heading** tab beside **Knots** in the existing right-hand pane. Enter a value in **Split at u** and click **Split** to create a shared boundary. Select a row, choose its heading mode, and set the relevant values. **Section ends at u** moves the boundary between two sections; the next section starts there automatically. The final section always ends at the spline endpoint. Removing a section merges its range into its neighbor. Click the curve or scrub the inspector to preview the robot's heading; double-clicking a heading row inspects its start.
+
+The modes appear in this order:
+
+1. **Constant heading** holds one angle throughout its section. The first section has an editable initial heading; subsequent sections inherit the previous ending heading.
+2. **Tangent heading** follows `atan2(y'(u), x'(u))` plus **Tangent offset**.
+3. **Linear heading** uses `theta(u) = theta_start + (theta_end - theta_start) * (u - u_start) / (u_end - u_start)`. The first section's start angle is editable; later starts inherit their predecessor's endpoint so they cannot jump. Additional splits create more heading anchors.
+4. **Lock heading** follows `atan2(target_y - y(u), target_x - x(u))`. Target coordinates are fixed field inches, not relative to the robot.
+
+Angles use `0 deg = +X`, positive toward `+Y`, and shortest-angle interpolation across the wrap. Robot headings stay unwrapped internally and in exports, so a crossing of +/-180 degrees does not create a numerical jump. Geometric tangent and curvature fields remain independent of robot heading.
+
+Entering Tangent or Lock from another section uses a short, displayed transition (at most `0.05` in `u`, or one quarter of the new section). The transition matches angle and its first two derivatives before settling into exact tangent/lock following. Constant remains exactly constant, and Linear remains exactly linear in `u`. Their joins may change `d theta / du`; the profile records these boundaries as **required stops** for future time planning, and the UI identifies them. This preserves exact mode definitions without pretending that uniform-`u` preview is a physically timed robot trajectory. No TOPP-RA calculations are performed.
+
+Undefined headings (a zero tangent or a lock target on that section of the path) show a repair message and disable heading playback/export. Move the target or edit the path to resolve them. CSV, JSON, and C++ exports use the same heading evaluator as playback. You can still export geometry with the heading field unchecked.
+
+The new controls use standard Qt widgets, scrollable layouts, and UTF-8 compilation on MSVC. On macOS, the app includes a version-scoped workaround for Qt's Cocoa selected-table-cell ownership regression ([QTBUG-149612](https://codereview.qt-project.org/c/qt/qtbase/+/765434)); it keeps accessibility enabled and does not modify the system Qt installation.
 
 ## Mathematical Implementation
 

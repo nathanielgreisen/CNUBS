@@ -7,7 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Enable compiler warnings
 if(MSVC)
-    add_compile_options(/W4 /permissive-)
+    add_compile_options(/W4 /permissive- /utf-8)
 else()
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
@@ -24,6 +24,8 @@ add_library(cnubs_core STATIC
     src/core/ArcLengthTable.hpp
     src/core/ArcLengthTable.cpp
     src/core/SplineData.hpp
+    src/core/HeadingProfile.hpp
+    src/core/HeadingProfile.cpp
     src/core/SplineDocument.hpp
     src/core/SplineDocument.cpp
     src/core/ProjectSerializer.hpp
@@ -77,6 +79,8 @@ if(Qt6_FOUND)
         src/gui/KnotPanel.cpp
         src/gui/InspectorPanel.hpp
         src/gui/InspectorPanel.cpp
+        src/gui/HeadingPanel.hpp
+        src/gui/HeadingPanel.cpp
         src/gui/ExportDialog.hpp
         src/gui/ExportDialog.cpp
         src/gui/MainWindow.hpp
@@ -86,6 +90,10 @@ if(Qt6_FOUND)
     )
 
     if(APPLE)
+        enable_language(OBJCXX)
+        set(CMAKE_OBJCXX_STANDARD 20)
+        set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+        list(APPEND GUI_SOURCES src/gui/MacAccessibility.mm)
         set(BUNDLE_RESOURCES
             resources/field_background.png
             resources/field_background.jpg
@@ -120,7 +128,21 @@ if(Qt6_FOUND)
         Qt6::Gui
     )
 
+    add_executable(cnubs_heading_ui_tests
+        tests/test_heading_ui.cpp
+        src/gui/HeadingPanel.hpp src/gui/HeadingPanel.cpp
+        src/gui/InspectorPanel.hpp src/gui/InspectorPanel.cpp
+        src/gui/ExportDialog.hpp src/gui/ExportDialog.cpp
+    )
+    target_include_directories(cnubs_heading_ui_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(cnubs_heading_ui_tests PRIVATE cnubs_core Qt6::Widgets)
+    add_test(NAME cnubs_heading_ui_tests COMMAND cnubs_heading_ui_tests)
+    set_tests_properties(cnubs_heading_ui_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     if(APPLE)
+        add_executable(cnubs_mac_accessibility_tests tests/test_mac_accessibility.mm src/gui/MacAccessibility.mm)
+        target_link_libraries(cnubs_mac_accessibility_tests PRIVATE Qt6::Widgets)
+        add_test(NAME cnubs_mac_accessibility_tests COMMAND cnubs_mac_accessibility_tests)
         add_custom_target(bundle_dmg
             COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/scripts/deploy_mac.sh"
             DEPENDS CNUBSPathEditor

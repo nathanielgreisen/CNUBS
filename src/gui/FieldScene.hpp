@@ -46,6 +46,7 @@ private:
     std::vector<std::unique_ptr<SplinePathItem>> m_pathItems;
     std::vector<std::unique_ptr<ControlPointItem>> m_pointItems;
     std::unique_ptr<InspectorMarkerItem> m_inspectorMarker;
+    HeadingProfile m_headingProfile;
 
     double m_snapInterval{0.0};
     bool m_constrainToField{false};

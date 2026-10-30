@@ -12,6 +12,7 @@
 #include "ControlPointPanel.hpp"
 #include "KnotPanel.hpp"
 #include "InspectorPanel.hpp"
+#include "HeadingPanel.hpp"
 
 namespace cnubs {
 
@@ -65,6 +66,7 @@ private:
     ControlPointPanel* m_controlPointPanel{nullptr};
     KnotPanel* m_knotPanel{nullptr};
     InspectorPanel* m_inspectorPanel{nullptr};
+    HeadingPanel* m_headingPanel{nullptr};
 
     // Status bar widgets
     QLabel* m_statusCursor{nullptr};

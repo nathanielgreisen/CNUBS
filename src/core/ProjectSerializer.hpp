@@ -7,7 +7,7 @@ namespace cnubs {
 
 class ProjectSerializer {
 public:
-    static constexpr const char* CurrentFormatVersion = "1.0.0";
+    static constexpr const char* CurrentFormatVersion = "1.1.0";
 
     /**
      * @brief Serializes a SplineDocument into a formatted JSON string.

@@ -5,6 +5,8 @@
 #include <cctype>
 #include <map>
 #include <variant>
+#include <filesystem>
+#include <limits>
 
 namespace cnubs {
 
@@ -283,7 +285,7 @@ private:
 
 std::string ProjectSerializer::serializeToJson(const SplineDocument& doc) {
     std::ostringstream ss;
-    ss << std::fixed << std::setprecision(6);
+    ss << std::setprecision(17);
 
     ss << "{\n";
     ss << "  \"formatVersion\": \"" << CurrentFormatVersion << "\",\n";
@@ -308,6 +310,22 @@ std::string ProjectSerializer::serializeToJson(const SplineDocument& doc) {
         ss << "      \"polygonColor\": \"" << sp.polygonColor << "\",\n";
         ss << "      \"curveThickness\": " << sp.curveThickness << ",\n";
         ss << "      \"knotMode\": \"" << knotModeToString(sp.knotMode) << "\",\n";
+
+        ss << "      \"headingPlan\": {\n";
+        ss << "        \"initialHeadingDeg\": " << sp.headingPlan.initialHeadingDeg << ",\n";
+        ss << "        \"sections\": [\n";
+        for (size_t i = 0; i < sp.headingPlan.sections.size(); ++i) {
+            const auto& section = sp.headingPlan.sections[i];
+            ss << "          {\"endU\": " << section.endU
+               << ", \"mode\": \"" << headingModeId(section.mode)
+               << "\", \"endHeadingDeg\": " << section.endHeadingDeg
+               << ", \"targetX\": " << section.target.x
+               << ", \"targetY\": " << section.target.y
+               << ", \"tangentOffsetDeg\": " << section.tangentOffsetDeg << "}";
+            if (i + 1 < sp.headingPlan.sections.size()) ss << ",";
+            ss << "\n";
+        }
+        ss << "        ]\n      },\n";
 
         // Display options
         ss << "      \"displayOptions\": {\n";
@@ -375,8 +393,9 @@ bool ProjectSerializer::deserializeFromJson(const std::string& jsonStr, SplineDo
         return false;
     }
 
-    doc.clear();
-    doc.setProjectName(projName);
+    SplineDocument loaded;
+    loaded.clear();
+    loaded.setProjectName(projName);
 
     for (const auto& spVal : splinesArr) {
         if (!spVal.isObject()) continue;
@@ -425,22 +444,54 @@ bool ProjectSerializer::deserializeFromJson(const std::string& jsonStr, SplineDo
         sp.spline.setControlPoints(points);
         sp.spline.setKnots(knots);
 
+        // Older projects retain their original tangent heading behavior.
+        sp.headingPlan.sections.front().endU = sp.spline.domainMax();
+        if (spVal.hasKey("headingPlan")) {
+            const auto& heading = spVal["headingPlan"];
+            const double missing = std::numeric_limits<double>::quiet_NaN();
+            sp.headingPlan.initialHeadingDeg = heading["initialHeadingDeg"].asDouble(missing);
+            sp.headingPlan.sections.clear();
+            double start = sp.spline.domainMin();
+            for (const auto& value : heading["sections"].asArray()) {
+                HeadingSection section;
+                section.endU = value["endU"].asDouble(missing);
+                section.endHeadingDeg = value["endHeadingDeg"].asDouble(missing);
+                section.target = {value["targetX"].asDouble(missing), value["targetY"].asDouble(missing)};
+                section.tangentOffsetDeg = value["tangentOffsetDeg"].asDouble(0.0);
+                if (!parseHeadingMode(value["mode"].asString(), section.mode) ||
+                    !std::isfinite(section.endU) || section.endU <= start + 1e-6 ||
+                    section.endU > sp.spline.domainMax() || !std::isfinite(section.endHeadingDeg) ||
+                    !section.target.isFinite() || !std::isfinite(section.tangentOffsetDeg)) {
+                    errorMsg = "Invalid heading section in spline '" + sp.name + "'.";
+                    return false;
+                }
+                sp.headingPlan.sections.push_back(section);
+                start = section.endU;
+            }
+            if (sp.headingPlan.sections.empty() || start != sp.spline.domainMax() ||
+                !std::isfinite(sp.headingPlan.initialHeadingDeg)) {
+                errorMsg = "Heading sections must cover the entire spline u domain.";
+                return false;
+            }
+        }
+
         auto validation = sp.spline.validate();
         if (!validation.valid) {
             errorMsg = "Warning: Spline '" + sp.name + "' has invalid data: " + validation.errorMessage;
             // Still allow loading for repair/debugging
         }
 
-        doc.splines().push_back(std::move(sp));
+        loaded.splines().push_back(std::move(sp));
     }
 
-    doc.setActiveSplineIndex(activeIdx);
-    doc.setModified(false);
+    loaded.setActiveSplineIndex(activeIdx);
+    loaded.setModified(false);
+    doc = std::move(loaded);
     return true;
 }
 
 bool ProjectSerializer::saveToFile(const std::string& filePath, const SplineDocument& doc, std::string& errorMsg) {
-    std::ofstream ofs(filePath);
+    std::ofstream ofs(std::filesystem::path(std::u8string(filePath.begin(), filePath.end())));
     if (!ofs.is_open()) {
         errorMsg = "Failed to open file for writing: " + filePath;
         return false;
@@ -455,7 +506,7 @@ bool ProjectSerializer::saveToFile(const std::string& filePath, const SplineDocu
 }
 
 bool ProjectSerializer::loadFromFile(const std::string& filePath, SplineDocument& doc, std::string& errorMsg) {
-    std::ifstream ifs(filePath);
+    std::ifstream ifs(std::filesystem::path(std::u8string(filePath.begin(), filePath.end())));
     if (!ifs.is_open()) {
         errorMsg = "Failed to open file for reading: " + filePath;
         return false;

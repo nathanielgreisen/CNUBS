@@ -49,6 +49,8 @@ void FieldScene::setSelectedPointIndex(int index) {
 }
 
 void FieldScene::rebuildScene() {
+    const auto* active = m_doc.activeSpline();
+    m_headingProfile = active ? HeadingProfile(active->spline, active->headingPlan) : HeadingProfile{};
     // Clear old items (except inspector)
     for (auto& item : m_pathItems) {
         if (item) removeItem(item.get());
@@ -116,6 +118,7 @@ void FieldScene::updateActiveSplineCurve() {
     }
 
     const auto& activeSp = m_doc.splines()[activeIdx];
+    m_headingProfile = HeadingProfile(activeSp.spline, activeSp.headingPlan);
     if (!activeSp.visible) {
         rebuildScene();
         hideInspectorMarker();
@@ -151,7 +154,7 @@ void FieldScene::updateActiveSplineCurve() {
 
 void FieldScene::updateInspector(double u) {
     const auto* sp = m_doc.activeSpline();
-    if (!sp || !sp->spline.isValid() || !sp->visible) {
+    if (!sp || !sp->spline.isValid() || !sp->visible || !m_headingProfile.valid()) {
         hideInspectorMarker();
         return;
     }
@@ -161,7 +164,7 @@ void FieldScene::updateInspector(double u) {
     double curv = sp->spline.curvature(u);
     bool inBounds = FieldTransform::isWithinField(pos);
 
-    m_inspectorMarker->setSample(pos, tan, curv, inBounds);
+    m_inspectorMarker->setSample(pos, tan, curv, inBounds, m_headingProfile.evaluate(u).angle);
     m_inspectorMarker->setVisible(true);
 }
 

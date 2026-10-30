@@ -42,6 +42,7 @@ private:
     SplineDocument& m_doc;
     double m_currentU{0.0};
     bool m_isUpdatingUI{false};
+    HeadingProfile m_headingProfile;
 
     QSlider* m_sliderU{nullptr};
     QDoubleSpinBox* m_spinU{nullptr};

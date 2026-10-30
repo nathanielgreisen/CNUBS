@@ -5,6 +5,7 @@
 #include <QMessageBox>
 #include <QGroupBox>
 #include <fstream>
+#include <filesystem>
 
 namespace cnubs {
 
@@ -134,6 +135,8 @@ void ExportDialog::updatePreview() {
 
     if (!sp || !sp->spline.isValid()) {
         m_txtPreview->setText("// Error: No valid active spline to export.");
+        m_btnCopy->setEnabled(false);
+        m_btnSave->setEnabled(false);
         return;
     }
 
@@ -148,8 +151,16 @@ void ExportDialog::updatePreview() {
     opt.includeHeading = m_chkHeading->isChecked();
     opt.includeCurvature = m_chkCurvature->isChecked();
 
-    std::string text = ExportService::exportSpline(sp->name, sp->spline, opt);
-    m_txtPreview->setText(QString::fromStdString(text));
+    try {
+        std::string text = ExportService::exportSpline(sp->name, sp->spline, opt, &sp->headingPlan);
+        m_txtPreview->setText(QString::fromStdString(text));
+        m_btnCopy->setEnabled(true);
+        m_btnSave->setEnabled(true);
+    } catch (const std::exception& error) {
+        m_txtPreview->setPlainText("Heading needs attention: " + QString::fromUtf8(error.what()));
+        m_btnCopy->setEnabled(false);
+        m_btnSave->setEnabled(false);
+    }
 }
 
 void ExportDialog::onCopyToClipboard() {
@@ -175,7 +186,7 @@ void ExportDialog::onSaveToFile() {
 
     QString path = QFileDialog::getSaveFileName(this, "Export Trajectory", QString("trajectory.%1").arg(defExt), filter);
     if (!path.isEmpty()) {
-        std::ofstream ofs(path.toStdString());
+            std::ofstream ofs(std::filesystem::path(path.toStdU16String()));
         if (ofs.is_open()) {
             ofs << m_txtPreview->toPlainText().toStdString();
             QMessageBox::information(this, "Export Successful", QString("Successfully exported to:\n%1").arg(path));
