@@ -1,3 +1,5 @@
+# if running this from vscode powershell extension doesnt work, try this in a powershell terminal after cd'ing to the repo root:
+# powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy_windows.ps1
 param(
     [string]$BuildDirectory = (Join-Path $PSScriptRoot '../build'),
     [string]$VcpkgRoot = ''
