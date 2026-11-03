@@ -160,6 +160,12 @@ open build/CNUBSPathEditor.app
 ```
 
 #### 6. Deployment with `macdeployqt`
+After configuring the build, double-click `scripts/deploy_mac.command` in Finder or run:
+```bash
+./scripts/deploy_mac.command
+```
+This builds the application and creates the standalone disk image at `build/CNUBSPathEditor.dmg`.
+
 To create a standalone macOS `.app` bundle with all required Qt frameworks:
 ```bash
 /opt/homebrew/opt/qt@6/bin/macdeployqt build/CNUBSPathEditor.app -dmg

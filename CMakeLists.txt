@@ -144,7 +144,7 @@ if(Qt6_FOUND)
         target_link_libraries(cnubs_mac_accessibility_tests PRIVATE Qt6::Widgets)
         add_test(NAME cnubs_mac_accessibility_tests COMMAND cnubs_mac_accessibility_tests)
         add_custom_target(bundle_dmg
-            COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/scripts/deploy_mac.sh"
+            COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/scripts/deploy_mac.command"
             DEPENDS CNUBSPathEditor
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
             COMMENT "Deploying standalone macOS application bundle and creating DMG"
