@@ -1,4 +1,4 @@
-#include "SplineDocument.hpp"
+#include "editor/SplineDocument.hpp"
 #include <algorithm>
 
 namespace cnubs {
@@ -93,12 +93,12 @@ bool SplineDocument::duplicateSpline(int index) {
     dup.name += " (Copy)";
 
     // Slight offset for visual distinction
-    auto pts = dup.spline.controlPoints();
+    auto pts = dup.path.spline.controlPoints();
     for (auto& p : pts) {
         p.x += 6.0;
         p.y += 6.0;
     }
-    dup.spline.setControlPoints(pts);
+    dup.path.spline.setControlPoints(pts);
 
     m_splines.insert(m_splines.begin() + index + 1, std::move(dup));
     m_activeSplineIndex = index + 1;

@@ -111,11 +111,11 @@ ExportDialog::ExportDialog(const SplineDocument& doc, QWidget* parent)
     connect(m_comboSampling, qOverload<int>(&QComboBox::currentIndexChanged), this, &ExportDialog::updatePreview);
     connect(m_spinIntervals, qOverload<int>(&QSpinBox::valueChanged), this, &ExportDialog::updatePreview);
     connect(m_spinPrecision, qOverload<int>(&QSpinBox::valueChanged), this, &ExportDialog::updatePreview);
-    connect(m_chkArcLength, &QCheckBox::stateChanged, this, &ExportDialog::updatePreview);
-    connect(m_chkDerivs, &QCheckBox::stateChanged, this, &ExportDialog::updatePreview);
-    connect(m_chkTangents, &QCheckBox::stateChanged, this, &ExportDialog::updatePreview);
-    connect(m_chkHeading, &QCheckBox::stateChanged, this, &ExportDialog::updatePreview);
-    connect(m_chkCurvature, &QCheckBox::stateChanged, this, &ExportDialog::updatePreview);
+    connect(m_chkArcLength, &QCheckBox::toggled, this, &ExportDialog::updatePreview);
+    connect(m_chkDerivs, &QCheckBox::toggled, this, &ExportDialog::updatePreview);
+    connect(m_chkTangents, &QCheckBox::toggled, this, &ExportDialog::updatePreview);
+    connect(m_chkHeading, &QCheckBox::toggled, this, &ExportDialog::updatePreview);
+    connect(m_chkCurvature, &QCheckBox::toggled, this, &ExportDialog::updatePreview);
 
     connect(m_btnCopy, &QPushButton::clicked, this, &ExportDialog::onCopyToClipboard);
     connect(m_btnSave, &QPushButton::clicked, this, &ExportDialog::onSaveToFile);
@@ -133,7 +133,7 @@ void ExportDialog::updatePreview() {
         sp = m_doc.activeSpline();
     }
 
-    if (!sp || !sp->spline.isValid()) {
+    if (!sp || !sp->path.spline.isValid()) {
         m_txtPreview->setText("// Error: No valid active spline to export.");
         m_btnCopy->setEnabled(false);
         m_btnSave->setEnabled(false);
@@ -152,7 +152,7 @@ void ExportDialog::updatePreview() {
     opt.includeCurvature = m_chkCurvature->isChecked();
 
     try {
-        std::string text = ExportService::exportSpline(sp->name, sp->spline, opt, &sp->headingPlan);
+        std::string text = ExportService::exportSpline(sp->name, sp->path.spline, opt, &sp->path.headingPlan);
         m_txtPreview->setText(QString::fromStdString(text));
         m_btnCopy->setEnabled(true);
         m_btnSave->setEnabled(true);

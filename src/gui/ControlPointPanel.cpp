@@ -95,7 +95,7 @@ void ControlPointPanel::refreshPoints() {
         return;
     }
 
-    const auto& pts = sp->spline.controlPoints();
+    const auto& pts = sp->path.spline.controlPoints();
     m_table->setRowCount(static_cast<int>(pts.size()));
 
     for (size_t i = 0; i < pts.size(); ++i) {
@@ -117,7 +117,7 @@ void ControlPointPanel::refreshPoints() {
     }
 
     m_btnAddPoint->setEnabled(!sp->locked);
-    m_btnInsertKnot->setEnabled(!sp->locked && sp->spline.isValid());
+    m_btnInsertKnot->setEnabled(!sp->locked && sp->path.spline.isValid());
     m_btnDeletePoint->setEnabled(!sp->locked && pts.size() > 5);
 
     if (m_selectedPointIndex >= 0 && m_selectedPointIndex < static_cast<int>(pts.size())) {
@@ -150,8 +150,8 @@ void ControlPointPanel::onTableRowSelected() {
     m_selectedPointIndex = row;
 
     const auto* sp = m_doc.activeSpline();
-    if (sp && row >= 0 && row < static_cast<int>(sp->spline.controlPoints().size())) {
-        const auto& pt = sp->spline.controlPoints()[row];
+    if (sp && row >= 0 && row < static_cast<int>(sp->path.spline.controlPoints().size())) {
+        const auto& pt = sp->path.spline.controlPoints()[row];
         m_isUpdatingUI = true;
         m_spinX->setEnabled(!sp->locked);
         m_spinY->setEnabled(!sp->locked);
@@ -167,7 +167,7 @@ void ControlPointPanel::onTableCellChanged(int row, int column) {
     if (column != 1 && column != 2) return;
     auto* sp = m_doc.activeSpline();
     if (!sp || sp->locked) return;
-    auto pts = sp->spline.controlPoints();
+    auto pts = sp->path.spline.controlPoints();
     if (row < 0 || row >= static_cast<int>(pts.size())) return;
 
     auto* item = m_table->item(row, column);
@@ -200,7 +200,7 @@ void ControlPointPanel::onTableCellChanged(int row, int column) {
         ));
     } else {
         pts[row] = newPos;
-        sp->spline.setControlPoints(pts);
+        sp->path.spline.setControlPoints(pts);
         emit splineDataChanged();
     }
 
@@ -218,7 +218,7 @@ void ControlPointPanel::onSpinXChanged(double val) {
     auto* sp = m_doc.activeSpline();
     if (!sp || m_selectedPointIndex < 0) return;
 
-    auto pts = sp->spline.controlPoints();
+    auto pts = sp->path.spline.controlPoints();
     if (m_selectedPointIndex < static_cast<int>(pts.size())) {
         Vec2 oldPos = pts[m_selectedPointIndex];
         Vec2 newPos(val, oldPos.y);
@@ -229,7 +229,7 @@ void ControlPointPanel::onSpinXChanged(double val) {
             ));
         } else {
             pts[m_selectedPointIndex] = newPos;
-            sp->spline.setControlPoints(pts);
+            sp->path.spline.setControlPoints(pts);
             emit splineDataChanged();
         }
     }
@@ -240,7 +240,7 @@ void ControlPointPanel::onSpinYChanged(double val) {
     auto* sp = m_doc.activeSpline();
     if (!sp || m_selectedPointIndex < 0) return;
 
-    auto pts = sp->spline.controlPoints();
+    auto pts = sp->path.spline.controlPoints();
     if (m_selectedPointIndex < static_cast<int>(pts.size())) {
         Vec2 oldPos = pts[m_selectedPointIndex];
         Vec2 newPos(oldPos.x, val);
@@ -251,7 +251,7 @@ void ControlPointPanel::onSpinYChanged(double val) {
             ));
         } else {
             pts[m_selectedPointIndex] = newPos;
-            sp->spline.setControlPoints(pts);
+            sp->path.spline.setControlPoints(pts);
             emit splineDataChanged();
         }
     }
@@ -261,7 +261,7 @@ void ControlPointPanel::onAddShapePoint() {
     auto* sp = m_doc.activeSpline();
     if (!sp) return;
 
-    const auto& pts = sp->spline.controlPoints();
+    const auto& pts = sp->path.spline.controlPoints();
     Vec2 newPt(0.0, 0.0);
     int insertIdx = static_cast<int>(pts.size());
 
@@ -282,10 +282,10 @@ void ControlPointPanel::onAddShapePoint() {
 
 void ControlPointPanel::onInsertKnot() {
     auto* sp = m_doc.activeSpline();
-    if (!sp || !sp->spline.isValid()) return;
+    if (!sp || !sp->path.spline.isValid()) return;
 
-    double uMin = sp->spline.domainMin();
-    double uMax = sp->spline.domainMax();
+    double uMin = sp->path.spline.domainMin();
+    double uMax = sp->path.spline.domainMax();
     double defaultU = (uMin + uMax) * 0.5;
 
     bool ok = false;
@@ -305,7 +305,7 @@ void ControlPointPanel::onInsertKnot() {
 
 void ControlPointPanel::onDeletePoint() {
     auto* sp = m_doc.activeSpline();
-    if (!sp || sp->spline.pointCount() <= 5 || m_selectedPointIndex < 0) {
+    if (!sp || sp->path.spline.pointCount() <= 5 || m_selectedPointIndex < 0) {
         QMessageBox::warning(this, "Cannot Delete Point",
                              "A quartic CNUBS requires at least 5 control points.");
         return;

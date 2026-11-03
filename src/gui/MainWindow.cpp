@@ -1,7 +1,7 @@
 #include "MainWindow.hpp"
 #include "ExportDialog.hpp"
 #include "UndoCommands.hpp"
-#include "../core/ProjectSerializer.hpp"
+#include "editor/ProjectSerializer.hpp"
 
 #include <QMenuBar>
 #include <QToolBar>
@@ -393,11 +393,11 @@ void MainWindow::onSplineDataChanged() {
 void MainWindow::onControlPointMoved(int splineIndex, int pointIndex, const Vec2& newPos, bool finished) {
     if (splineIndex >= 0 && splineIndex < static_cast<int>(m_doc.splines().size())) {
         auto& sp = m_doc.splines()[splineIndex];
-        auto pts = sp.spline.controlPoints();
+        auto pts = sp.path.spline.controlPoints();
         if (pointIndex >= 0 && pointIndex < static_cast<int>(pts.size())) {
             Vec2 oldPos = pts[pointIndex];
             pts[pointIndex] = newPos;
-            sp.spline.setControlPoints(pts);
+            sp.path.spline.setControlPoints(pts);
 
             // Hide the inspector arrow and stop playback when control points move
             m_inspectorPanel->stopPlayback();

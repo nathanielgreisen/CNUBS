@@ -9,8 +9,8 @@
 #include <QLabel>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include "../core/SplineDocument.hpp"
-#include "../core/ExportService.hpp"
+#include "editor/SplineDocument.hpp"
+#include "editor/ExportService.hpp"
 
 namespace cnubs {
 

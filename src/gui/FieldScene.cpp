@@ -1,5 +1,5 @@
 #include "FieldScene.hpp"
-#include "../core/FieldTransform.hpp"
+#include "editor/FieldTransform.hpp"
 #include <QCoreApplication>
 #include <QPainter>
 #include <QGraphicsSceneMouseEvent>
@@ -50,7 +50,7 @@ void FieldScene::setSelectedPointIndex(int index) {
 
 void FieldScene::rebuildScene() {
     const auto* active = m_doc.activeSpline();
-    m_headingProfile = active ? HeadingProfile(active->spline, active->headingPlan) : HeadingProfile{};
+    m_headingProfile = active ? HeadingProfile(active->path.spline, active->path.headingPlan) : HeadingProfile{};
     // Clear old items (except inspector)
     for (auto& item : m_pathItems) {
         if (item) removeItem(item.get());
@@ -80,7 +80,7 @@ void FieldScene::rebuildScene() {
     if (activeIdx >= 0 && activeIdx < static_cast<int>(splines.size())) {
         const auto& activeSp = splines[activeIdx];
         if (activeSp.visible && !activeSp.locked) {
-            const auto& pts = activeSp.spline.controlPoints();
+            const auto& pts = activeSp.path.spline.controlPoints();
             QColor ptColor(QString::fromStdString(activeSp.controlPointColor));
 
             for (size_t i = 0; i < pts.size(); ++i) {
@@ -118,14 +118,14 @@ void FieldScene::updateActiveSplineCurve() {
     }
 
     const auto& activeSp = m_doc.splines()[activeIdx];
-    m_headingProfile = HeadingProfile(activeSp.spline, activeSp.headingPlan);
+    m_headingProfile = HeadingProfile(activeSp.path.spline, activeSp.path.headingPlan);
     if (!activeSp.visible) {
         rebuildScene();
         hideInspectorMarker();
         return;
     }
 
-    const auto& pts = activeSp.spline.controlPoints();
+    const auto& pts = activeSp.path.spline.controlPoints();
 
     // Update control point items positions
     if (pts.size() == m_pointItems.size()) {
@@ -154,14 +154,14 @@ void FieldScene::updateActiveSplineCurve() {
 
 void FieldScene::updateInspector(double u) {
     const auto* sp = m_doc.activeSpline();
-    if (!sp || !sp->spline.isValid() || !sp->visible || !m_headingProfile.valid()) {
+    if (!sp || !sp->path.spline.isValid() || !sp->visible || !m_headingProfile.valid()) {
         hideInspectorMarker();
         return;
     }
 
-    Vec2 pos = sp->spline.evaluate(u);
-    Vec2 tan = sp->spline.unitTangent(u);
-    double curv = sp->spline.curvature(u);
+    Vec2 pos = sp->path.spline.evaluate(u);
+    Vec2 tan = sp->path.spline.unitTangent(u);
+    double curv = sp->path.spline.curvature(u);
     bool inBounds = FieldTransform::isWithinField(pos);
 
     m_inspectorMarker->setSample(pos, tan, curv, inBounds, m_headingProfile.evaluate(u).angle);
@@ -188,9 +188,9 @@ void FieldScene::mousePressEvent(QGraphicsSceneMouseEvent* event) {
         } else {
             // Check if clicked near active curve
             const auto* sp = m_doc.activeSpline();
-            if (sp && sp->spline.isValid()) {
-                double nearestU = sp->spline.findClosestParameter(fieldPt, 100);
-                Vec2 curvePt = sp->spline.evaluate(nearestU);
+            if (sp && sp->path.spline.isValid()) {
+                double nearestU = sp->path.spline.findClosestParameter(fieldPt, 100);
+                Vec2 curvePt = sp->path.spline.evaluate(nearestU);
                 if (curvePt.distanceTo(fieldPt) < 6.0) { // within 6 inches of curve
                     emit curveClicked(nearestU);
                 }

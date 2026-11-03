@@ -10,7 +10,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QUndoStack>
-#include "../core/SplineDocument.hpp"
+#include "editor/SplineDocument.hpp"
 
 namespace cnubs {
 

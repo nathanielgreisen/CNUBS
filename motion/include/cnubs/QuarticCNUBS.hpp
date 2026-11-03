@@ -1,11 +1,10 @@
 #pragma once
 
-#include "Vec2.hpp"
+#include "cnubs/Vec2.hpp"
 #include <vector>
 #include <array>
 #include <string>
 #include <algorithm>
-#include <optional>
 
 namespace cnubs {
 
@@ -17,9 +16,6 @@ struct ValidationResult {
     std::string errorMessage;
 
     explicit operator bool() const noexcept { return valid; }
-#if defined(_MSC_VER) || defined(__clang__) || defined(__GNUC__)
-    // Support if (result) syntax cleanly
-#endif
 };
 
 /**
@@ -37,7 +33,6 @@ struct CNUBSSample {
     double headingDeg{0.0};       // degrees [-180, 180]
     double curvature{0.0};        // signed planar curvature (1/inch)
     double cumulativeArcLength{0.0};
-    bool inBounds{true};          // inside [-72, 72] x [-72, 72]
 };
 
 /**

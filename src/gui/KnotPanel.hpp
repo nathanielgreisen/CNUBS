@@ -8,7 +8,7 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QUndoStack>
-#include "../core/SplineDocument.hpp"
+#include "editor/SplineDocument.hpp"
 
 namespace cnubs {
 

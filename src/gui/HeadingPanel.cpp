@@ -1,4 +1,5 @@
 #include "HeadingPanel.hpp"
+#include "cnubs/PathEditing.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>
@@ -19,7 +20,7 @@ public:
 private:
     void apply(const HeadingPlan& plan) {
         if (auto* sp = m_doc.findSplineById(m_id)) {
-            sp->headingPlan = plan;
+            sp->path.headingPlan = plan;
             m_doc.setModified(true);
             m_update();
         }
@@ -128,9 +129,9 @@ HeadingPanel::HeadingPanel(SplineDocument& doc, QUndoStack* undoStack, QWidget* 
     connect(m_table, &QTableWidget::currentCellChanged, this, [this] { refreshDetails(); });
     connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int row, int) {
         if (const auto* sp = m_doc.activeSpline()) {
-            const auto& sections = sp->headingPlan.sections;
+            const auto& sections = sp->path.headingPlan.sections;
             if (row >= 0 && row < static_cast<int>(sections.size()))
-                emit inspectParameter(row == 0 ? sp->spline.domainMin() : sections[row-1].endU);
+                emit inspectParameter(row == 0 ? sp->path.spline.domainMin() : sections[row-1].endU);
         }
     });
     connect(m_mode, &QComboBox::currentIndexChanged, this, &HeadingPanel::commitDetails);
@@ -151,11 +152,11 @@ void HeadingPanel::refreshHeading() {
     const QSignalBlocker blocker(m_table);
     const auto* sp = m_doc.activeSpline();
     const int previousRow = m_table->currentRow();
-    m_table->setRowCount(sp ? static_cast<int>(sp->headingPlan.sections.size()) : 0);
+    m_table->setRowCount(sp ? static_cast<int>(sp->path.headingPlan.sections.size()) : 0);
     if (sp) {
-        double start = sp->spline.domainMin();
+        double start = sp->path.spline.domainMin();
         for (int row = 0; row < m_table->rowCount(); ++row) {
-            const auto& section = sp->headingPlan.sections[row];
+            const auto& section = sp->path.headingPlan.sections[row];
             m_table->setItem(row, 0, new QTableWidgetItem(QString::number(start, 'f', 4)));
             m_table->setItem(row, 1, new QTableWidgetItem(QString::number(section.endU, 'f', 4)));
             m_table->setItem(row, 2, new QTableWidgetItem(headingModeName(section.mode)));
@@ -164,9 +165,9 @@ void HeadingPanel::refreshHeading() {
         if (m_table->rowCount()) m_table->selectRow(std::clamp(previousRow, 0, m_table->rowCount()-1));
         m_table->setFixedHeight(std::clamp(m_table->horizontalHeader()->height()
             + m_table->rowCount()*m_table->verticalHeader()->defaultSectionSize() + 4, 60, 110));
-        m_splitU->setRange(sp->spline.domainMin()+0.0001, sp->spline.domainMax()-0.0001);
+        m_splitU->setRange(sp->path.spline.domainMin()+0.0001, sp->path.spline.domainMax()-0.0001);
     }
-    setEnabled(sp && !sp->locked && sp->spline.isValid());
+    setEnabled(sp && !sp->locked && sp->path.spline.isValid());
     m_updating = false;
     refreshDetails();
 }
@@ -175,17 +176,17 @@ void HeadingPanel::refreshDetails() {
     if (m_updating) return;
     const auto* sp = m_doc.activeSpline();
     const int row = m_table->currentRow();
-    if (!sp || row < 0 || row >= static_cast<int>(sp->headingPlan.sections.size())) return;
+    if (!sp || row < 0 || row >= static_cast<int>(sp->path.headingPlan.sections.size())) return;
     m_updating = true;
-    const auto& sections = sp->headingPlan.sections;
+    const auto& sections = sp->path.headingPlan.sections;
     const auto& section = sections[row];
-    const double start = row == 0 ? sp->spline.domainMin() : sections[row-1].endU;
+    const double start = row == 0 ? sp->path.spline.domainMin() : sections[row-1].endU;
     const bool last = row+1 == static_cast<int>(sections.size());
-    m_endU->setRange(start + 0.0001, last ? sp->spline.domainMax() : sections[row+1].endU - 0.0001);
+    m_endU->setRange(start + 0.0001, last ? sp->path.spline.domainMax() : sections[row+1].endU - 0.0001);
     m_endU->setValue(section.endU);
     m_endU->setEnabled(!last);
     m_mode->setCurrentIndex(m_mode->findData(static_cast<int>(section.mode)));
-    m_initial->setValue(sp->headingPlan.initialHeadingDeg);
+    m_initial->setValue(sp->path.headingPlan.initialHeadingDeg);
     m_endHeading->setValue(section.endHeadingDeg);
     m_targetX->setValue(section.target.x);
     m_targetY->setValue(section.target.y);
@@ -196,7 +197,7 @@ void HeadingPanel::refreshDetails() {
     m_targetRow->setVisible(section.mode == HeadingMode::Lock);
     m_remove->setEnabled(sections.size() > 1);
 
-    HeadingProfile profile(sp->spline, sp->headingPlan);
+    HeadingProfile profile(sp->path.spline, sp->path.headingPlan);
     m_inherited->setVisible(row > 0);
     if (row > 0) m_inherited->setText(profile.valid()
         ? QString("Starts at %1 deg, inherited from the previous section.")
@@ -228,7 +229,7 @@ void HeadingPanel::refreshDetails() {
 void HeadingPanel::applyPlan(const HeadingPlan& plan) {
     auto* sp = m_doc.activeSpline();
     if (!sp || sp->locked) return;
-    m_undoStack->push(new SetHeadingCommand(m_doc, sp->id, sp->headingPlan, plan, [this] {
+    m_undoStack->push(new SetHeadingCommand(m_doc, sp->id, sp->path.headingPlan, plan, [this] {
         refreshHeading();
         emit headingDataChanged();
     }));
@@ -238,8 +239,8 @@ void HeadingPanel::commitDetails() {
     if (m_updating) return;
     const auto* sp = m_doc.activeSpline();
     const int row = m_table->currentRow();
-    if (!sp || row < 0 || row >= static_cast<int>(sp->headingPlan.sections.size())) return;
-    auto plan = sp->headingPlan;
+    if (!sp || row < 0 || row >= static_cast<int>(sp->path.headingPlan.sections.size())) return;
+    auto plan = sp->path.headingPlan;
     auto& section = plan.sections[row];
     section.endU = m_endU->value();
     section.mode = static_cast<HeadingMode>(m_mode->currentData().toInt());
@@ -253,22 +254,10 @@ void HeadingPanel::commitDetails() {
 void HeadingPanel::splitSection() {
     const auto* sp = m_doc.activeSpline();
     if (!sp || sp->locked) return;
-    const double u = m_splitU->value();
-    auto plan = sp->headingPlan;
-    double start = sp->spline.domainMin();
-    for (size_t i = 0; i < plan.sections.size(); ++i) {
-        if (u >= start + 0.0001 && u <= plan.sections[i].endU - 0.0001) {
-            auto first = plan.sections[i];
-            first.endU = u;
-            const HeadingProfile oldProfile(sp->spline, sp->headingPlan);
-            if (first.mode == HeadingMode::Linear && oldProfile.valid())
-                first.endHeadingDeg = std::remainder(oldProfile.evaluate(u).angle * 180.0 / std::numbers::pi, 360.0);
-            plan.sections.insert(plan.sections.begin() + static_cast<std::ptrdiff_t>(i), first);
-            applyPlan(plan);
-            m_table->selectRow(static_cast<int>(i+1));
-            return;
-        }
-        start = plan.sections[i].endU;
+    if (const auto edit = PathEditing::splitHeading(sp->path, m_splitU->value())) {
+        applyPlan(edit->plan);
+        m_table->selectRow(static_cast<int>(edit->followingSection));
+        return;
     }
     m_status->setText("Choose a split u inside a section, at least 0.0001 from its ends.");
 }
@@ -276,11 +265,9 @@ void HeadingPanel::splitSection() {
 void HeadingPanel::removeSection() {
     const auto* sp = m_doc.activeSpline();
     const int row = m_table->currentRow();
-    if (!sp || sp->locked || sp->headingPlan.sections.size() <= 1 || row < 0) return;
-    auto plan = sp->headingPlan;
-    if (row > 0) plan.sections[row-1].endU = plan.sections[row].endU;
-    plan.sections.erase(plan.sections.begin()+row);
-    applyPlan(plan);
+    if (!sp || sp->locked) return;
+    if (const auto plan = PathEditing::removeHeading(sp->path.headingPlan, row))
+        applyPlan(*plan);
 }
 
 } // namespace cnubs

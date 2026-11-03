@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Vec2.hpp"
+#include "cnubs/Vec2.hpp"
 #include <cmath>
 
 namespace cnubs {

@@ -1,5 +1,5 @@
 #include "FieldView.hpp"
-#include "../core/FieldTransform.hpp"
+#include "editor/FieldTransform.hpp"
 #include <QScrollBar>
 #include <cmath>
 
@@ -37,7 +37,7 @@ void FieldView::resetZoom() {
     fitField();
 }
 
-void FieldView::applyScale(double factor, const QPointF& anchorScene) {
+void FieldView::applyScale(double factor) {
     double newScale = m_currentScale * factor;
     if (newScale < 0.1 || newScale > 25.0) return;
 
@@ -48,8 +48,7 @@ void FieldView::applyScale(double factor, const QPointF& anchorScene) {
 
 void FieldView::wheelEvent(QWheelEvent* event) {
     double factor = (event->angleDelta().y() > 0) ? 1.15 : (1.0 / 1.15);
-    QPointF anchor = mapToScene(event->position().toPoint());
-    applyScale(factor, anchor);
+    applyScale(factor);
     event->accept();
 }
 

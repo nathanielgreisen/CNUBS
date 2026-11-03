@@ -1,5 +1,5 @@
 #include "SplinePathItem.hpp"
-#include "../core/FieldTransform.hpp"
+#include "editor/FieldTransform.hpp"
 #include <QPainter>
 
 namespace cnubs {
@@ -34,7 +34,7 @@ void SplinePathItem::rebuildPaths(const SplineData& splineData) {
     m_showKnots = splineData.displayOptions.showKnots;
     m_showSampleMarkers = splineData.displayOptions.showSampleMarkers;
 
-    const auto& spline = splineData.spline;
+    const auto& spline = splineData.path.spline;
     const auto& pts = spline.controlPoints();
 
     // 1. Build control polygon

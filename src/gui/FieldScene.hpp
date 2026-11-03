@@ -4,7 +4,7 @@
 #include <QColor>
 #include <memory>
 #include <vector>
-#include "../core/SplineDocument.hpp"
+#include "editor/SplineDocument.hpp"
 #include "SplinePathItem.hpp"
 #include "ControlPointItem.hpp"
 #include "InspectorMarkerItem.hpp"
