@@ -1,5 +1,5 @@
 #include "ControlPointItem.hpp"
-#include "../core/FieldTransform.hpp"
+#include "editor/FieldTransform.hpp"
 #include <QPainter>
 #include <QGraphicsSceneMouseEvent>
 #include <QCursor>

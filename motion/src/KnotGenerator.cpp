@@ -1,4 +1,4 @@
-#include "KnotGenerator.hpp"
+#include "cnubs/KnotGenerator.hpp"
 #include <algorithm>
 #include <numeric>
 #include <cmath>

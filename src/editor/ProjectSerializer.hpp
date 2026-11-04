@@ -1,6 +1,6 @@
 #pragma once
 
-#include "SplineDocument.hpp"
+#include "editor/SplineDocument.hpp"
 #include <string>
 
 namespace cnubs {

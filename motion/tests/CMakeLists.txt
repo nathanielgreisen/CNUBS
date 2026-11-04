@@ -1,0 +1,11 @@
+add_executable(cnubs_motion_tests test_spline.cpp)
+target_link_libraries(cnubs_motion_tests PRIVATE cnubs::motion)
+add_test(NAME cnubs_motion_tests COMMAND cnubs_motion_tests)
+
+add_executable(cnubs_motion_heading_tests test_heading.cpp)
+target_link_libraries(cnubs_motion_heading_tests PRIVATE cnubs::motion)
+add_test(NAME cnubs_motion_heading_tests COMMAND cnubs_motion_heading_tests)
+
+add_executable(cnubs_path_editing_tests test_path_editing.cpp)
+target_link_libraries(cnubs_path_editing_tests PRIVATE cnubs::motion)
+add_test(NAME cnubs_path_editing_tests COMMAND cnubs_path_editing_tests)

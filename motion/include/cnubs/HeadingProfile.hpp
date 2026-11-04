@@ -1,6 +1,6 @@
 #pragma once
 
-#include "QuarticCNUBS.hpp"
+#include "cnubs/QuarticCNUBS.hpp"
 
 namespace cnubs {
 

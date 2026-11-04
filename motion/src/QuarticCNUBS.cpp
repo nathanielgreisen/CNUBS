@@ -1,4 +1,4 @@
-#include "QuarticCNUBS.hpp"
+#include "cnubs/QuarticCNUBS.hpp"
 #include <cmath>
 #include <stdexcept>
 #include <algorithm>
@@ -68,6 +68,12 @@ ValidationResult QuarticCNUBS::validate() const {
     for (size_t i = 0; i < n; ++i) {
         if (!m_controlPoints[i].isFinite()) {
             return {false, "Control point P_" + std::to_string(i) + " contains non-finite coordinates"};
+        }
+    }
+
+    for (size_t i = 0; i < m_knots.size(); ++i) {
+        if (!std::isfinite(m_knots[i])) {
+            return {false, "Knot u[" + std::to_string(i) + "] must be finite"};
         }
     }
 
@@ -332,8 +338,6 @@ std::vector<CNUBSSample> QuarticCNUBS::sampleByParameter(int intervals) const {
         }
         prevPos = pos;
 
-        bool inBounds = (pos.x >= -72.0 && pos.x <= 72.0 && pos.y >= -72.0 && pos.y <= 72.0);
-
         samples.push_back({
             i,
             u,
@@ -345,8 +349,7 @@ std::vector<CNUBSSample> QuarticCNUBS::sampleByParameter(int intervals) const {
             headingRad(u),
             headingDeg(u),
             curvature(u),
-            accumulatedLength,
-            inBounds
+            accumulatedLength
         });
     }
 
@@ -417,8 +420,6 @@ std::vector<CNUBSSample> QuarticCNUBS::sampleByArcLength(int intervals, int look
         Vec2 jrk = derivative(u, 3);
         Vec2 tan = vel.normalized(1e-9);
 
-        bool inBounds = (pos.x >= -72.0 && pos.x <= 72.0 && pos.y >= -72.0 && pos.y <= 72.0);
-
         samples.push_back({
             i,
             u,
@@ -430,8 +431,7 @@ std::vector<CNUBSSample> QuarticCNUBS::sampleByArcLength(int intervals, int look
             headingRad(u),
             headingDeg(u),
             curvature(u),
-            targetS,
-            inBounds
+            targetS
         });
     }
 
@@ -439,7 +439,7 @@ std::vector<CNUBSSample> QuarticCNUBS::sampleByArcLength(int intervals, int look
 }
 
 bool QuarticCNUBS::insertKnot(double u) {
-    if (!isValid()) {
+    if (!std::isfinite(u) || !isValid()) {
         return false;
     }
 
@@ -450,6 +450,10 @@ bool QuarticCNUBS::insertKnot(double u) {
     }
 
     const int n = static_cast<int>(m_controlPoints.size());
+    // Keep the simple-interior-knot invariant without changing the curve on failure.
+    for (double knot : m_knots) {
+        if (std::abs(u - knot) <= KnotEpsilon) return false;
+    }
     const int k = findSpan(u);
 
     // Boehm's algorithm for B-spline knot insertion

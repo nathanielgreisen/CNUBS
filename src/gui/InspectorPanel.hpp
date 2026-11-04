@@ -10,7 +10,7 @@
 #include <QCheckBox>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include "../core/SplineDocument.hpp"
+#include "editor/SplineDocument.hpp"
 
 namespace cnubs {
 

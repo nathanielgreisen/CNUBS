@@ -1,4 +1,4 @@
-#include "ProjectSerializer.hpp"
+#include "editor/ProjectSerializer.hpp"
 #include <fstream>
 #include <sstream>
 #include <iomanip>
@@ -312,17 +312,17 @@ std::string ProjectSerializer::serializeToJson(const SplineDocument& doc) {
         ss << "      \"knotMode\": \"" << knotModeToString(sp.knotMode) << "\",\n";
 
         ss << "      \"headingPlan\": {\n";
-        ss << "        \"initialHeadingDeg\": " << sp.headingPlan.initialHeadingDeg << ",\n";
+        ss << "        \"initialHeadingDeg\": " << sp.path.headingPlan.initialHeadingDeg << ",\n";
         ss << "        \"sections\": [\n";
-        for (size_t i = 0; i < sp.headingPlan.sections.size(); ++i) {
-            const auto& section = sp.headingPlan.sections[i];
+        for (size_t i = 0; i < sp.path.headingPlan.sections.size(); ++i) {
+            const auto& section = sp.path.headingPlan.sections[i];
             ss << "          {\"endU\": " << section.endU
                << ", \"mode\": \"" << headingModeId(section.mode)
                << "\", \"endHeadingDeg\": " << section.endHeadingDeg
                << ", \"targetX\": " << section.target.x
                << ", \"targetY\": " << section.target.y
                << ", \"tangentOffsetDeg\": " << section.tangentOffsetDeg << "}";
-            if (i + 1 < sp.headingPlan.sections.size()) ss << ",";
+            if (i + 1 < sp.path.headingPlan.sections.size()) ss << ",";
             ss << "\n";
         }
         ss << "        ]\n      },\n";
@@ -341,7 +341,7 @@ std::string ProjectSerializer::serializeToJson(const SplineDocument& doc) {
 
         // Control points
         ss << "      \"controlPoints\": [\n";
-        const auto& pts = sp.spline.controlPoints();
+        const auto& pts = sp.path.spline.controlPoints();
         for (size_t pIdx = 0; pIdx < pts.size(); ++pIdx) {
             ss << "        {\"x\": " << pts[pIdx].x << ", \"y\": " << pts[pIdx].y << "}";
             if (pIdx + 1 < pts.size()) ss << ",";
@@ -351,7 +351,7 @@ std::string ProjectSerializer::serializeToJson(const SplineDocument& doc) {
 
         // Knots
         ss << "      \"knots\": [";
-        const auto& knots = sp.spline.knots();
+        const auto& knots = sp.path.spline.knots();
         for (size_t kIdx = 0; kIdx < knots.size(); ++kIdx) {
             ss << knots[kIdx];
             if (kIdx + 1 < knots.size()) ss << ", ";
@@ -441,17 +441,17 @@ bool ProjectSerializer::deserializeFromJson(const std::string& jsonStr, SplineDo
             }
         }
 
-        sp.spline.setControlPoints(points);
-        sp.spline.setKnots(knots);
+        sp.path.spline.setControlPoints(points);
+        sp.path.spline.setKnots(knots);
 
         // Older projects retain their original tangent heading behavior.
-        sp.headingPlan.sections.front().endU = sp.spline.domainMax();
+        sp.path.headingPlan.sections.front().endU = sp.path.spline.domainMax();
         if (spVal.hasKey("headingPlan")) {
             const auto& heading = spVal["headingPlan"];
             const double missing = std::numeric_limits<double>::quiet_NaN();
-            sp.headingPlan.initialHeadingDeg = heading["initialHeadingDeg"].asDouble(missing);
-            sp.headingPlan.sections.clear();
-            double start = sp.spline.domainMin();
+            sp.path.headingPlan.initialHeadingDeg = heading["initialHeadingDeg"].asDouble(missing);
+            sp.path.headingPlan.sections.clear();
+            double start = sp.path.spline.domainMin();
             for (const auto& value : heading["sections"].asArray()) {
                 HeadingSection section;
                 section.endU = value["endU"].asDouble(missing);
@@ -460,22 +460,22 @@ bool ProjectSerializer::deserializeFromJson(const std::string& jsonStr, SplineDo
                 section.tangentOffsetDeg = value["tangentOffsetDeg"].asDouble(0.0);
                 if (!parseHeadingMode(value["mode"].asString(), section.mode) ||
                     !std::isfinite(section.endU) || section.endU <= start + 1e-6 ||
-                    section.endU > sp.spline.domainMax() || !std::isfinite(section.endHeadingDeg) ||
+                    section.endU > sp.path.spline.domainMax() || !std::isfinite(section.endHeadingDeg) ||
                     !section.target.isFinite() || !std::isfinite(section.tangentOffsetDeg)) {
                     errorMsg = "Invalid heading section in spline '" + sp.name + "'.";
                     return false;
                 }
-                sp.headingPlan.sections.push_back(section);
+                sp.path.headingPlan.sections.push_back(section);
                 start = section.endU;
             }
-            if (sp.headingPlan.sections.empty() || start != sp.spline.domainMax() ||
-                !std::isfinite(sp.headingPlan.initialHeadingDeg)) {
+            if (sp.path.headingPlan.sections.empty() || start != sp.path.spline.domainMax() ||
+                !std::isfinite(sp.path.headingPlan.initialHeadingDeg)) {
                 errorMsg = "Heading sections must cover the entire spline u domain.";
                 return false;
             }
         }
 
-        auto validation = sp.spline.validate();
+        auto validation = sp.path.spline.validate();
         if (!validation.valid) {
             errorMsg = "Warning: Spline '" + sp.name + "' has invalid data: " + validation.errorMessage;
             // Still allow loading for repair/debugging

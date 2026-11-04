@@ -3,7 +3,7 @@
 #include <QGraphicsItem>
 #include <QPainterPath>
 #include <QColor>
-#include "../core/SplineData.hpp"
+#include "editor/SplineData.hpp"
 
 namespace cnubs {
 

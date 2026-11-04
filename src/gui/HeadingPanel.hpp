@@ -7,7 +7,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QUndoStack>
-#include "../core/SplineDocument.hpp"
+#include "editor/SplineDocument.hpp"
 
 namespace cnubs {
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "SplineData.hpp"
+#include "editor/SplineData.hpp"
 #include <vector>
 #include <string>
 #include <memory>

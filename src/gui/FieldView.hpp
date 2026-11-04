@@ -30,7 +30,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
-    void applyScale(double factor, const QPointF& anchorScene);
+    void applyScale(double factor);
 
     double m_currentScale{1.0};
     bool m_isPanning{false};

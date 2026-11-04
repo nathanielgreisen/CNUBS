@@ -1,8 +1,7 @@
 #pragma once
 
-#include "QuarticCNUBS.hpp"
-#include "KnotGenerator.hpp"
-#include "HeadingProfile.hpp"
+#include "cnubs/PathDefinition.hpp"
+#include "cnubs/KnotGenerator.hpp"
 #include <string>
 
 namespace cnubs {
@@ -37,8 +36,7 @@ struct SplineData {
     KnotMode knotMode{KnotMode::ManualNonUniform};
 
     // The mathematical spline engine
-    QuarticCNUBS spline;
-    HeadingPlan headingPlan;
+    PathDefinition path;
 
     // Display options
     SplineDisplayOptions displayOptions;
@@ -47,8 +45,6 @@ struct SplineData {
         SplineData data;
         data.id = splineId;
         data.name = splineName;
-        data.spline = QuarticCNUBS(); // 5 default points
-        data.knotMode = KnotMode::ManualNonUniform;
         return data;
     }
 };

@@ -6,7 +6,7 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include "../core/SplineDocument.hpp"
+#include "editor/SplineDocument.hpp"
 
 namespace cnubs {
 

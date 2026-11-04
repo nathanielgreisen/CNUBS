@@ -5,7 +5,7 @@
 #include <QLabel>
 #include <QCloseEvent>
 #include <memory>
-#include "../core/SplineDocument.hpp"
+#include "editor/SplineDocument.hpp"
 #include "FieldScene.hpp"
 #include "FieldView.hpp"
 #include "SplineListPanel.hpp"

@@ -1,4 +1,4 @@
-#include "HeadingProfile.hpp"
+#include "cnubs/HeadingProfile.hpp"
 #include <cmath>
 #include <functional>
 #include <numbers>

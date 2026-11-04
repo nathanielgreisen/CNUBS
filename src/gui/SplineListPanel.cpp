@@ -60,7 +60,7 @@ void SplineListPanel::refreshList() {
         const auto& sp = splines[i];
         QString text = QString("%1 (%2 pts)")
             .arg(QString::fromStdString(sp.name))
-            .arg(sp.spline.pointCount());
+            .arg(sp.path.spline.pointCount());
 
         auto* item = new QListWidgetItem(text, m_listWidget);
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsSelectable | Qt::ItemIsEnabled);

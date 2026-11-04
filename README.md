@@ -57,55 +57,41 @@ The application is built in **C++20** with **Qt 6 Widgets**, **Qt Graphics View 
 
 ```text
 CNUBS/
-├── CMakeLists.txt                 # Root CMake configuration
-├── README.md                      # Documentation and build instructions
-├── .gitignore                     # Git ignore rules
+├── motion/                         # Standalone C++20 library; reusable without this app
+│   ├── CMakeLists.txt              # Independently buildable cnubs::motion target
+│   ├── include/cnubs/              # Public math, PathDefinition, and editing APIs
+│   ├── src/                        # Spline, heading, arc-length and editing implementation
+│   └── tests/                      # Math and editing tests; no Qt or editor dependency
 ├── src/
-│   ├── core/                      # Pure C++20 numerical core (zero Qt dependencies)
-│   │   ├── Vec2.hpp               # 2D mathematical vector
-│   │   ├── QuarticCNUBS.hpp       # Quartic CNUBS spline engine
-│   │   ├── QuarticCNUBS.cpp       # de Boor evaluation, derivatives, curvature, Boehm insertion
-│   │   ├── KnotGenerator.hpp      # Knot generation algorithms
-│   │   ├── KnotGenerator.cpp      # Open-uniform, chord-length, normalization
-│   │   ├── ArcLengthTable.hpp     # Arc-length numerical inversion table
-│   │   ├── ArcLengthTable.cpp     # Arc-length table implementation
-│   │   ├── SplineData.hpp         # Spline entity and display options
-│   │   ├── SplineDocument.hpp     # Project document model
-│   │   ├── SplineDocument.cpp     # Document lifecycle and spline list management
-│   │   ├── ProjectSerializer.hpp  # Zero-dependency JSON serializer
-│   │   ├── ProjectSerializer.cpp  # JSON parser and serializer
-│   │   ├── ExportService.hpp      # Trajectory export service
-│   │   ├── ExportService.cpp      # CSV, JSON, C++ code generation
-│   │   └── FieldTransform.hpp     # Mathematical coordinate transforms & snapping
-│   ├── gui/                       # Qt 6 Desktop UI
-│   │   ├── UndoCommands.hpp       # QUndoCommand implementations
-│   │   ├── ControlPointItem.hpp   # Interactive point handle
-│   │   ├── ControlPointItem.cpp   # Point dragging and snapping
-│   │   ├── SplinePathItem.hpp     # Antialiased adaptive curve graphics item
-│   │   ├── SplinePathItem.cpp     # Polyline caching and rendering
-│   │   ├── InspectorMarkerItem.hpp# On-curve inspector marker and tangent
-│   │   ├── InspectorMarkerItem.cpp# Inspector rendering
-│   │   ├── FieldScene.hpp         # QGraphicsScene representing the 12' x 12' field
-│   │   ├── FieldScene.cpp         # Field background, grid, axes, labels
-│   │   ├── FieldView.hpp          # QGraphicsView with zoom, pan, and fit
-│   │   ├── FieldView.cpp          # Viewport interaction and aspect ratio
-│   │   ├── SplineListPanel.hpp    # Left dock panel for managing multiple splines
-│   │   ├── SplineListPanel.cpp    # Spline list actions
-│   │   ├── ControlPointPanel.hpp  # Control points table and coordinate editors
-│   │   ├── ControlPointPanel.cpp  # Control points UI
-│   │   ├── KnotPanel.hpp          # Knot vector table, modes, and validation
-│   │   ├── KnotPanel.cpp          # Knot panel UI
-│   │   ├── InspectorPanel.hpp     # Kinematics and parameter inspector
-│   │   ├── InspectorPanel.cpp     # Inspector UI
-│   │   ├── ExportDialog.hpp       # Trajectory export dialog
-│   │   ├── ExportDialog.cpp       # Export dialog UI and preview
-│   │   ├── MainWindow.hpp         # Main application window
-│   │   └── MainWindow.cpp         # Menu bar, toolbars, docks, and status bar
-│   └── main.cpp                   # Application entry point with dark engineering theme
-└── tests/
-    ├── CMakeLists.txt             # Test suite CMake definition
-    └── test_main.cpp              # 19 automated mathematical and serialization tests
+│   ├── editor/                     # cnubs::editor: project state, display options, save/export
+│   ├── gui/                        # Qt controls, rendering, input, undo, preview clock
+│   └── main.cpp                    # Desktop entry point
+├── tests/                          # Editor persistence/export and Qt integration tests
+├── resources/                      # Visualizer-only images
+└── scripts/                        # Desktop deployment helpers
 ```
+
+The dependency direction is `GUI -> editor -> motion`. The motion library has no
+Qt, editor, field-layout or hardware dependency. `SplineData` is an editor wrapper
+around a `PathDefinition`; colors, visibility, selection and modified state stay
+outside motion data. The GUI calls library calculations and editing operations.
+It owns presentation and undo history, not spline or heading formulas.
+
+To reuse the motion code in another project, copy the entire `motion/` directory,
+call `add_subdirectory(path/to/motion)`, and link your target to `cnubs::motion`.
+See [motion/README.md](motion/README.md) for the public API and independent build.
+The existing saved-project JSON layout remains unchanged.
+
+Build only the reusable library and its tests, without finding Qt:
+
+```sh
+cmake -S motion -B build-motion -DCNUBS_MOTION_BUILD_TESTS=ON
+cmake --build build-motion --config Release
+ctest --test-dir build-motion -C Release --output-on-failure
+```
+
+For the top-level project, `-DCNUBS_BUILD_VISUALIZER=OFF` disables Qt discovery and
+desktop targets. `-DBUILD_TESTING=OFF -DCNUBS_MOTION_BUILD_TESTS=OFF` disables tests.
 
 ---
 
@@ -148,14 +134,18 @@ cmake --build build --config Release
 #### 4. Run the Automated Tests
 ```bash
 ctest --test-dir build --output-on-failure
-# Or directly run the binary:
+```
+Or directly run the binary:
+```bash
 ./build/tests/cnubs_tests
 ```
 
 #### 5. Run the Application
 ```bash
 ./build/CNUBSPathEditor.app/Contents/MacOS/CNUBSPathEditor
-# Or open the bundle:
+```
+Or open the bundle:
+```bash
 open build/CNUBSPathEditor.app
 ```
 
@@ -164,11 +154,19 @@ After configuring the build, double-click `scripts/deploy_mac.command` in Finder
 ```bash
 ./scripts/deploy_mac.command
 ```
-This builds the application and creates the standalone disk image at `build/CNUBSPathEditor.dmg`.
+This builds the application, deploys a separate standalone app at
+`build/package/CNUBSPathEditor.app`, and creates the disk image at
+`build/CNUBSPathEditor.dmg`. You can also run `cmake --build build --target bundle_dmg`.
 
-To create a standalone macOS `.app` bundle with all required Qt frameworks:
+Keep deployment separate from `build/CNUBSPathEditor.app`: rebuilding an app that
+was deployed in place can mix Homebrew Qt with bundled Qt plugins and crash at
+startup. The build removes old deployment files when relinking. If you have an
+older affected build, remove the generated app bundle and rebuild:
+
 ```bash
-/opt/homebrew/opt/qt@6/bin/macdeployqt build/CNUBSPathEditor.app -dmg
+rm -rf build/CNUBSPathEditor.app
+cmake --build build --config Release
+open build/CNUBSPathEditor.app
 ```
 
 ---
@@ -309,7 +307,11 @@ This prevents sign-inversion bugs and guarantees exact bidirectional mapping.
 
 ## Automated Test Suite
 
-The test suite in `tests/test_main.cpp` executes 19 automated tests:
+The original 19 test cases are split by responsibility: geometry cases 1-14
+live in `motion/tests/test_spline.cpp`, while editor cases 15-19 remain in
+`tests/test_main.cpp`. Heading mathematics and editing operations also have
+standalone tests; persistence/export and UI tests remain with the visualizer.
+Together, the original cases cover:
 
 1. Minimum valid control-point count is five.
 2. Knot-count formula is enforced ($N + 5$).

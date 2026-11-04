@@ -1,5 +1,5 @@
 #include "InspectorPanel.hpp"
-#include "../core/FieldTransform.hpp"
+#include "editor/FieldTransform.hpp"
 #include <QGridLayout>
 
 namespace cnubs {
@@ -93,8 +93,8 @@ InspectorPanel::InspectorPanel(SplineDocument& doc, QWidget* parent)
 
 void InspectorPanel::refreshInspector() {
     const auto* sp = m_doc.activeSpline();
-    m_headingProfile = sp ? HeadingProfile(sp->spline, sp->headingPlan) : HeadingProfile{};
-    if (!sp || !sp->spline.isValid() || !sp->visible) {
+    m_headingProfile = sp ? HeadingProfile(sp->path.spline, sp->path.headingPlan) : HeadingProfile{};
+    if (!sp || !sp->path.spline.isValid() || !sp->visible) {
         stopPlayback();
         m_spinU->setEnabled(false);
         m_sliderU->setEnabled(false);
@@ -102,8 +102,8 @@ void InspectorPanel::refreshInspector() {
         return;
     }
 
-    double uMin = sp->spline.domainMin();
-    double uMax = sp->spline.domainMax();
+    double uMin = sp->path.spline.domainMin();
+    double uMax = sp->path.spline.domainMax();
 
     m_isUpdatingUI = true;
     m_spinU->setEnabled(true);
@@ -142,13 +142,13 @@ void InspectorPanel::stopPlayback() {
 void InspectorPanel::onPlayToggled(bool checked) {
     if (checked) {
         const auto* sp = m_doc.activeSpline();
-        if (!sp || !sp->spline.isValid() || !sp->visible || !m_headingProfile.valid()) {
+        if (!sp || !sp->path.spline.isValid() || !sp->visible || !m_headingProfile.valid()) {
             stopPlayback();
             return;
         }
 
-        double uMin = sp->spline.domainMin();
-        double uMax = sp->spline.domainMax();
+        double uMin = sp->path.spline.domainMin();
+        double uMax = sp->path.spline.domainMax();
         // If already at or very near the end, restart from beginning
         if (m_currentU >= uMax - 1e-4) {
             setParameter(uMin);
@@ -165,13 +165,13 @@ void InspectorPanel::onPlayToggled(bool checked) {
 
 void InspectorPanel::onPlaybackTick() {
     const auto* sp = m_doc.activeSpline();
-    if (!sp || !sp->spline.isValid() || !sp->visible) {
+    if (!sp || !sp->path.spline.isValid() || !sp->visible) {
         stopPlayback();
         return;
     }
 
-    double uMin = sp->spline.domainMin();
-    double uMax = sp->spline.domainMax();
+    double uMin = sp->path.spline.domainMin();
+    double uMax = sp->path.spline.domainMax();
     if (uMax <= uMin) {
         stopPlayback();
         return;
@@ -196,8 +196,8 @@ void InspectorPanel::setParameter(double u) {
     const auto* sp = m_doc.activeSpline();
     if (!sp) return;
 
-    double uMin = sp->spline.domainMin();
-    double uMax = sp->spline.domainMax();
+    double uMin = sp->path.spline.domainMin();
+    double uMax = sp->path.spline.domainMax();
     m_currentU = std::clamp(u, uMin, uMax);
 
     m_isUpdatingUI = true;
@@ -218,8 +218,8 @@ void InspectorPanel::onSliderValueChanged(int value) {
     const auto* sp = m_doc.activeSpline();
     if (!sp) return;
 
-    double uMin = sp->spline.domainMin();
-    double uMax = sp->spline.domainMax();
+    double uMin = sp->path.spline.domainMin();
+    double uMax = sp->path.spline.domainMax();
     double u = uMin + (static_cast<double>(value) / 1000.0) * (uMax - uMin);
 
     setParameter(u);
@@ -235,7 +235,7 @@ void InspectorPanel::onSpinValueChanged(double value) {
 
 void InspectorPanel::updateInspectionValues() {
     const auto* sp = m_doc.activeSpline();
-    if (!sp || !sp->spline.isValid()) {
+    if (!sp || !sp->path.spline.isValid()) {
         m_lblPosition->setText("-");
         m_lblVelocity->setText("-");
         m_lblAcceleration->setText("-");
@@ -249,7 +249,7 @@ void InspectorPanel::updateInspectionValues() {
         return;
     }
 
-    const auto& spline = sp->spline;
+    const auto& spline = sp->path.spline;
     Vec2 pos = spline.evaluate(m_currentU);
     Vec2 vel = spline.derivative(m_currentU, 1);
     Vec2 acc = spline.derivative(m_currentU, 2);

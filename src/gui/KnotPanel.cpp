@@ -1,4 +1,5 @@
 #include "KnotPanel.hpp"
+#include "cnubs/PathEditing.hpp"
 #include "UndoCommands.hpp"
 #include <QHeaderView>
 #include <QMessageBox>
@@ -81,7 +82,7 @@ void KnotPanel::refreshKnots() {
         return;
     }
 
-    const auto& knots = sp->spline.knots();
+    const auto& knots = sp->path.spline.knots();
 
     // Set Mode Combo
     int modeIdx = m_comboMode->findData(static_cast<int>(sp->knotMode));
@@ -89,14 +90,14 @@ void KnotPanel::refreshKnots() {
 
     // Domain & Continuity
     m_lblDomain->setText(QString("Active Domain: [%1, %2]")
-        .arg(sp->spline.domainMin(), 0, 'f', 4)
-        .arg(sp->spline.domainMax(), 0, 'f', 4));
+        .arg(sp->path.spline.domainMin(), 0, 'f', 4)
+        .arg(sp->path.spline.domainMax(), 0, 'f', 4));
 
-    int interiorCount = sp->spline.interiorKnotCount();
+    int interiorCount = sp->path.spline.interiorKnotCount();
     m_lblContinuity->setText(QString("Interior Continuity: C^3 (%1 interior knots)").arg(interiorCount));
 
     // Validation Status
-    auto valid = sp->spline.validate();
+    auto valid = sp->path.spline.validate();
     if (valid.valid) {
         m_lblValidationStatus->setText("Status: Valid Quartic CNUBS (C^3 interior)");
         m_lblValidationStatus->setStyleSheet("QLabel { background-color: #2e7d32; color: white; padding: 4px; border-radius: 3px; }");
@@ -145,8 +146,8 @@ void KnotPanel::onKnotTableCellChanged(int row, int column) {
     auto* sp = m_doc.activeSpline();
     if (!sp) return;
 
-    auto knots = sp->spline.knots();
-    int interiorCount = sp->spline.interiorKnotCount();
+    auto knots = sp->path.spline.knots();
+    int interiorCount = sp->path.spline.interiorKnotCount();
     if (row < 0 || row >= interiorCount) return;
 
     int knotIdx = 5 + row;
@@ -163,7 +164,8 @@ void KnotPanel::onKnotTableCellChanged(int row, int column) {
     double prevKnot = knots[knotIdx - 1];
     double nextKnot = knots[knotIdx + 1];
 
-    if (newVal <= prevKnot + 1e-9 || newVal >= nextKnot - 1e-9) {
+    auto edited = PathEditing::editInteriorKnot(sp->path.spline, row, newVal);
+    if (!edited) {
         QMessageBox::warning(this, "Invalid Knot Value",
             QString("Interior knots must be strictly increasing!\nValue must be strictly between %1 and %2.")
             .arg(prevKnot, 0, 'f', 5).arg(nextKnot, 0, 'f', 5));
@@ -172,7 +174,7 @@ void KnotPanel::onKnotTableCellChanged(int row, int column) {
     }
 
     auto oldKnots = knots;
-    knots[knotIdx] = newVal;
+    knots = std::move(*edited);
 
     if (m_undoStack) {
         m_undoStack->push(new SetKnotsCommand(
@@ -181,7 +183,7 @@ void KnotPanel::onKnotTableCellChanged(int row, int column) {
             [this]() { emit knotDataChanged(); }
         ));
     } else {
-        sp->spline.setKnots(knots);
+        sp->path.spline.setKnots(knots);
         sp->knotMode = KnotMode::ManualNonUniform;
         emit knotDataChanged();
     }
@@ -191,12 +193,12 @@ void KnotPanel::onRecalculateChordLength() {
     auto* sp = m_doc.activeSpline();
     if (!sp) return;
 
-    const auto& pts = sp->spline.controlPoints();
-    auto newKnots = KnotGenerator::generateChordLength(pts, sp->spline.domainMin(), sp->spline.domainMax());
+    const auto& pts = sp->path.spline.controlPoints();
+    auto newKnots = KnotGenerator::generateChordLength(pts, sp->path.spline.domainMin(), sp->path.spline.domainMax());
 
     if (m_undoStack) {
         m_undoStack->push(new SetKnotsCommand(
-            m_doc, m_doc.activeSplineIndex(), sp->spline.knots(), newKnots,
+            m_doc, m_doc.activeSplineIndex(), sp->path.spline.knots(), newKnots,
             sp->knotMode, KnotMode::ChordLength,
             [this]() { emit knotDataChanged(); }
         ));
@@ -207,12 +209,12 @@ void KnotPanel::onGenerateOpenUniform() {
     auto* sp = m_doc.activeSpline();
     if (!sp) return;
 
-    int n = sp->spline.pointCount();
-    auto newKnots = KnotGenerator::generateOpenUniform(n, sp->spline.domainMin(), sp->spline.domainMax());
+    int n = sp->path.spline.pointCount();
+    auto newKnots = KnotGenerator::generateOpenUniform(n, sp->path.spline.domainMin(), sp->path.spline.domainMax());
 
     if (m_undoStack) {
         m_undoStack->push(new SetKnotsCommand(
-            m_doc, m_doc.activeSplineIndex(), sp->spline.knots(), newKnots,
+            m_doc, m_doc.activeSplineIndex(), sp->path.spline.knots(), newKnots,
             sp->knotMode, KnotMode::OpenUniform,
             [this]() { emit knotDataChanged(); }
         ));
@@ -223,11 +225,11 @@ void KnotPanel::onNormalizeDomain() {
     auto* sp = m_doc.activeSpline();
     if (!sp) return;
 
-    auto newKnots = KnotGenerator::normalizeToZeroOne(sp->spline.knots());
+    auto newKnots = KnotGenerator::normalizeToZeroOne(sp->path.spline.knots());
 
     if (m_undoStack) {
         m_undoStack->push(new SetKnotsCommand(
-            m_doc, m_doc.activeSplineIndex(), sp->spline.knots(), newKnots,
+            m_doc, m_doc.activeSplineIndex(), sp->path.spline.knots(), newKnots,
             sp->knotMode, sp->knotMode,
             [this]() { emit knotDataChanged(); }
         ));
