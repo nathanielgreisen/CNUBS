@@ -97,6 +97,17 @@ if(CNUBS_BUILD_VISUALIZER)
                 MACOSX_BUNDLE_GUI_IDENTIFIER "com.robotics.cnubspatheditor"
                 MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0.0"
             )
+            # A relink restores the installed Qt load paths. Remove any runtime
+            # files left by an older in-place deployment so its plugins cannot
+            # load a second copy of Qt alongside the installed frameworks.
+            add_custom_command(TARGET CNUBSPathEditor PRE_LINK
+                COMMAND ${CMAKE_COMMAND} -E rm -rf
+                    "$<TARGET_BUNDLE_DIR:CNUBSPathEditor>/Contents/Frameworks"
+                    "$<TARGET_BUNDLE_DIR:CNUBSPathEditor>/Contents/PlugIns"
+                    "$<TARGET_BUNDLE_DIR:CNUBSPathEditor>/Contents/Resources/qt.conf"
+                    "$<TARGET_BUNDLE_DIR:CNUBSPathEditor>/Contents/_CodeSignature"
+                VERBATIM
+            )
         elseif(WIN32)
             add_executable(CNUBSPathEditor WIN32 ${GUI_SOURCES})
         else()
@@ -144,6 +155,7 @@ if(CNUBS_BUILD_VISUALIZER)
             endif()
             add_custom_target(bundle_dmg
                 COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/scripts/deploy_mac.command"
+                    "${CMAKE_BINARY_DIR}" "$<CONFIG>"
                 DEPENDS CNUBSPathEditor
                 WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
                 COMMENT "Deploying standalone macOS application bundle and creating DMG"

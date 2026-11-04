@@ -134,14 +134,18 @@ cmake --build build --config Release
 #### 4. Run the Automated Tests
 ```bash
 ctest --test-dir build --output-on-failure
-# Or directly run the binary:
+```
+Or directly run the binary:
+```bash
 ./build/tests/cnubs_tests
 ```
 
 #### 5. Run the Application
 ```bash
 ./build/CNUBSPathEditor.app/Contents/MacOS/CNUBSPathEditor
-# Or open the bundle:
+```
+Or open the bundle:
+```bash
 open build/CNUBSPathEditor.app
 ```
 
@@ -150,11 +154,19 @@ After configuring the build, double-click `scripts/deploy_mac.command` in Finder
 ```bash
 ./scripts/deploy_mac.command
 ```
-This builds the application and creates the standalone disk image at `build/CNUBSPathEditor.dmg`.
+This builds the application, deploys a separate standalone app at
+`build/package/CNUBSPathEditor.app`, and creates the disk image at
+`build/CNUBSPathEditor.dmg`. You can also run `cmake --build build --target bundle_dmg`.
 
-To create a standalone macOS `.app` bundle with all required Qt frameworks:
+Keep deployment separate from `build/CNUBSPathEditor.app`: rebuilding an app that
+was deployed in place can mix Homebrew Qt with bundled Qt plugins and crash at
+startup. The build removes old deployment files when relinking. If you have an
+older affected build, remove the generated app bundle and rebuild:
+
 ```bash
-/opt/homebrew/opt/qt@6/bin/macdeployqt build/CNUBSPathEditor.app -dmg
+rm -rf build/CNUBSPathEditor.app
+cmake --build build --config Release
+open build/CNUBSPathEditor.app
 ```
 
 ---

@@ -7,8 +7,11 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUILD_DIR="${PROJECT_DIR}/build"
-APP_BUNDLE="${BUILD_DIR}/CNUBSPathEditor.app"
+BUILD_DIR="${1:-${PROJECT_DIR}/build}"
+BUILD_CONFIG="${2:-Release}"
+SOURCE_BUNDLE="${BUILD_DIR}/CNUBSPathEditor.app"
+PACKAGE_DIR="${BUILD_DIR}/package"
+APP_BUNDLE="${PACKAGE_DIR}/CNUBSPathEditor.app"
 DMG_OUTPUT="${BUILD_DIR}/CNUBSPathEditor.dmg"
 STAGING_DIR="${BUILD_DIR}/dmg_staging"
 
@@ -47,12 +50,14 @@ done
 echo "==> Using macdeployqt: ${MACDEPLOYQT}"
 echo "==> Using Qt plugins:   ${QT_PLUGINS}"
 
-# 2. ALWAYS perform a clean build of CNUBSPathEditor.app
-# This ensures the Mach-O binary has pristine load commands pointing to Homebrew libraries,
-# allowing macdeployqt to accurately resolve and copy all frameworks into the bundle.
+# 2. Build, then deploy a separate copy. macdeployqt rewrites load commands;
+# leaving its plugins in the development bundle breaks subsequent relinks.
 echo "==> Building fresh CNUBSPathEditor.app..."
+rm -rf "${SOURCE_BUNDLE}"
+cmake --build "${BUILD_DIR}" --config "${BUILD_CONFIG}" --target CNUBSPathEditor
+mkdir -p "${PACKAGE_DIR}"
 rm -rf "${APP_BUNDLE}"
-cmake --build "${BUILD_DIR}" --target CNUBSPathEditor
+cp -R "${SOURCE_BUNDLE}" "${APP_BUNDLE}"
 
 if [[ ! -f "${APP_BUNDLE}/Contents/MacOS/CNUBSPathEditor" ]]; then
     echo "ERROR: Failed to build ${APP_BUNDLE}/Contents/MacOS/CNUBSPathEditor"
@@ -136,4 +141,5 @@ echo ""
 echo "================================================================="
 echo " SUCCESS! Self-contained macOS DMG created successfully:"
 echo " ${DMG_OUTPUT}"
+echo " Standalone app: ${APP_BUNDLE}"
 echo "================================================================="
