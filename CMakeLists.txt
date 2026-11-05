@@ -15,7 +15,6 @@ endif()
 # The motion library is independently buildable and has no editor/Qt dependencies.
 include(CTest)
 option(CNUBS_BUILD_VISUALIZER "Build the Qt desktop visualizer" ON)
-option(CNUBS_MOTION_BUILD_TESTS "Build the standalone motion tests" ${BUILD_TESTING})
 add_subdirectory(motion)
 
 # Editor documents, presentation settings, persistence and sample export.
