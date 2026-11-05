@@ -1,11 +1,10 @@
 #include "CNUBS.h"
 #include <vector>
 
-struct Point {
-    float x;
-    float y;
-};
+std::vector<Point> splinePoints; // complete vector of x,y positions
 
+//? This will eventually be calcuated in another file
+//? currently we are only testing with one spline
 std::vector<Point> controlPoints = {
     {0.0, 0.0},
     {1.0, 2.0},
@@ -13,19 +12,35 @@ std::vector<Point> controlPoints = {
     {4.0, 1.0},
     {5.0, 0.0}
 };
-
 int knots[10] = {0,0,0,0,0,1,1,1,1,1};
 
-float u = 0;
-
 int main() {
-    // I'm guessing there will be a while loop here to run the c(u) function for every u value (quantified)
-    // this will return a vector of x and y values per u value?
-
-    recursion(0, 4, u);
-
     
+    
+    // adds new point for every u values (101 per spline)
+    for (int i = 0; i <= 100; i ++) {
+        float u = i / 100.0f;
+        splinePoints.push_back(evaluateSinglePoint(u));
+    }
+
     return 0;
+}
+
+// evalualutes one x,y value for specific u value
+Point evaluateSinglePoint(float u) {
+    Point resultPosition{0.0f, 0.0f};
+
+    // return endpoint
+    if (u == 1.0f) {
+        return controlPoints.back();
+    }
+
+    for (int i = 0; i < std::size(controlPoints); i ++) {
+        float weight = recursion(i, 4, u);
+        resultPosition.x += weight * controlPoints[i].x;
+        resultPosition.y += weight * controlPoints[i].y;
+    }
+    return resultPosition;
 }
 
 // uses Cox-de Boor recursion formula to blend knots and control points
