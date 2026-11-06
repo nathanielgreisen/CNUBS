@@ -1,33 +1,19 @@
 #include "CNUBS.h"
 #include <vector>
 
-std::vector<Point> splinePoints; // complete vector of x,y positions
+// creates  new point for every u values (101 per spline)
+std::vector<Point> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots) {  
+    std::vector<Point> splinePoints; // vector of all x,y coordinates
 
-//? This will eventually be calcuated in another file
-//? currently we are only testing with one spline
-std::vector<Point> controlPoints = {
-    {0.0, 0.0},
-    {1.0, 2.0},
-    {2.0, 3.0},
-    {4.0, 1.0},
-    {5.0, 0.0}
-};
-int knots[10] = {0,0,0,0,0,1,1,1,1,1};
-
-int main() {
-    
-    
-    // adds new point for every u values (101 per spline)
     for (int i = 0; i <= 100; i ++) {
         float u = i / 100.0f;
-        splinePoints.push_back(evaluateSinglePoint(u));
+        splinePoints.push_back(evaluateSinglePoint(controlPoints, knots, u));
     }
-
-    return 0;
+    return splinePoints;
 }
 
 // evalualutes one x,y value for specific u value
-Point evaluateSinglePoint(float u) {
+Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u) {
     Point resultPosition{0.0f, 0.0f};
 
     // return endpoint
@@ -36,7 +22,7 @@ Point evaluateSinglePoint(float u) {
     }
 
     for (int i = 0; i < std::size(controlPoints); i ++) {
-        float weight = recursion(i, 4, u);
+        float weight = recursion(i, 4, u, knots);
         resultPosition.x += weight * controlPoints[i].x;
         resultPosition.y += weight * controlPoints[i].y;
     }
@@ -44,7 +30,7 @@ Point evaluateSinglePoint(float u) {
 }
 
 // uses Cox-de Boor recursion formula to blend knots and control points
-float recursion(int i, int degree, float u) { 
+float recursion(int i, int degree, float u, const std::vector<float>& knots) { 
     // return the final float
     if (degree == 0) {
         if (u >= knots[i] && u < knots[i + 1]) {
@@ -61,7 +47,7 @@ float recursion(int i, int degree, float u) {
     float firstDenominator = knots[i + degree] - knots[i];
     if (firstDenominator != 0.0f) {
         float factor = (u - knots[i]) / firstDenominator;
-        firstTerm = factor * recursion(i, degree - 1, u);
+        firstTerm = factor * recursion(i, degree - 1, u, knots);
     }
 
     // second term of the blend
@@ -69,7 +55,7 @@ float recursion(int i, int degree, float u) {
     float secondDenominator = knots[i + degree + 1] - knots[i + 1];
     if (secondDenominator != 0.0f) {
         float factor = (knots[i + degree + 1] - u) / secondDenominator;
-        secondTerm = factor * recursion(i + 1, degree - 1, u);
+        secondTerm = factor * recursion(i + 1, degree - 1, u, knots);
     }
 
     return firstTerm + secondTerm;

@@ -1,12 +1,14 @@
-#ifndef CNUBS_H
-#define CNUBS_H
+#pragma once
+#include <vector>
 
 struct Point {
     float x;
     float y;
 };
 
-Point evaluateSinglePoint(float u);
-float recursion(int i, int degrees, float u);
+std::vector<Point> controlPoints;
+std::vector<float> knots;
 
-#endif
+std::vector<Point> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots);
+Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u);
+float recursion(int i, int degrees, float u, const std::vector<float>& knots);
