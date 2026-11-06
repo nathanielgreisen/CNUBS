@@ -6,9 +6,6 @@ struct Point {
     float y;
 };
 
-std::vector<Point> controlPoints;
-std::vector<float> knots;
-
 std::vector<Point> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots);
 Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u);
 float recursion(int i, int degrees, float u, const std::vector<float>& knots);
