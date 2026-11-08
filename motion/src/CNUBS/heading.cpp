@@ -3,6 +3,8 @@
 #include <type_traits>
 #include <stdexcept>
 
+// TODO: eventually we will want to be able to swtich heading modes within a spline 
+
 const constexpr float pi = 3.14159265358979323846f;
 
 float calculateHeading(const std::vector<Point>& controlPoints, const std::vector<float>& knots, const HeadingSettings& settings, float u, const Point& coordinate) {

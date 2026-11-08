@@ -2,7 +2,7 @@
 
 #include <QGraphicsItem>
 #include <QColor>
-#include "cnubs/Vec2.hpp"
+#include "editor/motion/Vec2.hpp"
 #include <functional>
 
 namespace cnubs {

@@ -1,5 +1,5 @@
 #include "HeadingPanel.hpp"
-#include "cnubs/PathEditing.hpp"
+#include "editor/motion/PathEditing.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>

@@ -12,7 +12,7 @@ The application is built in **C++20** with **Qt 6 Widgets**, **Qt Graphics View 
   - Clamped non-rational B-spline with endpoint knot multiplicity $p + 1 = 5$.
   - Exact interpolation of endpoints: $C(u_{min}) = P_0$ and $C(u_{max}) = P_{N-1}$.
   - $C^3$ continuity across every simple interior knot.
-  - De Boor evaluation using stack-allocated fixed storage (zero heap allocations in innermost loop).
+  - Curve evaluation through the motion library's Cox-de Boor recursion.
   - Exact analytical derivatives for velocity $C'(u)$, acceleration $C''(u)$, and jerk $C'''(u)$.
   - Exact planar signed curvature $\kappa(u) = \frac{x'(u)y''(u) - y'(u)x''(u)}{(x'(u)^2 + y'(u)^2)^{3/2}}$ with near-zero speed detection.
   - Curve-preserving B-spline knot insertion using Boehm's algorithm.
@@ -59,11 +59,10 @@ The application is built in **C++20** with **Qt 6 Widgets**, **Qt Graphics View 
 CNUBS/
 ├── motion/                         # Standalone C++20 library; reusable without this app
 │   ├── CMakeLists.txt              # Independently buildable cnubs::motion target
-│   ├── include/cnubs/              # Public math, PathDefinition, and editing APIs
-│   ├── src/                        # Spline, heading, arc-length and editing implementation
-│   └── tests/                      # Math and editing tests; no Qt or editor dependency
+│   └── src/CNUBS/                  # Public spline, heading and path sampling functions
 ├── src/
 │   ├── editor/                     # cnubs::editor: project state, display options, save/export
+│   │   └── motion/                 # Editor adapter and retained visualizer tools
 │   ├── gui/                        # Qt controls, rendering, input, undo, preview clock
 │   └── main.cpp                    # Desktop entry point
 ├── tests/                          # Editor persistence/export and Qt integration tests
@@ -74,24 +73,25 @@ CNUBS/
 The dependency direction is `GUI -> editor -> motion`. The motion library has no
 Qt, editor, field-layout or hardware dependency. `SplineData` is an editor wrapper
 around a `PathDefinition`; colors, visibility, selection and modified state stay
-outside motion data. The GUI calls library calculations and editing operations.
-It owns presentation and undo history, not spline or heading formulas.
+outside motion data. The editor adapter calls the motion library for spline and
+heading evaluation, converting float coordinates, degrees, sample counts, and
+normalized parameters. It retains editing operations and visualizer features
+that the bare motion API does not expose.
 
 To reuse the motion code in another project, copy the entire `motion/` directory,
 call `add_subdirectory(path/to/motion)`, and link your target to `cnubs::motion`.
 See [motion/README.md](motion/README.md) for the public API and independent build.
 The existing saved-project JSON layout remains unchanged.
 
-Build only the reusable library and its tests, without finding Qt:
+Build only the reusable library, without finding Qt:
 
 ```sh
-cmake -S motion -B build-motion -DCNUBS_MOTION_BUILD_TESTS=ON
+cmake -S motion -B build-motion
 cmake --build build-motion --config Release
-ctest --test-dir build-motion -C Release --output-on-failure
 ```
 
 For the top-level project, `-DCNUBS_BUILD_VISUALIZER=OFF` disables Qt discovery and
-desktop targets. `-DBUILD_TESTING=OFF -DCNUBS_MOTION_BUILD_TESTS=OFF` disables tests.
+desktop targets. `-DBUILD_TESTING=OFF` disables editor tests.
 
 ---
 

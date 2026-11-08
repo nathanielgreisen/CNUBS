@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QUndoCommand>
-#include "cnubs/PathEditing.hpp"
+#include "editor/motion/PathEditing.hpp"
 #include "editor/SplineDocument.hpp"
 #include <functional>
 

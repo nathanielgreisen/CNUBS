@@ -1,5 +1,5 @@
 #include "KnotPanel.hpp"
-#include "cnubs/PathEditing.hpp"
+#include "editor/motion/PathEditing.hpp"
 #include "UndoCommands.hpp"
 #include <QHeaderView>
 #include <QMessageBox>

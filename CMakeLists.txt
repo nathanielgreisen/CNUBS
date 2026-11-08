@@ -22,6 +22,11 @@ add_library(cnubs_editor STATIC
     src/editor/SplineDocument.cpp
     src/editor/ProjectSerializer.cpp
     src/editor/ExportService.cpp
+    src/editor/motion/QuarticCNUBS.cpp
+    src/editor/motion/KnotGenerator.cpp
+    src/editor/motion/ArcLengthTable.cpp
+    src/editor/motion/HeadingProfile.cpp
+    src/editor/motion/PathEditing.cpp
 )
 add_library(cnubs::editor ALIAS cnubs_editor)
 target_include_directories(cnubs_editor PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

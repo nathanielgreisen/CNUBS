@@ -1,12 +1,26 @@
-# CNUBS math - fresh start
+# CNUBS motion library
 
-The previous math headers, implementations, and motion tests have been removed.
+Standalone C++20 spline and heading functions, with no Qt or editor dependency.
 
-Write the new public headers in `include/cnubs/` and implementations in `src/`.
-There are currently no math implementations or motion tests.
+```cmake
+add_subdirectory(path/to/motion)
+target_link_libraries(your_target PRIVATE cnubs::motion)
+```
 
-`CMakeLists.txt` retains an interface target as a build scaffold. When new `.cpp`
-files are ready, change it to a compiled library and list those source files.
+Include `CNUBS/CNUBS.h`, `CNUBS/heading.h`, or `CNUBS/pathing.h`.
+The API uses `Point`, float knots with a `[0, 1]` parameter domain, headings
+in degrees, and a sample **count** (101 by default) in `splinePointVector`.
+`elaluateDerivative` and `TangantHeadingSetting` retain their current API spelling.
 
-The existing editor and visualizer source is retained, but still references the
-removed API. They cannot compile until a replacement is implemented and connected.
+Build independently:
+
+```sh
+cmake -S motion -B build-motion
+cmake --build build-motion --config Release
+```
+
+The desktop visualizer links this library through `src/editor/motion/`.
+That adapter converts editor doubles and parameter domains to the motion API,
+and retains editor tools for validation, knot editing, higher derivatives,
+arc-length sampling, and continuous heading sections. Its public interfaces are
+editor implementation details; robot code only needs this motion directory.

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cnubs/QuarticCNUBS.hpp"
-#include "cnubs/HeadingProfile.hpp"
+#include "editor/motion/QuarticCNUBS.hpp"
+#include "editor/motion/HeadingProfile.hpp"
 #include <string>
 #include <vector>
 

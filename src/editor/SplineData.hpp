@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cnubs/PathDefinition.hpp"
-#include "cnubs/KnotGenerator.hpp"
+#include "editor/motion/PathDefinition.hpp"
+#include "editor/motion/KnotGenerator.hpp"
 #include <string>
 
 namespace cnubs {

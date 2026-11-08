@@ -5,10 +5,10 @@
 #include <sstream>
 #include <cassert>
 
-#include "cnubs/Vec2.hpp"
-#include "cnubs/QuarticCNUBS.hpp"
-#include "cnubs/KnotGenerator.hpp"
-#include "cnubs/ArcLengthTable.hpp"
+#include "editor/motion/Vec2.hpp"
+#include "editor/motion/QuarticCNUBS.hpp"
+#include "editor/motion/KnotGenerator.hpp"
+#include "editor/motion/ArcLengthTable.hpp"
 #include "editor/SplineDocument.hpp"
 #include "editor/ProjectSerializer.hpp"
 #include "editor/ExportService.hpp"

@@ -1,4 +1,4 @@
-#include "cnubs/HeadingProfile.hpp"
+#include "editor/motion/HeadingProfile.hpp"
 #include "editor/SplineDocument.hpp"
 #include "editor/ProjectSerializer.hpp"
 #include "editor/ExportService.hpp"
