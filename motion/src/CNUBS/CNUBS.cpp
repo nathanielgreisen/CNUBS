@@ -1,19 +1,4 @@
 #include "CNUBS.h"
-#include <vector>
-
-//TODO: create variable as a param passed into evaluteSinglePoint
-
-// creates  new point for every u values (101 per spline)
-//? This is called twice, onece for visualizer and once for sending to TOPPRA
-std::vector<Point> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots) {  
-    std::vector<Point> splinePoints; // vector of all x,y coordinates
-
-    for (int i = 0; i <= 100; i ++) {
-        float u = i / 100.0f;
-        splinePoints.push_back(evaluateSinglePoint(controlPoints, knots, u));
-    }
-    return splinePoints;
-}
 
 // evalualutes one x,y value for specific u value
 Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree) {

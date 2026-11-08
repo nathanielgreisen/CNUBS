@@ -1,7 +1,7 @@
 #include "heading.h"
 #include <cmath>
-#include <numbers>
 #include <type_traits>
+#include <stdexcept>
 
 const constexpr float pi = 3.14159265358979323846f;
 
@@ -28,17 +28,26 @@ float constantHeading(const ConstantHeadingSetting& settings) {
 
 float tangentHeading(const TangantHeadingSetting& settings, float dxdu, float dydu) {
     float angle = std::atan2(dydu, dxdu) * 180.0f / pi;
+
+    if (std::hypot(dxdu, dydu) < 1e-6f) {
+        throw std::domain_error("Tangent heading is undefined. The curve derivative is zero.");
+    }
+
     return angle + settings.offset;
 }
 
 float linearHeading(const LinearHeadingSetting& settings, float u) {
-    // FIXME: add shortest-turn behavior
+    // angle is purposefully unwrapped for TOPP-RA and TVLQR calcuations 
     return settings.initialAngle + (u * (settings.finalAngle - settings.initialAngle));
 }
 
 float lockHeading(const LockHeadingSetting& settings, const Point& coordinate) {
     float displacementX = settings.target.x - coordinate.x;
     float displacementY = settings.target.y - coordinate.y;
+
+    if (std::hypot(displacementX, displacementY) < 1e-6f) {
+        throw std:: domain_error("Lock heading is undefined. Position cannot be lock target coordinate.");
+    }
 
     return std::atan2(displacementY, displacementX) * 180.0f / pi;
 }
