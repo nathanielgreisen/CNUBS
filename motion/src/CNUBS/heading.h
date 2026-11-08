@@ -19,7 +19,7 @@ struct LinearHeadingSetting {
 };
 
 struct TangantHeadingSetting {
-    float offset; // is optional
+    float offset = 0.0f; // is optional
 };
 
 struct LockHeadingSetting {
@@ -33,7 +33,7 @@ using HeadingSettings = std::variant<
     LockHeadingSetting
 >;
 
-float calculateHeading(const HeadingSettings& settings, float u, const Point& coordinate);
+float calculateHeading(const std::vector<Point>& controlPoints, const std::vector<float>& knots, const HeadingSettings& settings, float u, const Point& coordinate);
 float constantHeading(const ConstantHeadingSetting& settings);
 float tangentHeading(const TangantHeadingSetting& settings, float dxdu, float dydu);
 float linearHeading(const LinearHeadingSetting& settings, float u);

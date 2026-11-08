@@ -1,7 +1,10 @@
 #include "CNUBS.h"
 #include <vector>
 
+//TODO: create variable as a param passed into evaluteSinglePoint
+
 // creates  new point for every u values (101 per spline)
+//? This is called twice, onece for visualizer and once for sending to TOPPRA
 std::vector<Point> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots) {  
     std::vector<Point> splinePoints; // vector of all x,y coordinates
 
@@ -13,7 +16,7 @@ std::vector<Point> splinePointVector(const std::vector<Point>& controlPoints, co
 }
 
 // evalualutes one x,y value for specific u value
-Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u) {
+Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree) {
     Point resultPosition{0.0f, 0.0f};
 
     // return endpoint
@@ -22,11 +25,35 @@ Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::ve
     }
 
     for (int i = 0; i < std::size(controlPoints); i ++) {
-        float weight = recursion(i, 4, u, knots);
+        float weight = recursion(i, degree, u, knots);
         resultPosition.x += weight * controlPoints[i].x;
         resultPosition.y += weight * controlPoints[i].y;
     }
     return resultPosition;
+}
+
+Point elaluateDerivative(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u) {
+    std::vector<Point> dervitiveControlPoints;
+    std::vector<float> derivativeKnots(
+        knots.begin() + 1,
+        knots.end() - 1
+    );
+
+    for (int i = 0; i + 1 < controlPoints.size(); i++) {
+        float denominator = knots[i + 5] - knots[i + 1];
+        Point derivativePoint = {0.0f, 0.0f};
+
+        if (denominator != 0.0f) {
+            float scale = 4.0f / denominator;
+
+            derivativePoint.x = scale * (controlPoints[i + 1].x - controlPoints[i].x);
+            derivativePoint.y = scale * (controlPoints[i + 1].y - controlPoints[i].y);
+        }
+
+        dervitiveControlPoints.push_back(derivativePoint);
+    }
+
+    return evaluateSinglePoint(dervitiveControlPoints, derivativeKnots, u, 3);
 }
 
 // uses Cox-de Boor recursion formula to blend knots and control points
