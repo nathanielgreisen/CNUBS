@@ -1,6 +1,17 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton
-import cnubs_native
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
+from PySide6 import QtCore
+import motion
 
+# these are the points that will show when the program first starts
+DEFAULT_POINTS = [
+    motion.Point(-48.0, 0.0),
+    motion.Point(-24.0, 24.0),
+    motion.Point(0.0, 0.0),
+    motion.Point(24.0, -24.0),
+    motion.Point(48.0, 0.0)
+]
+
+# Initialize the left panel, which will contain the control points
 def initLeftPanel(layout):
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
@@ -12,15 +23,49 @@ def initLeftPanel(layout):
         for j in range(2):
             field = QDoubleSpinBox()
             field.setRange(-72.0, 72.0)
+            field.setDecimals(2)
+            field.setValue(DEFAULT_POINTS[i].x if j == 0 else DEFAULT_POINTS[i].y)
             input_grid.addWidget(field, i, j)
 
     button = QPushButton("Generate path")
-    button.clicked.connect(generatePath)
     left_layout.addWidget(button)
+    
+    # add a slider for the u value
+    u_box = QHBoxLayout()
+    left_layout.addLayout(u_box)
+    u_label = QLabel("u: 0.50")
+    u_box.addWidget(u_label)
+
+    u_slider = QSlider()
+    u_slider.setRange(0, 100)
+    u_slider.setSingleStep(1)
+    u_slider.setValue(50)
+    u_slider.setOrientation(QtCore.Qt.Orientation.Horizontal)
+    
+    u_slider.valueChanged.connect(lambda value: u_label.setText(f"u: {value / 100.0:.2f}"))
+    u_box.addWidget(u_slider)
+
+    # show result
+    result = QLabel(f"Result: 0.00, 0.00")
+    left_layout.addWidget(result)
+    
+    button.clicked.connect(lambda: generatePath(result, input_grid, u_slider))
 
     left_layout.addStretch()
-    
     return left_panel
 
-def generatePath():
-    print(cnubs_native.add(2, 3))
+def generatePath(label, input_grid: QGridLayout, u_slider: QSlider):
+    points = readControlPoints(input_grid)
+
+    test_knots = [0,0,0,0,0,1,1,1,1,1]
+
+    u = u_slider.value() / 100.0
+    point = motion.evaluateSinglePoint(points, test_knots, u)
+    label.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
+    
+def readControlPoints(grid):
+    points = [motion.Point(
+                grid.itemAtPosition(row,0).widget().value(), 
+                grid.itemAtPosition(row,1).widget().value()) 
+              for row in range(5)]
+    return points

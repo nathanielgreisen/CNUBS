@@ -2,6 +2,7 @@ import sys
 from PySide6.QtWidgets import QApplication, QWidget
 from layoutManger import initLayout
 
+# Main function, creates and runs the application
 def main():
     app = QApplication(sys.argv)
 
@@ -14,5 +15,6 @@ def main():
     window.show()
     sys.exit(app.exec())
 
+# allows running directly from this file
 if __name__ == "__main__":
     main()
