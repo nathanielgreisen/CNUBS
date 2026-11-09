@@ -7,7 +7,6 @@ lib/
 out/
 
 # IDE files
-.vscode/
 .idea/
 *.user
 *.suo

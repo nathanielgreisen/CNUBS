@@ -1,6 +1,5 @@
 import sys
-from PySide6 import QtCore
-from PySide6.QtWidgets import QApplication, QLabel, QWidget, QGridLayout, QDoubleSpinBox, QSplitter, QVBoxLayout, QPushButton
+from PySide6.QtWidgets import QApplication, QWidget
 from layoutManger import initLayout
 
 def main():

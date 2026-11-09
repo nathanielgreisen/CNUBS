@@ -1,4 +1,5 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton
+import cnubs_native
 
 def initLeftPanel(layout):
     left_panel = QWidget()
@@ -14,9 +15,12 @@ def initLeftPanel(layout):
             input_grid.addWidget(field, i, j)
 
     button = QPushButton("Generate path")
-    button.clicked.connect(lambda: print("buh"))
+    button.clicked.connect(generatePath)
     left_layout.addWidget(button)
 
     left_layout.addStretch()
     
     return left_panel
+
+def generatePath():
+    print(cnubs_native.add(2, 3))
