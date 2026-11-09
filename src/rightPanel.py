@@ -7,9 +7,8 @@ def initRightPanel(layout):
     # Creating panel
     right_panel = QWidget()
     right_layout = QVBoxLayout(right_panel)
-    right_layout.addWidget(QLabel("Path preview"))
-    right_layout.addStretch()
     
+    # init field image
     field_image = FieldImage(QPixmap("resources/field_background.png"))
     right_layout.addWidget(field_image, 1)
     
@@ -23,9 +22,10 @@ class FieldImage(QLabel):
         self.original_pixmap = pixmap
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-        self.setMinimumSize(240,240)
+        self.setMinimumSize(100,100)
         self.setMaximumSize(720,720)
         
+    # overrides the default resize event bc i like mine more (it scales with the window size)
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.setPixmap(self.original_pixmap.scaled(

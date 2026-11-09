@@ -15,7 +15,6 @@ DEFAULT_POINTS = [
 def initLeftPanel(layout):
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
-    left_layout.addWidget(QLabel("Path inputs"))
 
     input_grid = QGridLayout()
     left_layout.addLayout(input_grid)
@@ -24,6 +23,7 @@ def initLeftPanel(layout):
             field = QDoubleSpinBox()
             field.setRange(-72.0, 72.0)
             field.setDecimals(2)
+            field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
             field.setValue(DEFAULT_POINTS[i].x if j == 0 else DEFAULT_POINTS[i].y)
             input_grid.addWidget(field, i, j)
 
