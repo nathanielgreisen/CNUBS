@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import QSizePolicy, QWidget, QVBoxLayout
-from PySide6.QtGui import QPixmap, QPainter
+from PySide6.QtGui import QPixmap, QPainter, QPolygonF, QPen
 from PySide6.QtCore import Qt, QPointF, QRectF
 
 # Initialize the right panel, which shows the generated path
@@ -24,6 +24,7 @@ class FieldImage(QWidget):
         self.setMinimumSize(100,100)
         self.setMaximumSize(720,720)
         self.control_points = [(-48,0),(-24,24),(0,0),(24,-24),(48,0)] # default control points
+        self.path_points = []
         
     # draws control points over image
     def paintEvent(self, event):
@@ -41,13 +42,27 @@ class FieldImage(QWidget):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setBrush(Qt.GlobalColor.blue)
             
+            curve = QPolygonF([
+                QPointF(
+                    field.left() + (x+72)/144 * field.width(),
+                    field.top() + (72-y)/144 * field.height()
+                )
+                for x,y in self.path_points
+            ])
+            painter.save()
+            painter.setPen(QPen(Qt.GlobalColor.yellow, 2))
+            painter.drawPolyline(curve)
+            painter.restore()
+            
             # draws control points
             for x,y in self.control_points:
                 px = field.left() + (x+72)/144 * field.width()
                 py = field.top() + (72-y)/144 * field.height()
                 painter.drawEllipse(QPointF(px, py), 5, 5)
                 
+                
     # gets the new control points and updates image
-    def updateControlPoints(self, points):
+    def updatePath(self, points, samples):
         self.control_points = [(p.x, p.y) for p in points]
+        self.path_points = [(p.x, p.y) for p in samples]
         self.update()

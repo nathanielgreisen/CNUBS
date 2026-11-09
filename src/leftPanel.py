@@ -56,11 +56,16 @@ def initLeftPanel(layout, field_image):
 
 def generatePath(label, input_grid: QGridLayout, u_slider: QSlider, field_image):
     points = readControlPoints(input_grid)
-    field_image.updateControlPoints(points)
-
     test_knots = [0,0,0,0,0,1,1,1,1,1]
-
     u = u_slider.value() / 100.0
+        
+    samples = [ # creating the samples to draw the path
+        motion.evaluateSinglePoint(points, test_knots, i / 100.0)
+        for i in range(101)
+    ]
+    field_image.updatePath(points,samples)
+
+    
     point = motion.evaluateSinglePoint(points, test_knots, u)
     label.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
     
