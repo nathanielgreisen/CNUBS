@@ -12,7 +12,7 @@ DEFAULT_POINTS = [
 ]
 
 # Initialize the left panel, which will contain the control points
-def initLeftPanel(layout):
+def initLeftPanel(layout, field_image):
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
 
@@ -49,13 +49,14 @@ def initLeftPanel(layout):
     result = QLabel(f"Result: 0.00, 0.00")
     left_layout.addWidget(result)
     
-    button.clicked.connect(lambda: generatePath(result, input_grid, u_slider))
+    button.clicked.connect(lambda: generatePath(result, input_grid, u_slider, field_image))
 
     left_layout.addStretch()
     return left_panel
 
-def generatePath(label, input_grid: QGridLayout, u_slider: QSlider):
+def generatePath(label, input_grid: QGridLayout, u_slider: QSlider, field_image):
     points = readControlPoints(input_grid)
+    field_image.updateControlPoints(points)
 
     test_knots = [0,0,0,0,0,1,1,1,1,1]
 

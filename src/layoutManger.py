@@ -8,8 +8,8 @@ def initLayout(window):
     layout = QGridLayout(window) # main layout, everything fits on this grid
         
     # init the two main panels, each have their own file
-    left_panel = initLeftPanel(layout) 
-    right_panel = initRightPanel(layout)
+    right_panel, field_image = initRightPanel(layout)
+    left_panel = initLeftPanel(layout, field_image) # field_image is passed to left panel bc it needs to update
 
     dividePanels(layout, left_panel, right_panel)
     

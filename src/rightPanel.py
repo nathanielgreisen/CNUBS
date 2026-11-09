@@ -1,6 +1,6 @@
-from PySide6.QtWidgets import QSizePolicy, QWidget, QVBoxLayout, QLabel
-from PySide6.QtGui import QPixmap
-from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QSizePolicy, QWidget, QVBoxLayout
+from PySide6.QtGui import QPixmap, QPainter
+from PySide6.QtCore import Qt, QPointF, QRectF
 
 # Initialize the right panel, which shows the generated path
 def initRightPanel(layout):
@@ -12,24 +12,42 @@ def initRightPanel(layout):
     field_image = FieldImage(QPixmap("resources/field_background.png"))
     right_layout.addWidget(field_image, 1)
     
-    return right_panel
+    return (right_panel,field_image)
 
 # The class for the field image
 # it resizes the image yuhhh
-class FieldImage(QLabel):
+class FieldImage(QWidget):
     def __init__(self, pixmap):
         super().__init__()
         self.original_pixmap = pixmap
-        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.setMinimumSize(100,100)
         self.setMaximumSize(720,720)
+        self.control_points = [(-48,0),(-24,24),(0,0),(24,-24),(48,0)] # default control points
         
-    # overrides the default resize event bc i like mine more (it scales with the window size)
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.setPixmap(self.original_pixmap.scaled(
-            event.size(),
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation
-        ))
+    # draws control points over image
+    def paintEvent(self, event):
+        # gets field area
+        area = QRectF(self.contentsRect())
+        side = min(area.width(), area.height())
+        field = QRectF(0,0,side,side)
+
+        with QPainter(self) as painter:
+            # creates the drawing area
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            painter.drawPixmap(field, self.original_pixmap, self.original_pixmap.rect())
+            
+            # prepares to draw control points
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setBrush(Qt.GlobalColor.blue)
+            
+            # draws control points
+            for x,y in self.control_points:
+                px = field.left() + (x+72)/144 * field.width()
+                py = field.top() + (72-y)/144 * field.height()
+                painter.drawEllipse(QPointF(px, py), 5, 5)
+                
+    # gets the new control points and updates image
+    def updateControlPoints(self, points):
+        self.control_points = [(p.x, p.y) for p in points]
+        self.update()
