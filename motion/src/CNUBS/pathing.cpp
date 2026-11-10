@@ -1,12 +1,12 @@
 #include "pathing.h"
 #include <cmath>
 
-// creates  new point for every u values (101 per spline)
-// This is called twice, once for visualizer and once for sending to TOPPRA
+// Creates a point for each sampled u value (101 samples per spline by default).
+// This is called twice, once for the visualizer and once for sending to TOPP-RA.
 std::vector<SplineSample> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots, const HeadingSettings& settings, int sampleCount) {
     std::vector<SplineSample> samples;
 
-    // tangent and lock headings need to be unwrapped for TOPP-RA and TVLQR calcuations 
+    // Tangent and lock headings need to be unwrapped for TOPP-RA and TVLQR calculations.
     bool needsUnwrap = std::holds_alternative<TangantHeadingSetting>(settings) || std::holds_alternative<LockHeadingSetting>(settings);
 
     for (int i = 0; i < sampleCount; i++) {
@@ -18,7 +18,7 @@ std::vector<SplineSample> splinePointVector(const std::vector<Point>& controlPoi
         // unwrap before solving this sample
         if (needsUnwrap && !samples.empty()) {
             float previous = samples.back().heading;
-            heading = previous + std::remainder(heading - previous, 360.0f);
+            heading = previous + std::remainder(heading - previous, 2.0f * pi);
         }
 
         samples.push_back(SplineSample{u, position, heading});

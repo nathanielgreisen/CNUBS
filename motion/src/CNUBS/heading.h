@@ -9,21 +9,33 @@ enum class HeadingType {
     LockHeading    
 };
 
+// All angles are converted to radians
+const constexpr float pi = 3.14159265358979323846f;
+constexpr float degreesToRadians(float degrees) {
+    return degrees * pi / 180.0f;
+}
+
 struct ConstantHeadingSetting {
     float angle;
+
+    ConstantHeadingSetting(float angleDegrees) : angle(degreesToRadians(angleDegrees)) {}
 };
 
 struct LinearHeadingSetting {
     float initialAngle;
     float finalAngle;
+
+    LinearHeadingSetting(float initialDegrees, float finalDegrees) : initialAngle(degreesToRadians(initialDegrees)), finalAngle(degreesToRadians(finalDegrees)) {}
 };
 
 struct TangantHeadingSetting {
-    float offset = 0.0f; // is optional
+    float offset; // is optional
+
+    TangantHeadingSetting(float offsetDegrees = 0.0f) : offset(degreesToRadians(offsetDegrees)) {}
 };
 
 struct LockHeadingSetting {
-    Point target;
+    Point target; // Fixed field position in millimeters.
 };
 
 using HeadingSettings = std::variant<
