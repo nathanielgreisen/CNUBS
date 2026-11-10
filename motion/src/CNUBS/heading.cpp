@@ -3,7 +3,7 @@
 #include <type_traits>
 #include <stdexcept>
 
-// TODO: eventually we will want to be able to swtich heading modes within a spline 
+// TODO: Allow switching heading modes within a spline
 
 const constexpr float pi = 3.14159265358979323846f;
 
@@ -39,7 +39,7 @@ float tangentHeading(const TangantHeadingSetting& settings, float dxdu, float dy
 }
 
 float linearHeading(const LinearHeadingSetting& settings, float u) {
-    // angle is purposefully unwrapped for TOPP-RA and TVLQR calcuations 
+    // Angle is purposefully unwrapped for TOPP-RA and TVLQR calculation
     return settings.initialAngle + (u * (settings.finalAngle - settings.initialAngle));
 }
 
@@ -48,7 +48,7 @@ float lockHeading(const LockHeadingSetting& settings, const Point& coordinate) {
     float displacementY = settings.target.y - coordinate.y;
 
     if (std::hypot(displacementX, displacementY) < 1e-6f) {
-        throw std:: domain_error("Lock heading is undefined. Position cannot be lock target coordinate.");
+        throw std::domain_error("Lock heading is undefined. Position cannot be the lock target coordinate.");
     }
 
     return std::atan2(displacementY, displacementX) * 180.0f / pi;
