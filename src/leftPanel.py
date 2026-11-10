@@ -17,8 +17,8 @@ def initLeftPanel(layout, field_image):
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
     
-    addPtBtn = initPointButton(left_layout, "Add Point") # Add Point Button
-    removePtBtn = initPointButton(left_layout, "Remove Point") # Remove Point Button
+    addPtBtn = initPointButton(left_layout, "Add Point", field_image) # Add Point Button
+    removePtBtn = initPointButton(left_layout, "Remove Point", field_image) # Remove Point Button
     
     input_grid, fields = initPointGrid(left_layout) # create the grid of inputs
     
@@ -50,47 +50,84 @@ def initLeftPanel(layout, field_image):
             y_box.setValue(y)
             
         refresh()
-        
-    field_image.pointDragged.connect(set_point_from_drag)
     
     # connections
+    field_image.pointDragged.connect(set_point_from_drag)
     u_slider.valueChanged.connect(refresh)
     for field in fields: field.valueChanged.connect(refresh)
-    addPtBtn.clicked.connect(lambda: addPoint(input_grid, refresh))
-    removePtBtn.clicked.connect(lambda: removePoint(input_grid, refresh))
+    addPtBtn.clicked.connect(lambda: addPoint(input_grid, refresh, field_image))
+    removePtBtn.clicked.connect(lambda: removePoint(input_grid, refresh, field_image))
     refresh() # generate the path on startup
 
     left_layout.addStretch()
     return left_panel
 
-def removePoint(input_grid, refresh):
+def removePoint(input_grid, refresh, field_image):
     point_count = input_grid.count() // 2
-    if point_count <= 5: return # dont let user remove possible points
-    
-    last_row = point_count - 1
+    if point_count <= 5:
+        return
+
+    selected = field_image.currentControlPoint
+    row = point_count - 1  # Remove the last point if nothing is selected
+    if selected is not None and 0 <= selected < point_count:
+        row = selected
+
     for col in range(2):
-        widget = input_grid.itemAtPosition(last_row, col).widget()
+        widget = input_grid.itemAtPosition(row, col).widget()
         input_grid.removeWidget(widget)
         widget.hide()
         widget.deleteLater()
-        
-    refresh() # refresh path
 
-def addPoint(input_grid, refresh):
+    for old_row in range(row + 1, point_count):
+        for col in range(2):
+            widget = input_grid.itemAtPosition(old_row, col).widget()
+            input_grid.removeWidget(widget)
+            input_grid.addWidget(widget, old_row - 1, col)
+
+    field_image.currentControlPoint = None
+    refresh()
+
+def addPoint(input_grid, refresh, field_image):
     # create a new row in the input grid
-    row = input_grid.count() // 2
+    point_count = input_grid.count() // 2
+    selected = field_image.currentControlPoint
+
+    row = point_count  # Append if there is no valid selection
+    new_x, new_y = 0.0, 0.0  # Default values if no valid selection
+    if selected is not None and 0 <= selected < point_count:
+        row = selected + 1
+        
+        # calculate new point coords, its just the average of current and next point
+        if selected + 1 < point_count:
+            x1 = input_grid.itemAtPosition(selected, 0).widget().value()
+            y1 = input_grid.itemAtPosition(selected, 1).widget().value()
+            x2 = input_grid.itemAtPosition(selected + 1, 0).widget().value()
+            y2 = input_grid.itemAtPosition(selected + 1, 1).widget().value()
+            new_x = (x1 + x2) / 2
+            new_y = (y1 + y2) / 2
+        else:
+            new_x = input_grid.itemAtPosition(selected, 0).widget().value() + 50
+            new_y = input_grid.itemAtPosition(selected, 1).widget().value() + 50
+            
+    for old_row in range(point_count - 1, row - 1, -1):
+            for col in range(2):
+                widget = input_grid.itemAtPosition(old_row, col).widget()
+                input_grid.removeWidget(widget)
+                input_grid.addWidget(widget, old_row + 1, col)
+        
     for i in range(2):
         field = QDoubleSpinBox()
         field.setRange(-600.0, 600.0)
         field.setDecimals(2)
         field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         field.setValue(0.0)
+        field.setValue(new_x if i == 0 else new_y)
         input_grid.addWidget(field, row, i)
         field.valueChanged.connect(refresh)
     
     refresh() # refresh the path
 
-def initPointButton(left_layout, type):
+def initPointButton(left_layout, type, field_image):
     button = QPushButton(type)
     left_layout.addWidget(button)
     return button

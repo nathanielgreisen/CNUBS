@@ -7,31 +7,35 @@ from PySide6.QtWidgets import QWidget, QSizePolicy
 class FieldImage(QWidget):
     pointDragged = Signal(int, float, float)
     def __init__(self, pixmap):
-        super().__init__()
-        self.original_pixmap = pixmap
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-        self.setMinimumSize(100,100)
-        self.setMaximumSize(720,720)
+        super().__init__() 
+        self.original_pixmap = pixmap # this is original image to resize
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored) # this allows image to resize in window
+        self.setMinimumSize(100,100) # minimum size of the image
+        self.setMaximumSize(720,720) # maximum size of the image
         self.control_points = [(-400,0),(-200,200),(0,0),(200,-200),(400,0)] # default control points
-        self.path_points = []
-        self.u_point = None
+        self.path_points = [] # current path points
+        self.u_point = None # current point at the u value
+        self.currentControlPoint = None # This is the last touched control point
         
-        self.drag_row: int | None = None
-        self.drag_offset = QPointF()
-        
+        self.drag_row: int | None = None # this is the row of the control point being dragged
+        self.drag_offset = QPointF() # offset from the mouse to the center of the control point
+    
+    # if the left mouse button is pressed, check if a control point is at same coordinate
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             field = self.field_rect()
-            for row in reversed(range(len(self.control_points))):
+            for row in reversed(range(len(self.control_points))): # reverse because we want topmost control point to be dragged
                 center = self.to_pixel(field, *self.control_points[row])
                 offset = event.position() - center
-                if offset.x()**2 + offset.y()**2 <= 8 ** 2:
+                if offset.x()**2 + offset.y()**2 <= 8 ** 2: # check offset from center of control point, if valid then now dragging point
                     self.drag_row = row
                     self.drag_offset = offset
+                    self.currentControlPoint = row
                     event.accept()
                     return
         super().mousePressEvent(event)
         
+    # if the mouse is moved while dragging a control point, emit new coordinates
     def mouseMoveEvent(self, event):
         if self.drag_row is None:
             super().mouseMoveEvent(event)
@@ -44,6 +48,7 @@ class FieldImage(QWidget):
         self.pointDragged.emit(self.drag_row, x, y)
         event.accept()
         
+    # if holding control point and let go, release control point
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and self.drag_row is not None:
             self.drag_row = None
@@ -57,6 +62,7 @@ class FieldImage(QWidget):
         side = min(area.width(), area.height())
         return QRectF(0,0,side,side) 
         
+    # for converting field coordinates to pixel coordinates
     def to_pixel(self, field, x, y):
         px = field.left() + (x+600)/1200 * field.width()
         py = field.top() + (600-y)/1200 * field.height()
@@ -74,30 +80,40 @@ class FieldImage(QWidget):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setBrush(Qt.GlobalColor.blue)
             
-            curve = QPolygonF([
+            curve = QPolygonF([ # calculates the curve
                 self.to_pixel(field, x, y)
                 for x,y in self.path_points
             ])
             painter.save()
-            painter.setPen(QPen(Qt.GlobalColor.yellow, 2))
+            painter.setPen(QPen(Qt.GlobalColor.yellow, 2)) # change this color at some point
             painter.drawPolyline(curve)
             painter.restore()
             
-            last_point = None
+            # draws the lines between control points
+            last_point = None 
             for x,y in self.control_points:
                 if last_point is not None:
                     painter.setPen(QPen(Qt.GlobalColor.green, 1))
                     painter.drawLine(self.to_pixel(field, *last_point), self.to_pixel(field, x, y))
                 last_point = (x,y)
+            
             # draws control points
-            for x,y in self.control_points:
-                painter.drawEllipse(self.to_pixel(field, x, y), 5, 5)
+            for row, (x, y) in enumerate(self.control_points):
+                center = self.to_pixel(field, x, y)
+                painter.drawEllipse(center, 5, 5)
+
+                if row == self.currentControlPoint:
+                    painter.setPen(QPen(Qt.GlobalColor.red, 2))
+                    painter.drawEllipse(center, 7, 7)
+                    painter.setPen(QPen(Qt.GlobalColor.blue, 1))
                 
+            # draws the current u value
             if self.u_point is not None:
                 x,y = self.u_point
                 painter.setBrush(Qt.GlobalColor.red)
                 painter.drawEllipse(self.to_pixel(field, x, y), 3, 3)
                 
+    # updating the current u value and redrawing image
     def updateU(self, x, y):
         self.u_point = (x,y)
         self.update()
