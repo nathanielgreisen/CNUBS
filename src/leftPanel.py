@@ -3,7 +3,7 @@ from PySide6 import QtCore
 import motion
 
 # these are the points that will show when the program first starts
-DEFAULT_POINTS = [
+CURRENT_POINTS = [
     motion.Point(-48.0, 0.0),
     motion.Point(-24.0, 24.0),
     motion.Point(0.0, 0.0),
@@ -17,6 +17,9 @@ def initLeftPanel(layout, field_image):
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
     
+    addPtBtn = initPointButton(left_layout, "Add Point") # Add Point Button
+    removePtBtn = initPointButton(left_layout, "Remove Point") # Remove Point Button
+    
     input_grid, fields = initPointGrid(left_layout) # create the grid of inputs
     
     u_slider, u_label = initUSlider(left_layout) # create the u slider and label
@@ -26,35 +29,67 @@ def initLeftPanel(layout, field_image):
     left_layout.addWidget(result)
     
     # refresh graphics and result
-    def refresh(resetAll=False):
-        if resetAll:
-            drawPath(input_grid, field_image)
-            u_label.setText(f"u: {u_slider.value()/100:.2f}")
-            point = generatePoint(input_grid, u_slider.value()/100)
-            field_image.updateU(point.x, point.y)
-            result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
-        else:
-            drawPath(input_grid, field_image)
+    def refresh():
+        drawPath(input_grid, field_image)
+        u_label.setText(f"u: {u_slider.value()/100:.2f}")
+        point = generatePoint(input_grid, u_slider.value()/100)
+        field_image.updateU(point.x, point.y)
+        result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
     
     # connections
-    u_slider.valueChanged.connect(lambda: refresh(True))
+    u_slider.valueChanged.connect(refresh)
     for field in fields: field.valueChanged.connect(refresh)
+    addPtBtn.clicked.connect(lambda: addPoint(input_grid, refresh))
+    removePtBtn.clicked.connect(lambda: removePoint(input_grid, refresh))
     refresh() # generate the path on startup
 
     left_layout.addStretch()
     return left_panel
 
+def removePoint(input_grid, refresh):
+    point_count = input_grid.count() // 2
+    if point_count <= 5: return # dont let user remove possible points
+    
+    last_row = point_count - 1
+    for col in range(2):
+        widget = input_grid.itemAtPosition(last_row, col).widget()
+        input_grid.removeWidget(widget)
+        widget.hide()
+        widget.deleteLater()
+        
+    refresh() # refresh path
+
+def addPoint(input_grid, refresh):
+    # create a new row in the input grid
+    row = input_grid.count() // 2
+    for i in range(2):
+        field = QDoubleSpinBox()
+        field.setRange(-72.0, 72.0)
+        field.setDecimals(2)
+        field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        field.setValue(0.0)
+        input_grid.addWidget(field, row, i)
+        field.valueChanged.connect(refresh)
+    
+    refresh() # refresh the path
+
+def initPointButton(left_layout, type):
+    button = QPushButton(type)
+    left_layout.addWidget(button)
+    return button
+
 def initPointGrid(left_layout):
     input_grid = QGridLayout()
     left_layout.addLayout(input_grid)
     fields = []
+    
     for i in range(5):
         for j in range(2):
             field = QDoubleSpinBox()
             field.setRange(-72.0, 72.0)
             field.setDecimals(2)
             field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-            field.setValue(DEFAULT_POINTS[i].x if j == 0 else DEFAULT_POINTS[i].y)
+            field.setValue(CURRENT_POINTS[i].x if j == 0 else CURRENT_POINTS[i].y)
             input_grid.addWidget(field, i, j)
             fields.append(field)
             
@@ -79,9 +114,12 @@ def initUSlider(left_layout):
 
 def generatePoint(input_grid: QGridLayout, u_value):
     points = readControlPoints(input_grid)
-    test_knots = [0,0,0,0,0,1,1,1,1,1] # this needs to be made dynamic later
+    degree = 4
+    spans = len(points) - degree
+    interiorKnots = [i / spans for i in range(1,spans)]
+    test_knots = [0.0] * 5 + interiorKnots + [1.0] * 5
     
-    point = motion.evaluateSinglePoint(points, test_knots, u_value)
+    point = motion.evaluateSinglePoint(points, test_knots, u_value, degree)
     return point
 
 def drawPath(input_grid: QGridLayout, field_image):
@@ -95,5 +133,5 @@ def readControlPoints(grid):
     points = [motion.Point(
                 grid.itemAtPosition(row,0).widget().value(), 
                 grid.itemAtPosition(row,1).widget().value()) 
-              for row in range(5)]
+              for row in range(grid.count() // 2)]
     return points
