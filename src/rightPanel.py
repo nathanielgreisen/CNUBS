@@ -1,6 +1,5 @@
-from PySide6.QtWidgets import QSizePolicy, QWidget, QVBoxLayout
-from PySide6.QtGui import QPixmap, QPainter, QPolygonF, QPen
-from PySide6.QtCore import Qt, QPointF, QRectF
+from PySide6.QtWidgets import QWidget, QVBoxLayout
+from PySide6.QtGui import QPixmap
 import fieldImage
 
 # Initialize the right panel, which shows the generated path

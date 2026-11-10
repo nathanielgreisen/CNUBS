@@ -22,19 +22,21 @@ def initLeftPanel(layout, field_image):
     
     input_grid, fields = initPointGrid(left_layout) # create the grid of inputs
     
-    u_slider, u_label = initUSlider(left_layout) # create the u slider and label
+    u_slider, u_label, u_play = initUSlider(left_layout) # create the u slider and label
     
     # show result
     result = QLabel(f"Result: 0.00, 0.00") # default display
     left_layout.addWidget(result)
     
     # refresh graphics and result
-    def refresh():
-        drawPath(input_grid, field_image)
-        u_label.setText(f"u: {u_slider.value()/100:.2f}")
-        point = generatePoint(input_grid, u_slider.value()/100)
+    def refresh_u():
+        u_label.setText(f"u: {u_slider.value()/1000:.2f}")
+        point = generatePoint(input_grid, u_slider.value()/1000)
         field_image.updateU(point.x, point.y)
         result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
+    def refresh():
+        drawPath(input_grid, field_image)
+        refresh_u()
         
     def set_point_from_drag(row: int, x: float, y: float):
         x_item = input_grid.itemAtPosition(row, 0)
@@ -51,16 +53,55 @@ def initLeftPanel(layout, field_image):
             
         refresh()
     
-    # connections
+    # handle all of the connections
+    handleConnections(u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn)
+
+    left_layout.addStretch()
+    return left_panel
+
+def handleConnections(u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn):
+    animation = createAnimations(u_slider, u_play)
+    u_play.clicked.connect(lambda: handle_u_play(u_play, u_slider, animation))
     field_image.pointDragged.connect(set_point_from_drag)
-    u_slider.valueChanged.connect(refresh)
+    u_slider.valueChanged.connect(refresh_u)
     for field in fields: field.valueChanged.connect(refresh)
     addPtBtn.clicked.connect(lambda: addPoint(input_grid, refresh, field_image))
     removePtBtn.clicked.connect(lambda: removePoint(input_grid, refresh, field_image))
     refresh() # generate the path on startup
 
-    left_layout.addStretch()
-    return left_panel
+def createAnimations(u_slider, u_play):
+    animation = QtCore.QPropertyAnimation(u_slider, b"value", u_play)
+    animation.setEasingCurve(QtCore.QEasingCurve.Type.Linear)
+    animation.finished.connect(lambda: u_play.setText("Play"))
+    return animation
+
+# This function "plays" the u slider by moving it from 0 to 1
+# It takes around 5 seconds
+def handle_u_play(u_play, u_slider, animation):
+    TOTAL_DURATION = 4000 # 4 seconds
+    # checks if we are currently playing
+    if animation.state() == QtCore.QAbstractAnimation.State.Running:
+        animation.stop()
+        u_play.setText("Play")
+        return
+
+    # if the slider is at the maximum, set it to the minimum
+    if u_slider.value() == u_slider.maximum():
+        u_slider.setValue(u_slider.minimum())
+
+    # equation for how much is left
+    remaining = (
+        (u_slider.maximum() - u_slider.value())
+        / (u_slider.maximum() - u_slider.minimum())
+    )
+
+    # play animation
+    animation.setStartValue(u_slider.value())
+    animation.setEndValue(u_slider.maximum())
+    animation.setDuration(max(1, round(TOTAL_DURATION * remaining)))
+    u_play.setText("Stop")
+    animation.start()
+    
 
 def removePoint(input_grid, refresh, field_image):
     point_count = input_grid.count() // 2
@@ -114,6 +155,7 @@ def addPoint(input_grid, refresh, field_image):
                 widget = input_grid.itemAtPosition(old_row, col).widget()
                 input_grid.removeWidget(widget)
                 input_grid.addWidget(widget, old_row + 1, col)
+                field_image.currentControlPoint = row # this makes the new point the added point, comment to remove
         
     for i in range(2):
         field = QDoubleSpinBox()
@@ -158,13 +200,17 @@ def initUSlider(left_layout):
 
     # create the slider
     u_slider = QSlider()
-    u_slider.setRange(0, 100)
+    u_slider.setRange(0, 1000)
     u_slider.setSingleStep(1)
-    u_slider.setValue(50)
+    u_slider.setValue(500)
     u_slider.setOrientation(QtCore.Qt.Orientation.Horizontal)
     
     u_box.addWidget(u_slider)
-    return u_slider, u_label
+    
+    u_play = QPushButton("Play")
+    u_box.addWidget(u_play)
+    
+    return u_slider, u_label, u_play
 
 def generatePoint(input_grid: QGridLayout, u_value):
     points = readControlPoints(input_grid)

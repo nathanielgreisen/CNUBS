@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt, QRectF, QPointF, Signal
-from PySide6.QtGui import QPainter, QPolygonF, QPen
+from PySide6.QtGui import QColor, QPainter, QPolygonF, QPen
 from PySide6.QtWidgets import QWidget, QSizePolicy
 
 # The class for the field image
@@ -31,8 +31,12 @@ class FieldImage(QWidget):
                     self.drag_row = row
                     self.drag_offset = offset
                     self.currentControlPoint = row
+                    self.update() # update the image to show the selected control point
                     event.accept()
                     return
+                else: # didnt click on a control point
+                    self.currentControlPoint = None
+                    self.update() # update the image to show no control point selected
         super().mousePressEvent(event)
         
     # if the mouse is moved while dragging a control point, emit new coordinates
@@ -78,40 +82,54 @@ class FieldImage(QWidget):
             
             # prepares to draw control points
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.setBrush(Qt.GlobalColor.blue)
+            painter.setBrush(QColor("#FF9800"))
             
             curve = QPolygonF([ # calculates the curve
                 self.to_pixel(field, x, y)
                 for x,y in self.path_points
             ])
             painter.save()
-            painter.setPen(QPen(Qt.GlobalColor.yellow, 2)) # change this color at some point
+            curve_pen = QPen(QColor("#2196F3"), 4)
+            curve_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            curve_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(curve_pen)
             painter.drawPolyline(curve)
+            painter.setPen(Qt.PenStyle.NoPen) # remove pen after drawing
             painter.restore()
             
-            # draws the lines between control points
+            # draws the STRAIGHT lines between control points
             last_point = None 
             for x,y in self.control_points:
                 if last_point is not None:
-                    painter.setPen(QPen(Qt.GlobalColor.green, 1))
+                    pen = QPen()
+                    pen.setColor(QColor("#78909C")) 
+                    pen.setStyle(Qt.PenStyle.DashLine)
+                    pen.setWidth(2)
+                    painter.setPen(pen)
                     painter.drawLine(self.to_pixel(field, *last_point), self.to_pixel(field, x, y))
+                    painter.setPen(Qt.PenStyle.NoPen) # remove pen after drawing
                 last_point = (x,y)
             
             # draws control points
             for row, (x, y) in enumerate(self.control_points):
                 center = self.to_pixel(field, x, y)
-                painter.drawEllipse(center, 5, 5)
+                color = QColor("#FF9800")
 
                 if row == self.currentControlPoint:
-                    painter.setPen(QPen(Qt.GlobalColor.red, 2))
-                    painter.drawEllipse(center, 7, 7)
-                    painter.setPen(QPen(Qt.GlobalColor.blue, 1))
+                    painter.setPen(QPen(QColor(255, 235, 59, 220), 4))
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.drawEllipse(center, 10, 10)
+
+                painter.setPen(QPen(QColor("#FFFFFF"), 2))
+                painter.setBrush(color)
+                painter.drawEllipse(center, 6, 6)
                 
             # draws the current u value
             if self.u_point is not None:
                 x,y = self.u_point
-                painter.setBrush(Qt.GlobalColor.red)
-                painter.drawEllipse(self.to_pixel(field, x, y), 3, 3)
+                painter.setPen(QPen(QColor("#FFFFFF"), 2))
+                painter.setBrush(QColor("#FF4081"))
+                painter.drawEllipse(self.to_pixel(field, x, y), 5, 5)
                 
     # updating the current u value and redrawing image
     def updateU(self, x, y):
