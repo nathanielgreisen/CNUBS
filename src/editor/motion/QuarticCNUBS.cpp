@@ -1,4 +1,5 @@
 #include "editor/motion/QuarticCNUBS.hpp"
+#include "editor/motion/MotionUnits.hpp"
 #include <cmath>
 #include <stdexcept>
 #include <algorithm>
@@ -158,7 +159,7 @@ int QuarticCNUBS::findSpan(double u) const {
 void QuarticCNUBS::refreshMotionData() {
     m_motionPoints.clear();
     for (const auto& point : m_controlPoints)
-        m_motionPoints.push_back({static_cast<float>(point.x), static_cast<float>(point.y)});
+        m_motionPoints.push_back(toMotionPoint(point));
     m_motionKnots.clear();
     const double start = domainMin(), length = domainMax() - start;
     if (length <= 0 || !std::isfinite(length)) return;
@@ -174,7 +175,7 @@ Vec2 QuarticCNUBS::evaluate(double u) const {
     if (!std::isfinite(u) || m_motionPoints.size() < 5 || m_motionKnots.size() != m_motionPoints.size() + 5)
         return {};
     const auto point = evaluateSinglePoint(m_motionPoints, m_motionKnots, motionParameter(u));
-    return {point.x, point.y};
+    return fromMotionPoint(point);
 }
 
 Vec2 QuarticCNUBS::derivative(double u, int order) const {
@@ -183,8 +184,8 @@ Vec2 QuarticCNUBS::derivative(double u, int order) const {
         return {};
     const double length = domainMax() - domainMin();
     if (order == 1) {
-        const auto point = elaluateDerivative(m_motionPoints, m_motionKnots, motionParameter(u));
-        return Vec2{point.x, point.y} / length;
+        const auto point = elaluateDerivative(m_motionPoints, m_motionKnots, motionParameter(u), 1);
+        return fromMotionPoint(point) / length;
     }
     // The library exposes the first derivative. Derive the remaining control
     // polygons for the inspector's acceleration/jerk and evaluate them using it.
@@ -203,7 +204,7 @@ Vec2 QuarticCNUBS::derivative(double u, int order) const {
         --degree;
     }
     const auto point = evaluateSinglePoint(points, knots, motionParameter(u), degree);
-    return Vec2{point.x, point.y} / std::pow(length, order);
+    return fromMotionPoint(point) / std::pow(length, order);
 }
 
 double QuarticCNUBS::curvature(double u) const {
@@ -283,7 +284,7 @@ std::vector<CNUBSSample> QuarticCNUBS::sampleByParameter(int intervals) const {
 
     for (int i = 0; i <= intervals; ++i) {
         double u = (i == intervals) ? u1 : (u0 + i * du);
-        Vec2 pos{motionSamples[i].position.x, motionSamples[i].position.y};
+        Vec2 pos = fromMotionPoint(motionSamples[i].position);
         Vec2 vel = derivative(u, 1);
         Vec2 acc = derivative(u, 2);
         Vec2 jrk = derivative(u, 3);

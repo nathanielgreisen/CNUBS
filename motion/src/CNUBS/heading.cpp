@@ -5,7 +5,7 @@
 
 // TODO: Allow switching heading modes within a spline
 
-const constexpr float pi = 3.14159265358979323846f;
+// All angles are computed and used in radians
 
 float calculateHeading(const std::vector<Point>& controlPoints, const std::vector<float>& knots, const HeadingSettings& settings, float u, const Point& coordinate) {
     return std::visit([u, &coordinate, &controlPoints, &knots](const auto& value) -> float {
@@ -14,7 +14,7 @@ float calculateHeading(const std::vector<Point>& controlPoints, const std::vecto
         if constexpr (std::is_same_v<T, ConstantHeadingSetting>) {
             return constantHeading(value);
         } else if constexpr (std::is_same_v<T, TangantHeadingSetting>) {
-            Point derivative = elaluateDerivative(controlPoints, knots, u);
+            Point derivative = elaluateDerivative(controlPoints, knots, u, 1);
             return tangentHeading(value, derivative.x, derivative.y);
         } else if constexpr (std::is_same_v<T, LinearHeadingSetting>) {
             return linearHeading(value, u);
@@ -29,7 +29,7 @@ float constantHeading(const ConstantHeadingSetting& settings) {
 }
 
 float tangentHeading(const TangantHeadingSetting& settings, float dxdu, float dydu) {
-    float angle = std::atan2(dydu, dxdu) * 180.0f / pi;
+    float angle = std::atan2(dydu, dxdu);
 
     if (std::hypot(dxdu, dydu) < 1e-6f) {
         throw std::domain_error("Tangent heading is undefined. The curve derivative is zero.");
@@ -51,5 +51,5 @@ float lockHeading(const LockHeadingSetting& settings, const Point& coordinate) {
         throw std::domain_error("Lock heading is undefined. Position cannot be the lock target coordinate.");
     }
 
-    return std::atan2(displacementY, displacementX) * 180.0f / pi;
+    return std::atan2(displacementY, displacementX);
 }

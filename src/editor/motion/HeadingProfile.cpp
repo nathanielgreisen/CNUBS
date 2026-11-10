@@ -1,4 +1,5 @@
 #include "editor/motion/HeadingProfile.hpp"
+#include "editor/motion/MotionUnits.hpp"
 #include <cmath>
 #include <functional>
 #include <numbers>
@@ -171,12 +172,12 @@ bool HeadingProfile::buildReferences(Piece& piece) {
 
 HeadingSample HeadingProfile::raw(const Piece& piece, double u) const {
     if (piece.section.mode == HeadingMode::Constant)
-        return {constantHeading({static_cast<float>(piece.startAngle / Deg)}) * Deg, 0, 0};
+        return {constantHeading({static_cast<float>(piece.startAngle / Deg)}), 0, 0};
     if (piece.section.mode == HeadingMode::Linear) {
         const double length = piece.end-piece.start, t = (u-piece.start)/length;
         const LinearHeadingSetting settings{static_cast<float>(piece.startAngle / Deg),
                                             static_cast<float>(piece.endAngle / Deg)};
-        return {linearHeading(settings, static_cast<float>(t)) * Deg,
+        return {linearHeading(settings, static_cast<float>(t)),
                 (piece.endAngle-piece.startAngle)/length, 0.0};
     }
     const auto d = direction(piece, u), d1 = direction(piece, u, 1), d2 = direction(piece, u, 2);
@@ -185,13 +186,13 @@ HeadingSample HeadingProfile::raw(const Piece& piece, double u) const {
     size_t index = static_cast<size_t>(it-piece.referenceU.begin());
     if (index == piece.referenceU.size()) --index;
     const double offset = piece.section.mode == HeadingMode::Tangent ? piece.section.tangentOffsetDeg * Deg : 0.0;
-    // Motion headings are in degrees; the visualizer stores radians and retains
-    // its section continuity, unwrapping and entry blending.
-    const float degrees = piece.section.mode == HeadingMode::Tangent
-        ? tangentHeading({static_cast<float>(offset / Deg)}, static_cast<float>(d.x), static_cast<float>(d.y))
-        : lockHeading({{static_cast<float>(piece.section.target.x), static_cast<float>(piece.section.target.y)}},
-                      {static_cast<float>(m_spline.evaluate(u).x), static_cast<float>(m_spline.evaluate(u).y)});
-    const double angle = nearestAngle(degrees * Deg, piece.referenceAngle[index]);
+    // Settings constructors accept degrees; motion heading results and visualizer
+    // calculations use radians, with section continuity and entry blending retained.
+    const Point motionDirection = toMotionPoint(d);
+    const float radians = piece.section.mode == HeadingMode::Tangent
+        ? tangentHeading({static_cast<float>(offset / Deg)}, motionDirection.x, motionDirection.y)
+        : lockHeading({toMotionPoint(piece.section.target)}, toMotionPoint(m_spline.evaluate(u)));
+    const double angle = nearestAngle(radians, piece.referenceAngle[index]);
     return {angle, d.cross(d1)/norm2,
             d.cross(d2)/norm2 - 2*d.dot(d1)*d.cross(d1)/(norm2*norm2)};
 }

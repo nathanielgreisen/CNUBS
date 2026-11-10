@@ -18,7 +18,7 @@ std::vector<SplineSample> splinePointVector(const std::vector<Point>& controlPoi
         // unwrap before solving this sample
         if (needsUnwrap && !samples.empty()) {
             float previous = samples.back().heading;
-            heading = previous + std::remainder(heading - previous, 360.0f);
+            heading = previous + std::remainder(heading - previous, 2.0f * pi);
         }
 
         samples.push_back(SplineSample{u, position, heading});

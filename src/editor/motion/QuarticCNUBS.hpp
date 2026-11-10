@@ -114,7 +114,7 @@ private:
     std::vector<Vec2> m_controlPoints;
     std::vector<double> m_knots;
 
-    std::vector<Point> m_motionPoints;
+    std::vector<Point> m_motionPoints; // Millimeters; editor control points are inches.
     std::vector<float> m_motionKnots;
     void refreshMotionData();
     [[nodiscard]] float motionParameter(double u) const;

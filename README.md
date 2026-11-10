@@ -74,8 +74,11 @@ The dependency direction is `GUI -> editor -> motion`. The motion library has no
 Qt, editor, field-layout or hardware dependency. `SplineData` is an editor wrapper
 around a `PathDefinition`; colors, visibility, selection and modified state stay
 outside motion data. The editor adapter calls the motion library for spline and
-heading evaluation, converting float coordinates, degrees, sample counts, and
-normalized parameters. It retains editing operations and visualizer features
+heading evaluation, converting editor inches to motion millimeters and results
+back to inches, along with float precision, sample counts, and normalized
+parameters. Angle settings accept degrees; motion heading results use radians.
+The editor UI, saved projects, and geometry exports keep their inch units.
+The adapter retains editing operations and visualizer features
 that the bare motion API does not expose.
 
 To reuse the motion code in another project, copy the entire `motion/` directory,
