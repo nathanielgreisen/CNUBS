@@ -5,8 +5,9 @@
 
 struct SplineSample {
     float u;
-    Point position;
-    float heading;
+    Point position; // in millimeters
+    float heading; // in radians
 };
 
-std::vector<SplineSample> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots, const HeadingSettings& settings, int sampleCount = 101);
+std::vector<SplineSample> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 
+    const HeadingSettings& settings, int sampleCount = 101);

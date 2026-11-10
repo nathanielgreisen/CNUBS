@@ -1,6 +1,6 @@
 #include "CNUBS.h"
 
-// evalualutes one x,y value for specific u value
+// Evaluates one (x, y) point (in millimeters) for a specific u value
 Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree) {
     Point resultPosition{0.0f, 0.0f};
 
@@ -23,22 +23,30 @@ Point elaluateDerivative(const std::vector<Point>& controlPoints, const std::vec
         knots.begin() + 1,
         knots.end() - 1
     );
-    
+
     for (int i = 0; i + 1 < controlPoints.size(); i++) {
         float denominator = knots[i + 5] - knots[i + 1];
-            Point derivativePoint = {0.0f, 0.0f};
+        Point derivativePoint = {0.0f, 0.0f};
 
-            if (denominator != 0.0f) {
+        if (denominator != 0.0f) {
             float scale = 4.0f / denominator;
 
             derivativePoint.x = scale * (controlPoints[i + 1].x - controlPoints[i].x);
             derivativePoint.y = scale * (controlPoints[i + 1].y - controlPoints[i].y);
-            }
+        }
 
-        dervitiveControlPoints.push_back(derivativePoint);
+            nextPoints.push_back(derivativePoint);
+        }
+
+        // each derivative removes one knot from each end
+        std::vector<float> nextKnots(currentKnots.begin() + 1, currentKnots.end() - 1);
+
+        currentPoints.swap(nextPoints);
+        currentKnots.swap(nextKnots);
+        degree--;
     }
 
-    return evaluateSinglePoint(dervitiveControlPoints, derivativeKnots, u, 3);
+    return evaluateSinglePoint(currentPoints, currentKnots, u, degree);
 }
 
 // uses Cox-de Boor recursion formula to blend knots and control points
