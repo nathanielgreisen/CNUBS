@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
+from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
 from PySide6 import QtCore
 import motion
 
@@ -18,7 +18,9 @@ def initLeftPanel(layout, field_image):
     left_layout = QVBoxLayout(left_panel)
     
     addPtBtn = initPointButton(left_layout, "Add Point", field_image) # Add Point Button
-    removePtBtn = initPointButton(left_layout, "Remove Point", field_image) # Remove Point Button
+    removePtBtn = initPointButton(left_layout, "Remove Point", field_image) # Remove point Button
+    
+    snappingDropDown = initSnappingDropDown(left_layout) # create the snapping dropdown
     
     input_grid, fields = initPointGrid(left_layout) # create the grid of inputs
     
@@ -54,12 +56,24 @@ def initLeftPanel(layout, field_image):
         refresh()
     
     # handle all of the connections
-    handleConnections(u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn)
+    handleConnections(u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown)
 
     left_layout.addStretch()
     return left_panel
 
-def handleConnections(u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn):
+def initSnappingDropDown(left_layout):
+    h_box = QHBoxLayout()
+    left_layout.addLayout(h_box)
+    snapping_label = QLabel("Snapping:")
+    h_box.addWidget(snapping_label)
+    
+    snapping_dropdown = QComboBox()
+    snapping_dropdown.addItems(["None", "Full Tile", "1/2 Tile", "1/4 Tile", "1/8 Tile", "1/16 Tile"])
+    h_box.addWidget(snapping_dropdown)
+    
+    return snapping_dropdown
+
+def handleConnections(u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown):
     animation = createAnimations(u_slider, u_play)
     u_play.clicked.connect(lambda: handle_u_play(u_play, u_slider, animation))
     field_image.pointDragged.connect(set_point_from_drag)
@@ -67,6 +81,7 @@ def handleConnections(u_play, field_image, u_slider, input_grid, refresh, refres
     for field in fields: field.valueChanged.connect(refresh)
     addPtBtn.clicked.connect(lambda: addPoint(input_grid, refresh, field_image))
     removePtBtn.clicked.connect(lambda: removePoint(input_grid, refresh, field_image))
+    snappingDropDown.currentIndexChanged.connect(lambda: field_image.setSnapping(snappingDropDown.currentIndex()))
     refresh() # generate the path on startup
 
 def createAnimations(u_slider, u_play):

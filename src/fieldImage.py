@@ -16,6 +16,7 @@ class FieldImage(QWidget):
         self.path_points = [] # current path points
         self.u_point = None # current point at the u value
         self.currentControlPoint = None # This is the last touched control point
+        self.snapping = None # this is the snapping value, None means no snapping, otherwise it is the snapping value in millimeters
         
         self.drag_row: int | None = None # this is the row of the control point being dragged
         self.drag_offset = QPointF() # offset from the mouse to the center of the control point
@@ -49,6 +50,11 @@ class FieldImage(QWidget):
         pos = event.position() - self.drag_offset
         x = (pos.x() - field.left()) / field.width() * 1200 - 600
         y = 600 - (pos.y() - field.top()) / field.height() * 1200
+        
+        snapVal = self.snapping # round to nearest snapping value if snapping is enabled
+        if snapVal is not None:
+            x = round(x / snapVal) * snapVal
+            y = round(y / snapVal) * snapVal
         self.pointDragged.emit(self.drag_row, x, y)
         event.accept()
         
@@ -59,6 +65,23 @@ class FieldImage(QWidget):
             event.accept()
             return
         super().mouseReleaseEvent(event)
+        
+    def setSnapping(self, index):
+        match index:
+            case 0:
+                self.snapping = None
+            case 1: # full tile
+                self.snapping = 200.0
+            case 2: # half tile
+                self.snapping = 100.0
+            case 3: # 1/4 tile
+                self.snapping = 50.0
+            case 4: # 1/8 tile
+                self.snapping = 25.0
+            case 5: # 1/16 tile, might remove if its too small ngl
+                self.snapping = 12.5
+            case _: # i dont think this should ever happen hopefully?
+                self.snapping = None
         
     # gets field area
     def field_rect(self):
