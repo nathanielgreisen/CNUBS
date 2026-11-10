@@ -17,11 +17,7 @@ def initLeftPanel(layout, field_image):
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
     
-    input_grid = initPointGrid(left_layout) # create the grid of inputs
-
-    # generate path button TODO: REMOVE THIS LATER HOPEFULLY
-    button = QPushButton("Generate path")
-    left_layout.addWidget(button)
+    input_grid, fields = initPointGrid(left_layout) # create the grid of inputs
     
     u_slider, u_label = initUSlider(left_layout) # create the u slider and label
     
@@ -29,9 +25,21 @@ def initLeftPanel(layout, field_image):
     result = QLabel(f"Result: 0.00, 0.00") # default display
     left_layout.addWidget(result)
     
+    # refresh graphics and result
+    def refresh(resetAll=False):
+        if resetAll:
+            drawPath(input_grid, field_image)
+            u_label.setText(f"u: {u_slider.value()/100:.2f}")
+            point = generatePoint(input_grid, u_slider.value()/100)
+            field_image.updateU(point.x, point.y)
+            result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
+        else:
+            drawPath(input_grid, field_image)
+    
     # connections
-    u_slider.valueChanged.connect(lambda: u_label.setText(f"u: {u_slider.value() / 100.0:.2f}"))
-    button.clicked.connect(lambda: generatePath(result, input_grid, u_slider, field_image))
+    u_slider.valueChanged.connect(lambda: refresh(True))
+    for field in fields: field.valueChanged.connect(refresh)
+    refresh() # generate the path on startup
 
     left_layout.addStretch()
     return left_panel
@@ -39,6 +47,7 @@ def initLeftPanel(layout, field_image):
 def initPointGrid(left_layout):
     input_grid = QGridLayout()
     left_layout.addLayout(input_grid)
+    fields = []
     for i in range(5):
         for j in range(2):
             field = QDoubleSpinBox()
@@ -47,8 +56,9 @@ def initPointGrid(left_layout):
             field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
             field.setValue(DEFAULT_POINTS[i].x if j == 0 else DEFAULT_POINTS[i].y)
             input_grid.addWidget(field, i, j)
+            fields.append(field)
             
-    return input_grid
+    return input_grid, fields
 
 def initUSlider(left_layout):
     # create a layout and label for the slider
@@ -67,20 +77,19 @@ def initUSlider(left_layout):
     u_box.addWidget(u_slider)
     return u_slider, u_label
 
-def generatePath(label, input_grid: QGridLayout, u_slider: QSlider, field_image):
+def generatePoint(input_grid: QGridLayout, u_value):
     points = readControlPoints(input_grid)
     test_knots = [0,0,0,0,0,1,1,1,1,1] # this needs to be made dynamic later
-    u = u_slider.value() / 100.0
-        
+    
+    point = motion.evaluateSinglePoint(points, test_knots, u_value)
+    return point
+
+def drawPath(input_grid: QGridLayout, field_image):
     samples = [ # creating the samples to draw the path
-        motion.evaluateSinglePoint(points, test_knots, i / 100.0)
+        generatePoint(input_grid, i / 100.0)
         for i in range(101)
     ]
-    field_image.updatePath(points,samples)
-
-    # calculate and display u value
-    point = motion.evaluateSinglePoint(points, test_knots, u)
-    label.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
+    field_image.updatePath(readControlPoints(input_grid),samples)
     
 def readControlPoints(grid):
     points = [motion.Point(
