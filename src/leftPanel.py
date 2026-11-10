@@ -4,11 +4,11 @@ import motion
 
 # these are the points that will show when the program first starts
 CURRENT_POINTS = [
-    motion.Point(-48.0, 0.0),
-    motion.Point(-24.0, 24.0),
+    motion.Point(-400.0, 0.0),
+    motion.Point(-200.0, 200.0),
     motion.Point(0.0, 0.0),
-    motion.Point(24.0, -24.0),
-    motion.Point(48.0, 0.0)
+    motion.Point(200.0, -200.0),
+    motion.Point(400.0, 0.0)
 ]
 
 # Initialize the left panel, which will contain the control points
@@ -64,7 +64,7 @@ def addPoint(input_grid, refresh):
     row = input_grid.count() // 2
     for i in range(2):
         field = QDoubleSpinBox()
-        field.setRange(-72.0, 72.0)
+        field.setRange(-600.0, 600.0)
         field.setDecimals(2)
         field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         field.setValue(0.0)
@@ -86,7 +86,7 @@ def initPointGrid(left_layout):
     for i in range(5):
         for j in range(2):
             field = QDoubleSpinBox()
-            field.setRange(-72.0, 72.0)
+            field.setRange(-600.0, 600.0)
             field.setDecimals(2)
             field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
             field.setValue(CURRENT_POINTS[i].x if j == 0 else CURRENT_POINTS[i].y)

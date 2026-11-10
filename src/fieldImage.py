@@ -11,7 +11,7 @@ class FieldImage(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.setMinimumSize(100,100)
         self.setMaximumSize(720,720)
-        self.control_points = [(-48,0),(-24,24),(0,0),(24,-24),(48,0)] # default control points
+        self.control_points = [(-400,0),(-200,200),(0,0),(200,-200),(400,0)] # default control points
         self.path_points = []
         self.u_point = None
         
@@ -33,8 +33,8 @@ class FieldImage(QWidget):
             
             curve = QPolygonF([
                 QPointF(
-                    field.left() + (x+72)/144 * field.width(),
-                    field.top() + (72-y)/144 * field.height()
+                    field.left() + (x+600)/1200 * field.width(),
+                    field.top() + (600-y)/1200 * field.height()
                 )
                 for x,y in self.path_points
             ])
@@ -45,14 +45,14 @@ class FieldImage(QWidget):
             
             # draws control points
             for x,y in self.control_points:
-                px = field.left() + (x+72)/144 * field.width()
-                py = field.top() + (72-y)/144 * field.height()
+                px = field.left() + (x+600)/1200 * field.width()
+                py = field.top() + (600-y)/1200 * field.height()
                 painter.drawEllipse(QPointF(px, py), 5, 5)
                 
             if self.u_point is not None:
                 x,y = self.u_point
-                px = field.left() + (x+72)/144 * field.width()
-                py = field.top() + (72-y)/144 * field.height()
+                px = field.left() + (x+600)/1200 * field.width()
+                py = field.top() + (600-y)/1200 * field.height()
                 painter.setBrush(Qt.GlobalColor.red)
                 painter.drawEllipse(QPointF(px, py), 3, 3)
                 
