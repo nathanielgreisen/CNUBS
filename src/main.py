@@ -1,4 +1,9 @@
 import sys
+from pathlib import Path
+
+# Find the CMake-built extension when running this file directly, DEBUG ONLY, remove later
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build" / "pybind"))
+
 from PySide6.QtWidgets import QApplication, QWidget
 from layoutManger import initLayout
 
