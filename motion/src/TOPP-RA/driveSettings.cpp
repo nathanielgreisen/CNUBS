@@ -6,7 +6,7 @@ DriveSettings makeDriveSettings() {
     const constexpr float pi = 3.14159265358979323846f;
 
     // TODO: These are all placeholder values
-    // univeral measurements
+    // universal constraints
     constexpr float diagonal = pi / 4.0f;
     constexpr float forwardDistance = 150.0f; // millimeters 
     constexpr float sideDistance = 150.0f; // millimeters 

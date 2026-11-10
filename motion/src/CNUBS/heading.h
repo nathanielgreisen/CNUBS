@@ -33,10 +33,10 @@ struct LinearHeadingSetting {
     LinearHeadingSetting(float initialDegrees, float finalDegrees) : initialAngle(degreesToRadians(initialDegrees)), finalAngle(degreesToRadians(finalDegrees)) {}
 };
 
-struct TangantHeadingSetting {
+struct TangentHeadingSetting {
     float offset; // is optional
 
-    TangantHeadingSetting(float offsetDegrees = 0.0f) : offset(degreesToRadians(offsetDegrees)) {}
+    TangentHeadingSetting(float offsetDegrees = 0.0f) : offset(degreesToRadians(offsetDegrees)) {}
 };
 
 struct LockHeadingSetting {
@@ -46,14 +46,14 @@ struct LockHeadingSetting {
 using HeadingSettings = std::variant<
     ConstantHeadingSetting,
     LinearHeadingSetting,
-    TangantHeadingSetting,
+    TangentHeadingSetting,
     LockHeadingSetting
 >;
 
 float calculateHeading(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 
     const HeadingSettings& settings, float u, const Point& coordinate);
 float constantHeading(const ConstantHeadingSetting& settings);
-float tangentHeading(const TangantHeadingSetting& settings, float dxdu, float dydu);
+float tangentHeading(const TangentHeadingSetting& settings, float dxdu, float dydu);
 float linearHeading(const LinearHeadingSetting& settings, float u);
 float lockHeading(const LockHeadingSetting& settings, const Point& coordinate);
 HeadingDerivatives evaluateHeadingDerivatives(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 

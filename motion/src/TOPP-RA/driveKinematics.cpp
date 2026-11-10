@@ -24,31 +24,31 @@ std::array<float, 8> calculateWheelSpeeds(const DriveSettings& settings, float f
 // calculates how wheel motion depends on progress through the spline 
 WheelPathCoefficients calculateWheelPathCoefficients(const DriveSettings& driveSettings, const std::vector<Point>& controlPoints, 
     const std::vector<float>& knots, const HeadingSettings& headingSettings, float u) {
-        const Point position = evaluateSinglePoint(controlPoints, knots, u);
-        // first position derivative
-        const Point first = evaluatePositionDerivatives(controlPoints, knots, u, 1);
-        // second position derivative 
-        const Point second = evaluatePositionDerivatives(controlPoints, knots, u, 2);
-        
-        const float heading = calculateHeading(controlPoints, knots, headingSettings, u, position);
-        // heading derivative 
-        const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(controlPoints, knots, headingSettings, u, position);
-        const float cosHeading = std::cos(heading);
-        const float sinHeading = std::sin(heading);
+    const Point position = evaluateSinglePoint(controlPoints, knots, u);
+    // first position derivative
+    const Point first = evaluatePositionDerivatives(controlPoints, knots, u, 1);
+    // second position derivative 
+    const Point second = evaluatePositionDerivatives(controlPoints, knots, u, 2);
+    
+    const float heading = calculateHeading(controlPoints, knots, headingSettings, u, position);
+    // heading derivative 
+    const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(controlPoints, knots, headingSettings, u, position);
+    const float cosHeading = std::cos(heading);
+    const float sinHeading = std::sin(heading);
 
-        // makes position derivative robot-centric (derivatives are with respect to u, not time)
-        const float forward = cosHeading * first.x + sinHeading * first.y;
-        const float left = -sinHeading * first.x + cosHeading * first.y;
+    // makes position derivative robot-centric (derivatives are with respect to u, not time)
+    const float forward = cosHeading * first.x + sinHeading * first.y;
+    const float left = -sinHeading * first.x + cosHeading * first.y;
 
-        // differentiate the rotated derivative with respect to u
-        const float forwardDerivative = cosHeading * second.x + sinHeading * second.y + headingDerivatives.first * left;
-        const float leftDerivative = -sinHeading * second.x + cosHeading * second.y - headingDerivatives.first * forward;
+    // differentiate the rotated derivative with respect to u
+    const float forwardDerivative = cosHeading * second.x + sinHeading * second.y + headingDerivatives.first * left;
+    const float leftDerivative = -sinHeading * second.x + cosHeading * second.y - headingDerivatives.first * forward;
 
-        // impliment computations
-        WheelPathCoefficients result{};
+    // calculate wheel path coefficients
+    WheelPathCoefficients result{};
 
-        result.speedCoefficient = calculateWheelSpeeds(driveSettings, forward, left, headingDerivatives.first);
-        result.speedCoefficientDerivative = calculateWheelSpeeds(driveSettings, forwardDerivative, leftDerivative, headingDerivatives.second);
+    result.speedCoefficient = calculateWheelSpeeds(driveSettings, forward, left, headingDerivatives.first);
+    result.speedCoefficientDerivative = calculateWheelSpeeds(driveSettings, forwardDerivative, leftDerivative, headingDerivatives.second);
 
-        return result;      
-    }
+    return result;      
+}

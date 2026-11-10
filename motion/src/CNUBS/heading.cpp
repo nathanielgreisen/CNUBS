@@ -14,7 +14,7 @@ float calculateHeading(const std::vector<Point>& controlPoints, const std::vecto
 
         if constexpr (std::is_same_v<T, ConstantHeadingSetting>) {
             return constantHeading(value);
-        } else if constexpr (std::is_same_v<T, TangantHeadingSetting>) {
+        } else if constexpr (std::is_same_v<T, TangentHeadingSetting>) {
             Point derivative = evaluatePositionDerivatives(controlPoints, knots, u, 1);
             return tangentHeading(value, derivative.x, derivative.y);
         } else if constexpr (std::is_same_v<T, LinearHeadingSetting>) {
@@ -29,7 +29,7 @@ float constantHeading(const ConstantHeadingSetting& settings) {
     return settings.angle;
 }
 
-float tangentHeading(const TangantHeadingSetting& settings, float dxdu, float dydu) {
+float tangentHeading(const TangentHeadingSetting& settings, float dxdu, float dydu) {
     float angle = std::atan2(dydu, dxdu);
 
     if (std::hypot(dxdu, dydu) < 1e-6f) {
@@ -75,30 +75,30 @@ static HeadingDerivatives directionHeadingDerivatives(const Point& direction, co
 
 HeadingDerivatives evaluateHeadingDerivatives(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 
     const HeadingSettings& settings, float u, const Point& coordinate) {
-        return std::visit([&](const auto& value) -> HeadingDerivatives {
-                using T = std::decay_t<decltype(value)>;
+    return std::visit([&](const auto& value) -> HeadingDerivatives {
+        using T = std::decay_t<decltype(value)>;
 
-                if constexpr (std::is_same_v<T, ConstantHeadingSetting>) {
-                    return {0.0f, 0.0f};
-                } else if constexpr (std::is_same_v<T, LinearHeadingSetting>) {
-                    return {value.finalAngle - value.initialAngle, 0.0f};
-                } else if constexpr (std::is_same_v<T, TangantHeadingSetting>) {
-                    const Point first = evaluatePositionDerivatives(controlPoints, knots, u, 1);
-                    const Point second = evaluatePositionDerivatives(controlPoints, knots, u, 2);
-                    const Point third = evaluatePositionDerivatives(controlPoints, knots, u, 3);
+        if constexpr (std::is_same_v<T, ConstantHeadingSetting>) {
+            return {0.0f, 0.0f};
+        } else if constexpr (std::is_same_v<T, LinearHeadingSetting>) {
+            return {value.finalAngle - value.initialAngle, 0.0f};
+        } else if constexpr (std::is_same_v<T, TangentHeadingSetting>) {
+            const Point first = evaluatePositionDerivatives(controlPoints, knots, u, 1);
+            const Point second = evaluatePositionDerivatives(controlPoints, knots, u, 2);
+            const Point third = evaluatePositionDerivatives(controlPoints, knots, u, 3);
 
-                    return directionHeadingDerivatives(first, second, third);
-                } else if constexpr (std::is_same_v<T, LockHeadingSetting>) {
-                    const Point first = evaluatePositionDerivatives(controlPoints, knots, u, 1);
-                    const Point second = evaluatePositionDerivatives(controlPoints, knots, u, 2);
-                    
-                    const Point direction{
-                        value.target.x - coordinate.x,
-                        value.target.y - coordinate.y
-                    };
+            return directionHeadingDerivatives(first, second, third);
+        } else if constexpr (std::is_same_v<T, LockHeadingSetting>) {
+            const Point first = evaluatePositionDerivatives(controlPoints, knots, u, 1);
+            const Point second = evaluatePositionDerivatives(controlPoints, knots, u, 2);
+            
+            const Point direction{
+                value.target.x - coordinate.x,
+                value.target.y - coordinate.y
+            };
 
-                    return directionHeadingDerivatives(direction, Point{-first.x, -first.y}, Point{-second.x, -second.y});
-                }
-            }, settings
-        );
-    }
+            return directionHeadingDerivatives(direction, Point{-first.x, -first.y}, Point{-second.x, -second.y});
+        }
+    }, settings
+    );
+}
