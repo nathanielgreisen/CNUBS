@@ -3,7 +3,9 @@ project(CNUBSMotion VERSION 1.0.0 LANGUAGES CXX)
 
 add_library(cnubs_motion STATIC
     src/CNUBS/CNUBS.cpp
+    src/TOPP-RA/driveSettings.cpp
     src/CNUBS/heading.cpp
+    src/TOPP-RA/driveKinematics.cpp
     src/CNUBS/pathing.cpp
 )
 add_library(cnubs::motion ALIAS cnubs_motion)
