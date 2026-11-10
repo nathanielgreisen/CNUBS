@@ -184,7 +184,7 @@ Vec2 QuarticCNUBS::derivative(double u, int order) const {
         return {};
     const double length = domainMax() - domainMin();
     if (order == 1) {
-        const auto point = elaluateDerivative(m_motionPoints, m_motionKnots, motionParameter(u), 1);
+        const auto point = evaluatePositionDerivatives(m_motionPoints, m_motionKnots, motionParameter(u), 1);
         return fromMotionPoint(point) / length;
     }
     // The library exposes the first derivative. Derive the remaining control

@@ -69,8 +69,9 @@ int main(int argc, char** argv) {
             && mode->itemText(1) == "Tangent heading" && mode->itemText(2) == "Linear heading"
             && mode->itemText(3) == "Lock heading", "The four headings use the requested names and order");
         control<QDoubleSpinBox>(panel, "tangentOffset")->setValue(30);
+        // Motion angles are float radians, so allow float rounding in degrees.
         require(std::abs(HeadingProfile(doc.activeSpline()->path.spline, doc.activeSpline()->path.headingPlan)
-            .evaluate(0).angle * 180/std::numbers::pi - 75) < 1e-8, "Tangent offset updates heading");
+            .evaluate(0).angle * 180/std::numbers::pi - 75) < 1e-5, "Tangent offset updates heading");
         control<QDoubleSpinBox>(panel, "tangentOffset")->setValue(0);
         mode->setCurrentIndex(mode->findData(static_cast<int>(HeadingMode::Constant)));
         control<QDoubleSpinBox>(panel, "initialHeading")->setValue(75);
@@ -84,7 +85,7 @@ int main(int argc, char** argv) {
         mode->setCurrentIndex(mode->findData(static_cast<int>(HeadingMode::Linear)));
         control<QDoubleSpinBox>(panel, "linearEndHeading")->setValue(135);
         const auto& sp = *doc.activeSpline();
-        require(std::abs(HeadingProfile(sp.path.spline, sp.path.headingPlan).evaluate(1).angle * 180/std::numbers::pi - 135) < 1e-8, "Linear UI reaches heading");
+        require(std::abs(HeadingProfile(sp.path.spline, sp.path.headingPlan).evaluate(1).angle * 180/std::numbers::pi - 135) < 1e-5, "Linear UI reaches heading");
         table->selectRow(0);
         control<QDoubleSpinBox>(panel, "headingEndU")->setValue(.35);
         require(doc.activeSpline()->path.headingPlan.sections.front().endU == .35, "Shared boundary edits");

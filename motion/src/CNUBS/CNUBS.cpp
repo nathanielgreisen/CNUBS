@@ -17,7 +17,7 @@ Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::ve
     return resultPosition;
 }
 
-Point elaluateDerivative(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int order) {
+Point evaluatePositionDerivatives(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int order) {
     std::vector<Point> currentPoints = controlPoints;
     std::vector<float> currentKnots = knots;
     int degree = 4;

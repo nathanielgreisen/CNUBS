@@ -26,13 +26,13 @@ void geometry() {
     for (int i = 0; i <= 20; ++i) {
         const double u = 2 + 4 * i / 20.0;
         const auto position = spline.evaluate(u);
-        const auto derivative = elaluateDerivative(motionPoints, motionKnots, static_cast<float>(i / 20.0), 1);
+        const auto derivative = evaluatePositionDerivatives(motionPoints, motionKnots, static_cast<float>(i / 20.0), 1);
         close(position.x, reference[i].position.x / 25.4, 1e-5, "Motion millimeters convert to editor inches");
         close(samples[i].position.y, reference[i].position.y / 25.4, 1e-5, "Sample positions convert to inches");
         close(samples[i].u, u, 1e-12, "Original parameter domain retained");
         close(spline.derivative(u, 1).x, derivative.x / (25.4 * 4.0), 1e-6, "Derivative unit and domain scaling");
         for (int order = 2; order <= 3; ++order) {
-            const auto higher = elaluateDerivative(motionPoints, motionKnots, static_cast<float>(i / 20.0), order);
+            const auto higher = evaluatePositionDerivatives(motionPoints, motionKnots, static_cast<float>(i / 20.0), order);
             const auto editor = spline.derivative(u, order);
             close(editor.x, higher.x / (25.4 * std::pow(4.0, order)), 1e-6, "Higher derivative X unit and domain scaling");
             close(editor.y, higher.y / (25.4 * std::pow(4.0, order)), 1e-6, "Higher derivative Y unit and domain scaling");
@@ -87,7 +87,7 @@ void millimeterInputs() {
     const std::vector<Point> points{{0,0},{25.4f,0},{50.8f,0},{76.2f,0},{101.6f,0}};
     const std::vector<float> knots{0,0,0,0,0,1,1,1,1,1};
     close(evaluateSinglePoint(points, knots, .5f).x, 50.8, 1e-5, "Backend position stays in millimeters");
-    close(elaluateDerivative(points, knots, .5f, 1).x, 101.6, 2e-5, "Backend derivative stays in millimeters per u");
+    close(evaluatePositionDerivatives(points, knots, .5f, 1).x, 101.6, 2e-5, "Backend derivative stays in millimeters per u");
     const auto samples = splinePointVector(points, knots, LockHeadingSetting{{50.8f,25.4f}}, 3);
     close(samples.back().position.x, 101.6, 1e-5, "Backend samples stay in millimeters");
     close(samples[1].heading, std::numbers::pi / 2, 1e-6, "Millimeter lock target produces radian heading");

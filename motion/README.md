@@ -15,7 +15,7 @@ raised to the derivative order; they are not time derivatives.
 Angle settings constructors accept degrees and store radians. Heading functions
 and sampled headings return radians. `splinePointVector` takes a sample **count**
 (101 by default).
-`elaluateDerivative` and `TangantHeadingSetting` retain their current API spelling.
+`evaluatePositionDerivatives` and `TangantHeadingSetting` retain their current API spelling.
 
 Build independently:
 
