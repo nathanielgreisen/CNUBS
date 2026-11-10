@@ -7,7 +7,6 @@ lib/
 out/
 
 # IDE files
-.vscode/
 .idea/
 *.user
 *.suo
@@ -24,3 +23,7 @@ mocs_compilation.cpp
 ui_*.h
 qrc_*.cpp
 *.moc
+
+# Python
+__pycache__/
+.venv/
