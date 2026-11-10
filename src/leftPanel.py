@@ -35,6 +35,23 @@ def initLeftPanel(layout, field_image):
         point = generatePoint(input_grid, u_slider.value()/100)
         field_image.updateU(point.x, point.y)
         result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
+        
+    def set_point_from_drag(row: int, x: float, y: float):
+        x_item = input_grid.itemAtPosition(row, 0)
+        y_item = input_grid.itemAtPosition(row, 1)
+        if x_item is None or y_item is None: return # I have to add this to get rid of red squigglies :(
+            
+        x_box = x_item.widget()
+        y_box = y_item.widget()
+        if not isinstance(x_box, QDoubleSpinBox) or not isinstance(y_box, QDoubleSpinBox): return
+        
+        with QtCore.QSignalBlocker(x_box), QtCore.QSignalBlocker(y_box):
+            x_box.setValue(x)
+            y_box.setValue(y)
+            
+        refresh()
+        
+    field_image.pointDragged.connect(set_point_from_drag)
     
     # connections
     u_slider.valueChanged.connect(refresh)
