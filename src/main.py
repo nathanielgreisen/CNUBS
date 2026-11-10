@@ -2,12 +2,12 @@ import sys
 from PySide6.QtWidgets import QApplication, QWidget
 from layoutManger import initLayout
 
-# Main function, creates and runs the application
+# Creates and runs the application
 def main():
     app = QApplication(sys.argv)
 
     window = QWidget()
-    window.setWindowTitle("CNUBS")
+    window.setWindowTitle("CNUBS Path Editor")
     window.resize(1280, 720) # default size, this might change
     
     initLayout(window) # create the page

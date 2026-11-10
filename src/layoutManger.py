@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QGridLayout, QSplitter
 from leftPanel import initLeftPanel
 from rightPanel import initRightPanel
 
+# create both panels
 def initLayout(window):
     layout = QGridLayout(window) # main layout, everything fits on this grid
         
@@ -14,7 +15,8 @@ def initLayout(window):
     dividePanels(layout, left_panel, right_panel)
     
     return layout
-    
+
+# divides the two panels and adds a splitter to move them smoothly
 def dividePanels(layout, left_panel, right_panel):
     splitter = QSplitter(QtCore.Qt.Orientation.Horizontal)
     splitter.addWidget(left_panel)
