@@ -18,13 +18,4 @@ struct DriveSettings {
     std::array<WheelSettings, 8> wheels;
 };
 
-struct WheelPathCoefficients {
-    // wheel anglular speed
-    std::array<float, 8> speedCoefficient;
-    // wheel angular accerleration 
-    std::array<float, 8> speedCoefficientDerivative;
-};
-
 DriveSettings makeDriveSettings();
-WheelPathCoefficients calculateWheelPathCoefficients(const DriveSettings& driveSettings, const std::vector<Point>& controlPoints,
-    const std::vector<float>& knots, const HeadingSettings& headingSettings, float u);
