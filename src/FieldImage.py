@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt, QRectF, QPointF, Signal
 from PySide6.QtGui import QColor, QPainter, QPolygonF, QPen
 from PySide6.QtWidgets import QWidget, QSizePolicy
+from math import cos, sin
 
 # The class for the field image
 # it resizes the image yuhhh
@@ -17,6 +18,7 @@ class FieldImage(QWidget):
         self.u_point = None # current point at the u value
         self.currentControlPoint = None # This is the last touched control point
         self.snapping = None # this is the snapping value, None means no snapping, otherwise it is the snapping value in millimeters
+        self.u_heading = None # this is the heading at any given u point
         
         self.drag_row: int | None = None # this is the row of the control point being dragged
         self.drag_offset = QPointF() # offset from the mouse to the center of the control point
@@ -149,14 +151,28 @@ class FieldImage(QWidget):
                 
             # draws the current u value
             if self.u_point is not None:
-                x,y = self.u_point
+                center = self.to_pixel(field, *self.u_point)
+                color = QColor("#FF4081")
+
+                if self.u_heading is not None:
+                    direction = QPointF(cos(self.u_heading), - sin(self.u_heading))
+                    side = QPointF(-direction.y(), direction.x())
+                    tip = center + direction * 22
+                    head_base = tip - direction * 7
+
+                    painter.setPen(QPen(color, 2))
+                    painter.drawLine(center, tip)
+                    painter.drawLine(tip, head_base + side * 4)
+                    painter.drawLine(tip, head_base - side * 4)
+
                 painter.setPen(QPen(QColor("#FFFFFF"), 2))
-                painter.setBrush(QColor("#FF4081"))
-                painter.drawEllipse(self.to_pixel(field, x, y), 5, 5)
+                painter.setBrush(color)
+                painter.drawEllipse(center, 5, 5)
                 
     # updating the current u value and redrawing image
-    def updateU(self, x, y):
+    def updateU(self, x, y, heading = None):
         self.u_point = (x,y)
+        self.u_heading = heading
         self.update()
     
     # gets the new control points and updates image

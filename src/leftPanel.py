@@ -36,9 +36,11 @@ def initLeftPanel(layout, field_image):
     
     # refresh graphics and result
     def refresh_u():
-        u_label.setText(f"u: {u_slider.value()/1000:.2f}")
-        point = generatePoint(input_grid, u_slider.value()/1000)
-        field_image.updateU(point.x, point.y)
+        u = u_slider.value()/1000
+        u_label.setText(f"u: {u:.2f}")
+        point = generatePoint(input_grid, u)
+        heading = headingEditor.heading_at_u(u)
+        field_image.updateU(point.x, point.y, heading)
         result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
     def refresh():
         drawPath(input_grid, field_image)
@@ -60,7 +62,7 @@ def initLeftPanel(layout, field_image):
         refresh()
     
     # handle all of the connections
-    handleConnections(u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown)
+    handleConnections(headingEditor, u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown)
 
     left_layout.addStretch()
     return left_panel
@@ -77,8 +79,9 @@ def initSnappingDropDown(left_layout):
     
     return snapping_dropdown
 
-def handleConnections(u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown):
+def handleConnections(headingEditor, u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown):
     animation = createAnimations(u_slider, u_play)
+    headingEditor.segmentsChanged.connect(refresh_u)
     u_play.clicked.connect(lambda: handle_u_play(u_play, u_slider, animation))
     field_image.pointDragged.connect(set_point_from_drag)
     u_slider.valueChanged.connect(refresh_u)

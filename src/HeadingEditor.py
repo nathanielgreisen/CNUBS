@@ -1,10 +1,13 @@
 from PySide6.QtWidgets import QComboBox, QGroupBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QDoubleSpinBox, QLabel
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import QSignalBlocker, Signal
+import motion
+from math import degrees
 
 # This class is responsible for editing the heading segments of the path at any given u
 # It is extremely unreadable and I am concerned for my health
 # I need to refactor it but I dont even know where to start ngl
 class HeadingEditor(QWidget):
+    segmentsChanged = Signal()
     def __init__(self, parent=None):
         super().__init__(parent)
         # The list of segments
@@ -89,7 +92,7 @@ class HeadingEditor(QWidget):
             
             if mode == "Linear":
                 return segment["settings"]["end_angle"]
-            elif mode == "Constant":
+            elif mode != "Constant":
                 return None
             
             if index == 0:
@@ -97,6 +100,33 @@ class HeadingEditor(QWidget):
             
         return None
         
+    def heading_at_u(self, u):
+        start_u = 0.0
+
+        for row, segment in enumerate(self.segments):
+            end_u = segment["end_u"]
+            if u< end_u or row == len(self.segments) - 1:
+                start_angle = self.starting_heading(row)
+                if start_angle is None:
+                    return None
+
+                match segment["type"]:
+                    case "Constant":
+                        return motion.constantHeading(motion.ConstantHeadingSetting(start_angle))
+                    case "Linear":
+                        local_u = (u - start_u) / (end_u - start_u)
+                        settings = motion.LinearHeadingSetting(start_angle, segment["settings"]["end_angle"])
+                        return motion.linearHeading(settings, local_u)
+                    case "Tangent":
+                        return None # fix
+                    case "Lock":
+                        return None # fix
+                return None
+
+            start_u = end_u
+
+        return None
+
     # refreshes the settings box based on the selected segment
     def refresh_settings(self):
         self.heading_input.hide()
@@ -157,6 +187,7 @@ class HeadingEditor(QWidget):
             segment = self.segments[0]
             if segment["type"] in ("Constant", "Linear"):
                 segment["settings"]["start_angle"] = angle
+                self.segmentsChanged.emit()
 
     # sets the ending angle of the first segment
     def set_end_angle(self, angle):
@@ -164,12 +195,8 @@ class HeadingEditor(QWidget):
         if 0 <= row < len(self.segments):
             segment = self.segments[row]
             if segment["type"] == "Linear":
-                segment["settings"]["end_angle"] = angle   
-                
-    # sets the heading of the first segment if it is constant         
-    def set_constant_heading(self, heading):
-        if self.table.currentRow() == 0 and self.segments[0]["type"] == "Constant":
-            self.segments[0]["settings"] = heading
+                segment["settings"]["end_angle"] = angle
+                self.segmentsChanged.emit()
         
     # refreshes the table to show the current segments
     def refresh_table(self):
@@ -215,12 +242,14 @@ class HeadingEditor(QWidget):
              
         del self.segments[row] # then delete
         self.refresh_table() # and refresh
+        self.segmentsChanged.emit()
         self.table.selectRow(max(0, row - 1)) # and select new one
 
     # sets the heading type of a segment
     def set_heading_type(self, segment, heading_type):
         segment["type"] = heading_type
         self.refresh_settings()
+        self.segmentsChanged.emit()
 
     def split_segment(self, u_value):
         if not 0.0 < u_value < 1.0:
@@ -234,6 +263,11 @@ class HeadingEditor(QWidget):
                     "type": segment['type'],
                     "settings": segment['settings'].copy()
                 }
+                if segment["type"] == "Linear":
+                    split_heading = self.heading_at_u(u_value)
+                    if split_heading is None:
+                        return
+                    segment["settings"]["end_angle"] = degrees(split_heading)
                 segment['end_u'] = u_value
                 self.segments.insert(i + 1, new_segment)
                 break
@@ -241,3 +275,4 @@ class HeadingEditor(QWidget):
                 break
         
         self.refresh_table()
+        self.segmentsChanged.emit()

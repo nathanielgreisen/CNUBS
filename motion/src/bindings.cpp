@@ -16,4 +16,25 @@ PYBIND11_MODULE(motion, m) {
     m.def("evaluateSinglePoint", &evaluateSinglePoint, 
       py::arg("control_points"), py::arg("knots"),
       py::arg("u"), py::arg("degree") = 4);
+
+    // ConstantHeadingSetting struct from heading.h
+    py::class_<ConstantHeadingSetting>(m, "ConstantHeadingSetting")
+        .def(py::init<float>());
+
+    // LinearHeadingSetting struct from heading.h
+    py::class_<LinearHeadingSetting>(m, "LinearHeadingSetting")
+        .def(py::init<float, float>());
+
+    // TangentHeadingSetting struct from heading.h
+    py::class_<TangentHeadingSetting>(m, "TangentHeadingSetting")
+        .def(py::init<float>());
+
+    // LockHeadingSetting struct from heading.h
+    py::class_<LockHeadingSetting>(m, "LockHeadingSetting")
+        .def(py::init<Point>());
+
+    m.def("constantHeading", &constantHeading);
+    m.def("linearHeading", &linearHeading);
+    m.def("tangentHeading", &tangentHeading);
+    m.def("lockHeading", &lockHeading);
 }
