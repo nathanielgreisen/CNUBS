@@ -153,3 +153,55 @@ std::optional<double> calculateForwardAcceleration(const std::vector<LinearPathC
     // returns the greatest permitted acceleration parameter
     return maximumAcceleration;
 }
+
+std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstraintSample>& samples, const std::vector<SquaredSpeedInterval>& intervals, double startingParameterSpeed) {
+    if (samples.empty() || intervals.size() != samples.size()) {
+        return std::nullopt;
+    }
+
+    ForwardPassResult result;
+    result.squaredSpeeds.resize(samples.size());
+    result.accelerations.resize(samples.size() - 1);
+
+    const double startingSquaredSpeed = startingParameterSpeed * startingParameterSpeed;
+    const double startingTolerance = 1e-12 * std::max(1.0, std::abs(startingSquaredSpeed));
+
+    // check if the requested start is allowed by the first backward interval
+    if (startingSquaredSpeed < intervals.front().minimum - startingTolerance || startingSquaredSpeed > intervals.front().maximum + startingTolerance) {
+        return std::nullopt;
+    }
+
+    // tolerance differences
+    result.squaredSpeeds.front() = std::clamp(startingSquaredSpeed, intervals.front().minimum, intervals.front().maximum);
+
+    for (int currentIndex = 0; currentIndex + 1 < samples.size(); currentIndex++) {
+        const int nextIndex = currentIndex + 1;
+        const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
+        const double squaredSpeed = result.squaredSpeeds[currentIndex];
+        const auto acceleration = calculateForwardAcceleration(samples[currentIndex].constraints, deltaU, squaredSpeed, intervals[nextIndex]);
+
+        // checks if feasible finite acceleration was found
+        if (!acceleration) {
+            return std::nullopt;
+        }
+
+        double nextSquaredSpeed = squaredSpeed + 2.0 * deltaU * (*acceleration);
+        const double speedTolerance = 1e-12 * std::max(1.0, std::abs(nextSquaredSpeed));
+        const SquaredSpeedInterval& nextInterval = intervals[nextIndex];
+
+        // checks if next squared speed fits within the next allowed interval
+        if (nextSquaredSpeed < nextInterval.minimum - speedTolerance || nextSquaredSpeed > nextInterval.maximum + speedTolerance) {
+            return std::nullopt;
+        }
+
+        // remove tiny overshoots at interval boundaries
+        nextSquaredSpeed = std::clamp(nextSquaredSpeed, nextInterval.minimum, nextInterval.maximum);
+
+        result.squaredSpeeds[nextIndex] = nextSquaredSpeed;
+
+        // calculates parameter acceleration between the current and next sample
+        result.accelerations[currentIndex] = (nextSquaredSpeed - squaredSpeed) / (2.0 * deltaU);
+    }
+
+    return result;
+}
