@@ -3,6 +3,7 @@
 #include <cmath>
 #include <limits>
 
+// BACKWARDS PASS
 std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::vector<LinearPathConstraint>& constraints, double deltaU, const SquaredSpeedInterval& nextInterval) {
     std::vector<LinearPathConstraint> rules = constraints;
     rules.reserve(constraints.size() + 2);
@@ -109,4 +110,46 @@ std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::
     }
 
     return intervals;
+}
+
+// FORWARD PASS
+std::optional<double> calculateForwardAcceleration(const std::vector<LinearPathConstraint>& constraints, double deltaU, double squaredSpeed, const SquaredSpeedInterval& nextInterval) {
+    const double accelerationFactor = 2.0 * deltaU;
+
+    // calculates next permitted acceleration range at next interval 
+    double minimumAcceleration = (nextInterval.minimum - squaredSpeed) / accelerationFactor;
+    double maximumAcceleration = (nextInterval.maximum - squaredSpeed) / accelerationFactor;
+
+    // determines the largest permitted acceleration range
+    for (const LinearPathConstraint& rule : constraints) {
+        // account for tolerances
+        const double speedContribution = rule.squaredSpeedCoefficient * squaredSpeed;
+        const double remaining = rule.upperBound - speedContribution;
+        const double ruleTolerance = 1e-12 * std::max({1.0, std::abs(rule.upperBound), std::abs(speedContribution)});
+
+        if (rule.accelerationCoefficient > 0.0) {
+            maximumAcceleration = std::min(maximumAcceleration, remaining / rule.accelerationCoefficient);
+        } else if (rule.accelerationCoefficient < 0.0) {
+            minimumAcceleration = std::max(minimumAcceleration, remaining / rule.accelerationCoefficient);
+        } else if (remaining < -ruleTolerance) {
+            // a speed constraint is violated
+            return std::nullopt;
+        }
+    }
+
+    // account for tolerances 
+    const double accelerationTolerance = 1e-12 * std::max({1.0, std::abs(minimumAcceleration), std::abs(maximumAcceleration)});
+
+    // min cannot be greater than max
+    if (minimumAcceleration > maximumAcceleration + accelerationTolerance) {
+        return std::nullopt;
+    }
+
+    // there is no maximum acceleration limit to apply 
+    if (!std::isfinite(maximumAcceleration)) {
+        return std::nullopt;
+    }
+
+    // returns the greatest permitted acceleration parameter
+    return maximumAcceleration;
 }
