@@ -1,107 +1,177 @@
 from PySide6.QtWidgets import QComboBox, QGroupBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QDoubleSpinBox, QLabel
 from PySide6.QtCore import QSignalBlocker
 
+# This class is responsible for editing the heading segments of the path at any given u
+# It is extremely unreadable and I am concerned for my health
+# I need to refactor it but I dont even know where to start ngl
 class HeadingEditor(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.segments = [{
+        # The list of segments
+        self.segments = [{ # basic settings and the default segment
             "end_u": 1.0,
             "type": "Constant",
-            "settings": 90.0,
+            "settings": {"start_angle": 90.0, "end_angle": 90.0},
             }
         ]
         
-        layout = QVBoxLayout(self)
+        layout = QVBoxLayout(self) # main layout
         
+        #Split button, text and input
         split_layout = QHBoxLayout()
-        self.split_button = QPushButton("Split Heading at u =")
+        self.split_button = QPushButton("Split Heading at u =")  # button
         self.split_button.clicked.connect(lambda: self.split_segment(self.split_input.value()))
-        self.split_input = QDoubleSpinBox()
+        self.split_input = QDoubleSpinBox() # input
         self.split_input.setRange(0.0, 1.0)
         self.split_input.setSingleStep(0.01)
         self.split_input.setDecimals(2)
         self.split_input.setValue(0.5)
-        
         split_layout.addWidget(self.split_button)
         split_layout.addWidget(self.split_input)
-        layout.addLayout(split_layout)
+        layout.addLayout(split_layout) # add all
         
+        # Table for segments
         self.table = QTableWidget()
         self.table.setColumnCount(4)
         self.table.setColumnWidth(0, 50) # start u
         self.table.setColumnWidth(1, 50) # end u
         self.table.setColumnWidth(2, 110) # heading type
         self.table.setColumnWidth(3, 50) # delete
-        self.table.setHorizontalHeaderLabels(["Start u", "End u", "Type", "Delete"])
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.setHorizontalHeaderLabels(["Start u", "End u", "Type", "Delete"]) # The table header
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers) # read only
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows) # select entire rows instea of 1 cell
+        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection) # users can only select one row
         layout.addWidget(self.table)
         
-        self.settings_box = QGroupBox("Heading Settings")
+        self.settings_box = QGroupBox("Heading Settings") 
         settings_layout = QVBoxLayout(self.settings_box)
         
+        # Heading and end heading input boxes
+        h_box_layout = QHBoxLayout()
+        settings_layout.addLayout(h_box_layout)
         self.heading_input = QDoubleSpinBox()
-        self.heading_input.setRange(-360.0, 360.0)
-        self.heading_input.setDecimals(2)
-        self.heading_input.setSuffix("°")
-        settings_layout.addWidget(self.heading_input)
+        self.end_heading_input = QDoubleSpinBox()
+        for spin_box in (self.heading_input, self.end_heading_input):
+            spin_box.setRange(-360.0, 360.0)
+            spin_box.setDecimals(2)
+            spin_box.setPrefix("Start: ")
+            spin_box.setSuffix("°")
+            h_box_layout.addWidget(spin_box)
+            
+        self.end_heading_input.setPrefix("End: ") # end is only shown on linear segments
         
+        # init note, this juts gives a lil bit of info to the user on what to do
         self.settings_note = QLabel()
         self.settings_note.setWordWrap(True)
         settings_layout.addWidget(self.settings_note)
         
         layout.addWidget(self.settings_box)
         
+        # connections
         self.table.currentCellChanged.connect(self.refresh_settings)
-        self.heading_input.valueChanged.connect(self.set_constant_heading)
+        self.heading_input.valueChanged.connect(self.set_start_angle)
+        self.end_heading_input.valueChanged.connect(self.set_end_angle)
         
         self.refresh_table()
-        self.table.selectRow(0)
+        self.table.selectRow(0) # select first row by default
         
+    # returns the starting heading of a segment
+    def starting_heading(self, row):
+        if row == 0:
+            return self.segments[row]["settings"]["start_angle"]
+        return self.ending_heading(row-1)
+    
+    # returns the ending head of the segment
+    def ending_heading(self, row):
+        for index in range(row, -1, -1):
+            segment = self.segments[index]
+            mode = segment["type"]
+            
+            if mode == "Linear":
+                return segment["settings"]["end_angle"]
+            elif mode == "Constant":
+                return None
+            
+            if index == 0:
+                return segment["settings"]["start_angle"]
+            
+        return None
+        
+    # refreshes the settings box based on the selected segment
     def refresh_settings(self):
+        self.heading_input.hide()
+        self.end_heading_input.hide()
+
+        # get the selected row and check if its valid
         row = self.table.currentRow()
-        if not 0  <= row < len(self.segments):
-            self.settings_box.setTitle("Heading Settings")
-            self.heading_input.hide()
-            self.settings_note.setText("Select a segment to edit its heading settings")
+        if not 0 <= row < len(self.segments):
+            self.settings_box.setTitle("Heading Settings") # i dont think this will ever happen but just in case ig
+            self.settings_note.setText("Select a segment to edit its heading.")
             return
-        
+
+        # get the segment and its settings
         segment = self.segments[row]
         start_u = 0.0 if row == 0 else self.segments[row - 1]["end_u"]
         end_u = segment["end_u"]
         mode = segment["type"]
-        
-        self.settings_box.setTitle(f"{mode.upper()} u = {start_u:.2f} -> {end_u:.2f}")
-        self.heading_input.hide()
-        
-        if mode != "Constant":
-            self.settings_note.setText(f"I will come back to this later")
+        self.settings_box.setTitle(f"{mode.upper()} | u: {start_u:.2f} -> {end_u:.2f}") # ooo fancy title
+
+        # I will remove this later when I add the other heading types
+        if mode not in ("Constant", "Linear"):
+            self.settings_note.setText(f"{mode} settings are coming later.")
             return
-        
-        if any(previous["type"] != "Constant" for previous in self.segments[:row]):
-            self.settings_note.setText(
-                "Heading is locked by the previous segment."
-                "Its ending heading is not here yet bc i havent done it yet"
-            )
-            return
-        
-        with QSignalBlocker(self.heading_input):
-            self.heading_input.setValue(self.segments[0]["settings"])    
-            
-        self.heading_input.setReadOnly(row != 0)
-        self.heading_input.show()
-        
-        if row == 0:
-            self.settings_note.setText("This angle is held throughout the segment")
-        else:
-            self.settings_note.setText("This angle is locked by the previous segment")
-            
+
+        # show the correct input boxes and set their values
+        is_linear = mode == "Linear"
+        start_angle = self.starting_heading(row)
+
+        # show the start angle input box if the starting angle is available
+        if start_angle is not None:
+            self.heading_input.setPrefix("Start angle: " if is_linear else "Heading: ")
+            with QSignalBlocker(self.heading_input): # block signals to prevent triggering valueChanged when setting the value
+                self.heading_input.setValue(start_angle)
+            self.heading_input.setReadOnly(row != 0)
+            self.heading_input.show()
+
+        # show the end angle input box if the segment is linear
+        if is_linear:
+            with QSignalBlocker(self.end_heading_input): # block signals to prevent triggering valueChanged when setting the value
+                self.end_heading_input.setValue(segment["settings"]["end_angle"])
+            self.end_heading_input.show()
+
+        # some notes to give to users in case of problems or just a bit of info
+        if start_angle is None: # no starting angle
+            note = "The previous segment's ending angle is unavailable"
+        elif row > 0: # not the first segment
+            note = "The starting angle is locked to the previous segment's ending angle"
+        elif is_linear: # first segment and linear
+            note = "Set the angles at the beginning and end of this segment"
+        else: # first segment and constant
+            note = "This angle is held throughout the segment"
+
+        self.settings_note.setText(note) # set the text
+
+    # sets the starting angle of the first segment
+    def set_start_angle(self, angle):
+        if self.table.currentRow() == 0:
+            segment = self.segments[0]
+            if segment["type"] in ("Constant", "Linear"):
+                segment["settings"]["start_angle"] = angle
+
+    # sets the ending angle of the first segment
+    def set_end_angle(self, angle):
+        row = self.table.currentRow()
+        if 0 <= row < len(self.segments):
+            segment = self.segments[row]
+            if segment["type"] == "Linear":
+                segment["settings"]["end_angle"] = angle   
+                
+    # sets the heading of the first segment if it is constant         
     def set_constant_heading(self, heading):
         if self.table.currentRow() == 0 and self.segments[0]["type"] == "Constant":
             self.segments[0]["settings"] = heading
         
-        
+    # refreshes the table to show the current segments
     def refresh_table(self):
         self.table.setRowCount(len(self.segments))
         start_u = 0.0
@@ -120,7 +190,7 @@ class HeadingEditor(QWidget):
             dropdown.addItems(["Constant", "Tangent", "Linear", "Lock"])
             dropdown.setCurrentText(segment["type"])
 
-            dropdown.currentTextChanged.connect(
+            dropdown.currentTextChanged.connect( # connects to dropdown to update segment type
                 lambda heading_type, current_segment=segment:
                     self.set_heading_type(current_segment, heading_type)
             )
@@ -135,31 +205,34 @@ class HeadingEditor(QWidget):
             self.table.setCellWidget(row, 3, delete_button)
         self.refresh_settings()
 
+    # deletes a segment from the list
     def delete_segment(self, row):
         if len(self.segments) <= 1 or not 0 <= row < len(self.segments):
-            return
+            return # do not delete if there is only one segment or if the row is invalid
         
-        if row > 0:
+        if row > 0: # if the segment is not the first one, set the previous segment's end_u to the deleted segment's end_u
             self.segments[row - 1]["end_u"] = self.segments[row]["end_u"]
-            
-        del self.segments[row]
-        self.refresh_table()
-        self.table.selectRow(max(0, row - 1))
+             
+        del self.segments[row] # then delete
+        self.refresh_table() # and refresh
+        self.table.selectRow(max(0, row - 1)) # and select new one
 
+    # sets the heading type of a segment
     def set_heading_type(self, segment, heading_type):
         segment["type"] = heading_type
-        self.refresh_table()
+        self.refresh_settings()
 
     def split_segment(self, u_value):
         if not 0.0 < u_value < 1.0:
-            return
+            return # do not split if u_value is not possible
         
+        # find the segment that contains the u_value and split it into two segments
         for i, segment in enumerate(self.segments):
             if u_value < segment['end_u']:
                 new_segment = {
                     "end_u": segment['end_u'],
                     "type": segment['type'],
-                    "settings": segment['settings']
+                    "settings": segment['settings'].copy()
                 }
                 segment['end_u'] = u_value
                 self.segments.insert(i + 1, new_segment)
