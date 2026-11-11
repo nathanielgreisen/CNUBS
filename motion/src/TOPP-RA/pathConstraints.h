@@ -3,9 +3,9 @@
 #include <vector>
 
 struct LinearPathConstraint {
-    float accelerationCoefficient;
-    float squaredSpeedCoefficient;
-    float upperBound;
+    double accelerationCoefficient;
+    double squaredSpeedCoefficient;
+    double upperBound;
 };
 
 struct PathConstraintSample {
