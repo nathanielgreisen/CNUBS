@@ -1,6 +1,7 @@
-from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
+from PySide6.QtWidgets import QComboBox, QTableWidgetItem, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider, QTableWidget
 from PySide6 import QtCore
 import motion
+from HeadingEditor import HeadingEditor
 
 # these are the points that will show when the program first starts
 CURRENT_POINTS = [
@@ -25,6 +26,9 @@ def initLeftPanel(layout, field_image):
     input_grid, fields = initPointGrid(left_layout) # create the grid of inputs
     
     u_slider, u_label, u_play = initUSlider(left_layout) # create the u slider and label
+    
+    headingEditor = HeadingEditor() # create the heading editor
+    left_layout.addWidget(headingEditor) # add the heading editor to the left layout
     
     # show result
     result = QLabel(f"Result: 0.00, 0.00") # default display
@@ -239,8 +243,8 @@ def generatePoint(input_grid: QGridLayout, u_value):
 
 def drawPath(input_grid: QGridLayout, field_image):
     samples = [ # creating the samples to draw the path
-        generatePoint(input_grid, i / 100.0)
-        for i in range(101)
+        generatePoint(input_grid, i / 200.0) # was 100 but i changed to 200 to make it smoother
+        for i in range(201)
     ]
     field_image.updatePath(readControlPoints(input_grid),samples)
     

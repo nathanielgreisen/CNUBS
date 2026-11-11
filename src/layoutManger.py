@@ -21,7 +21,8 @@ def dividePanels(layout, left_panel, right_panel):
     splitter = QSplitter(QtCore.Qt.Orientation.Horizontal)
     splitter.addWidget(left_panel)
     splitter.addWidget(right_panel)
-    splitter.setSizes([320, 960]) # this is the default widths that each panel has, this is a 1:3 ratio rn
+    LEFT_PANEL_WIDTH = 350
+    splitter.setSizes([LEFT_PANEL_WIDTH, 1280-LEFT_PANEL_WIDTH]) # this is the default widths that each panel has, this is a 1:3 ratio rn
     
     splitter.setCollapsible(0, False) # no collapse panel
     splitter.setCollapsible(1, False) # that one again huzzah
