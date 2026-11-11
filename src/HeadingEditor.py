@@ -1,4 +1,5 @@
-from PySide6.QtWidgets import QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QDoubleSpinBox, QTableWidget, QTableWidgetItem, QComboBox
+from PySide6.QtWidgets import QComboBox, QGroupBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QDoubleSpinBox, QLabel
+from PySide6.QtCore import QSignalBlocker
 
 class HeadingEditor(QWidget):
     def __init__(self, parent=None):
@@ -6,7 +7,7 @@ class HeadingEditor(QWidget):
         self.segments = [{
             "end_u": 1.0,
             "type": "Constant",
-            "settings": {"angle": 90.0},
+            "settings": 90.0,
             }
         ]
         
@@ -31,13 +32,75 @@ class HeadingEditor(QWidget):
         self.table.setColumnWidth(1, 50) # end u
         self.table.setColumnWidth(2, 110) # heading type
         self.table.setColumnWidth(3, 50) # delete
-        self.table.setHorizontalHeaderLabels(["Start u", "End u", "Type", "Settings"])
+        self.table.setHorizontalHeaderLabels(["Start u", "End u", "Type", "Delete"])
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         layout.addWidget(self.table)
         
+        self.settings_box = QGroupBox("Heading Settings")
+        settings_layout = QVBoxLayout(self.settings_box)
+        
+        self.heading_input = QDoubleSpinBox()
+        self.heading_input.setRange(-360.0, 360.0)
+        self.heading_input.setDecimals(2)
+        self.heading_input.setSuffix("°")
+        settings_layout.addWidget(self.heading_input)
+        
+        self.settings_note = QLabel()
+        self.settings_note.setWordWrap(True)
+        settings_layout.addWidget(self.settings_note)
+        
+        layout.addWidget(self.settings_box)
+        
+        self.table.currentCellChanged.connect(self.refresh_settings)
+        self.heading_input.valueChanged.connect(self.set_constant_heading)
+        
         self.refresh_table()
+        self.table.selectRow(0)
+        
+    def refresh_settings(self):
+        row = self.table.currentRow()
+        if not 0  <= row < len(self.segments):
+            self.settings_box.setTitle("Heading Settings")
+            self.heading_input.hide()
+            self.settings_note.setText("Select a segment to edit its heading settings")
+            return
+        
+        segment = self.segments[row]
+        start_u = 0.0 if row == 0 else self.segments[row - 1]["end_u"]
+        end_u = segment["end_u"]
+        mode = segment["type"]
+        
+        self.settings_box.setTitle(f"{mode.upper()} u = {start_u:.2f} -> {end_u:.2f}")
+        self.heading_input.hide()
+        
+        if mode != "Constant":
+            self.settings_note.setText(f"I will come back to this later")
+            return
+        
+        if any(previous["type"] != "Constant" for previous in self.segments[:row]):
+            self.settings_note.setText(
+                "Heading is locked by the previous segment."
+                "Its ending heading is not here yet bc i havent done it yet"
+            )
+            return
+        
+        with QSignalBlocker(self.heading_input):
+            self.heading_input.setValue(self.segments[0]["settings"])    
+            
+        self.heading_input.setReadOnly(row != 0)
+        self.heading_input.show()
+        
+        if row == 0:
+            self.settings_note.setText("This angle is held throughout the segment")
+        else:
+            self.settings_note.setText("This angle is locked by the previous segment")
+            
+    def set_constant_heading(self, heading):
+        if self.table.currentRow() == 0 and self.segments[0]["type"] == "Constant":
+            self.segments[0]["settings"] = heading
+        
         
     def refresh_table(self):
         self.table.setRowCount(len(self.segments))
@@ -64,12 +127,13 @@ class HeadingEditor(QWidget):
 
             self.table.setCellWidget(row, 2, dropdown)
             start_u = segment["end_u"]
-            
+
             # fourth box is delete button
             delete_button = QPushButton("  -  ")
             delete_button.setStyleSheet("QPushButton { background-color: transparent; } QPushButton::hover { background-color: #2e2e2e; }")
             delete_button.clicked.connect(lambda checked=False, r=row: self.delete_segment(r))
             self.table.setCellWidget(row, 3, delete_button)
+        self.refresh_settings()
 
     def delete_segment(self, row):
         if len(self.segments) <= 1 or not 0 <= row < len(self.segments):
@@ -84,14 +148,18 @@ class HeadingEditor(QWidget):
 
     def set_heading_type(self, segment, heading_type):
         segment["type"] = heading_type
-            
+        self.refresh_table()
+
     def split_segment(self, u_value):
+        if not 0.0 < u_value < 1.0:
+            return
+        
         for i, segment in enumerate(self.segments):
             if u_value < segment['end_u']:
                 new_segment = {
                     "end_u": segment['end_u'],
                     "type": segment['type'],
-                    "settings": segment['settings'].copy()
+                    "settings": segment['settings']
                 }
                 segment['end_u'] = u_value
                 self.segments.insert(i + 1, new_segment)
