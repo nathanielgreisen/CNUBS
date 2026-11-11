@@ -70,3 +70,43 @@ std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::vector<
 
     return interval;
 }
+
+std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::vector<PathConstraintSample>& samples, double endingParameterSpeed) {
+    // no spline
+    if (samples.empty()) {
+        return std::nullopt;
+    }
+
+    std::vector<SquaredSpeedInterval> intervals(samples.size());
+
+    // convert requested ending parameter speed to squared speed
+    // this is used when we do not want to stop at the end of a spline (i.e. spline chaining)
+    const double endingSquaredSpeed = endingParameterSpeed * endingParameterSpeed;
+    const SquaredSpeedInterval requiredEndingInterval{endingSquaredSpeed, endingSquaredSpeed};
+
+    // check requested ending speed against the final sample's rules
+    const auto finalInterval = calculateBackwardInterval(samples.back().constraints, 0.0, requiredEndingInterval);
+
+    // checks if there is no feasible result
+    if (!finalInterval) {
+        return std::nullopt;
+    }
+
+    intervals.back() = *finalInterval;
+
+    // begin at the last sample and work backwards toward the first sample
+    for (std::size_t nextIndex = samples.size() - 1; nextIndex > 0; nextIndex--) {
+        const std::size_t currentIndex = nextIndex - 1;
+        const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
+        const auto currentInterval = calculateBackwardInterval(samples[currentIndex].constraints, deltaU, intervals[nextIndex]);
+
+        // checks if there is no feasible result
+        if (!currentInterval) {
+            return std::nullopt;
+        }
+
+        intervals[currentIndex] = *currentInterval;
+    }
+
+    return intervals;
+}
