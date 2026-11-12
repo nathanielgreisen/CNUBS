@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QComboBox, QGroupBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QDoubleSpinBox, QLabel
 from PySide6.QtCore import QSignalBlocker, Signal
-import motion
+from motion import constantHeading, linearHeading, ConstantHeadingSetting, LinearHeadingSetting
 from math import degrees
 
 # This class is responsible for editing the heading segments of the path at any given u
@@ -112,11 +112,11 @@ class HeadingEditor(QWidget):
 
                 match segment["type"]:
                     case "Constant":
-                        return motion.constantHeading(motion.ConstantHeadingSetting(start_angle))
+                        return constantHeading(ConstantHeadingSetting(start_angle))
                     case "Linear":
                         local_u = (u - start_u) / (end_u - start_u)
-                        settings = motion.LinearHeadingSetting(start_angle, segment["settings"]["end_angle"])
-                        return motion.linearHeading(settings, local_u)
+                        settings = LinearHeadingSetting(start_angle, segment["settings"]["end_angle"])
+                        return linearHeading(settings, local_u)
                     case "Tangent":
                         return None # fix
                     case "Lock":
@@ -258,16 +258,18 @@ class HeadingEditor(QWidget):
         # find the segment that contains the u_value and split it into two segments
         for i, segment in enumerate(self.segments):
             if u_value < segment['end_u']:
-                new_segment = {
+                new_segment = { # create the new segment
                     "end_u": segment['end_u'],
                     "type": segment['type'],
                     "settings": segment['settings'].copy()
                 }
+                # if it is linear, set the end angle of the first segment to the heading at that split point
                 if segment["type"] == "Linear":
                     split_heading = self.heading_at_u(u_value)
-                    if split_heading is None:
+                    if split_heading is None: # i don think this should happen
                         return
                     segment["settings"]["end_angle"] = degrees(split_heading)
+                    
                 segment['end_u'] = u_value
                 self.segments.insert(i + 1, new_segment)
                 break

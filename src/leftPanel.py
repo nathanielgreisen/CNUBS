@@ -1,15 +1,15 @@
 from PySide6.QtWidgets import QComboBox, QTableWidgetItem, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider, QTableWidget
 from PySide6 import QtCore
-import motion
+from motion import Point, evaluateSinglePoint
 from HeadingEditor import HeadingEditor
 
 # these are the points that will show when the program first starts
 CURRENT_POINTS = [
-    motion.Point(-400.0, 0.0),
-    motion.Point(-200.0, 200.0),
-    motion.Point(0.0, 0.0),
-    motion.Point(200.0, -200.0),
-    motion.Point(400.0, 0.0)
+    Point(-400.0, 0.0),
+    Point(-200.0, 200.0),
+    Point(0.0, 0.0),
+    Point(200.0, -200.0),
+    Point(400.0, 0.0)
 ]
 
 # Initialize the left panel, which will contain the control points
@@ -241,7 +241,7 @@ def generatePoint(input_grid: QGridLayout, u_value):
     interiorKnots = [i / spans for i in range(1,spans)]
     test_knots = [0.0] * 5 + interiorKnots + [1.0] * 5
     
-    point = motion.evaluateSinglePoint(points, test_knots, u_value, degree)
+    point = evaluateSinglePoint(points, test_knots, u_value, degree)
     return point
 
 def drawPath(input_grid: QGridLayout, field_image):
@@ -252,7 +252,7 @@ def drawPath(input_grid: QGridLayout, field_image):
     field_image.updatePath(readControlPoints(input_grid),samples)
     
 def readControlPoints(grid):
-    points = [motion.Point(
+    points = [Point(
                 grid.itemAtPosition(row,0).widget().value(), 
                 grid.itemAtPosition(row,1).widget().value()) 
               for row in range(grid.count() // 2)]

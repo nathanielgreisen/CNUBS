@@ -157,7 +157,7 @@ class FieldImage(QWidget):
                 if self.u_heading is not None:
                     direction = QPointF(cos(self.u_heading), - sin(self.u_heading))
                     side = QPointF(-direction.y(), direction.x())
-                    tip = center + direction * 22
+                    tip = center + direction * 30
                     head_base = tip - direction * 7
 
                     painter.setPen(QPen(color, 2))
