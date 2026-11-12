@@ -29,6 +29,7 @@ jobs:
           pattern: CNUBS-*
           path: release-assets
           merge-multiple: true
+          skip-decompress: true
 
       - name: Publish GitHub Release
         shell: bash
@@ -38,7 +39,7 @@ jobs:
           version="$(tr -d '\r\n' < VERSION)"
           tag="v$version"
           windows="release-assets/CNUBS-${version}-windows-x64.zip"
-          macos="release-assets/CNUBS-${version}-macos-arm64.tar.gz"
+          macos="release-assets/CNUBS-${version}-macos-arm64.dmg"
           notes="$RUNNER_TEMP/release-notes.md"
 
           if [[ ! -s "$windows" || ! -s "$macos" ]]; then

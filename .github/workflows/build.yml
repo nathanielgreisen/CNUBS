@@ -46,6 +46,7 @@ jobs:
           python -c 'import sys; sys.path.insert(0, "build/pybind"); import motion'
 
       - name: Package CNUBS
+        id: package
         shell: bash
         run: |
           version="$(tr -d '\r\n' < VERSION)"
@@ -54,24 +55,37 @@ jobs:
             exit 1
           fi
 
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            icon=packaging/CNUBS.ico
+          else
+            icon=packaging/CNUBS.icns
+          fi
+
           python -m PyInstaller --noconfirm --onedir --windowed \
             --name CNUBS \
+            --icon "$icon" \
             --paths build/pybind \
             --add-data "resources:resources" \
             src/main.py
 
           mkdir -p dist/release
           if [[ "$RUNNER_OS" == "Windows" ]]; then
+            asset="dist/release/CNUBS-${version}-windows-x64.zip"
             python -c 'import shutil, sys; shutil.make_archive(sys.argv[1], "zip", "dist", "CNUBS")' \
-              "dist/release/CNUBS-${version}-windows-x64"
+              "${asset%.zip}"
           else
-            tar -czf "dist/release/CNUBS-${version}-macos-arm64.tar.gz" \
-              -C dist CNUBS.app
+            asset="dist/release/CNUBS-${version}-macos-arm64.dmg"
+            mkdir -p build/dmg
+            ditto dist/CNUBS.app build/dmg/CNUBS.app
+            ln -s /Applications build/dmg/Applications
+            hdiutil create -volname CNUBS -fs HFS+ -format UDZO \
+              -srcfolder build/dmg "$asset"
           fi
+          printf 'asset=%s\n' "$asset" >> "$GITHUB_OUTPUT"
 
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
-          name: CNUBS-${{ matrix.platform }}
-          path: dist/release/*
+          path: ${{ steps.package.outputs.asset }}
+          archive: false
           if-no-files-found: error
