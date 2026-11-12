@@ -1,31 +1,102 @@
 from PySide6.QtWidgets import QMenuBar
+from PySide6.QtGui import QAction, QDesktopServices
+from PySide6.QtCore import QUrl
 
 # this might be the most fun part of the program
 # This will be ideal setup for the menu bar, the stuff below may not be implemented yet,
-# I'll add [Y] or [N] to signify if the feature is implemented or not and then a short comment explaining it
+# I'll add [Y] or [N] to signify if the feature is FULLY implemented or not and then a short comment explaining it
 
-# CNUBS [N]
-#   About CNUBS [N]
-#   Changelog [N]
-#   
-# 
-# File [Y]               // The file menu - for opening, saving, and creating new projects
+# CNUBS [N]              // Main menu button 
+#   About CNUBS [N]      // Shows a quick description of the program and the version information
+#   Preferences [N]      // Preferences menu, idk why people dont call it settings but im a sheep so
+
+# File [N]               // The file menu - for opening, saving, and creating new projects
 #   New Project [N]      // Creates a new project, should ask if you want to save first
 #   Open Project [N]     // Opens a project, should ask if you want to save first, I'll have to figure out file formatting for this
+#   divider [Y]          // divider
 #   Save Project [N]     // Saves the current project, again I'll have to figure out file formatting for this
-#   
-#   
-#
-#
+#   Save Project As [N]  // Saves the current project as a new file, again I'll have to figure out file formatting for this
+#   Open Recent [N]      // Opens a list of recent projects
+#   divider [Y]          // divider
+#   Exit [N]             // Exits program
 
+# Edit [N]        // The edit menu
+#   Undo [N]      // Undoes the last action
+#   Redo [N]      // Redoes the last action
+
+# View [N]                         // The view menu for changing layouts and stuff
+#   Zoom In [N]                    // Zooms in on the map
+#   Zoom Out [N]                   // Zooms out on the map
+#   Fit to Window [N]              // Fits the map to the window size
+#   divider [Y]                    // divider
+#   Show/Hide Robot Footprint [N]  // Shows a square outline around the path at every point to show the robot's size, color changes if colliding with an object
+#   Show/Hide Snapping Grid [N]    // Shows a grid on the map with detail at the same level as the user's snapping grid
+#   divider [Y]                    // divider because of forced Mac fullscreen button
+
+# Trajectory [N]            // The main menu for exporting trajectories
+#   Export Trajectory [N]   // Opens menu for exporting the trajectory, MOST IMPORTANT PART OF MENU BAR
+
+# Help [N]                // The help menu
+#   Report an Issue [Y]   // Links to github issues page
+#   Changelog [Y]        // Shows the changelog
+#   License [N]          // An actual license needs to be made first
+#   Documentation [Y]    // Ill probably make this a github wiki page or something, idk yet
+#   View GitHub [Y]      // Opens the github repo
 def initMenuBar(layout):
     menuBar = QMenuBar(layout.parentWidget())
     layout.setMenuBar(menuBar)
-    fileTab = menuBar.addMenu("&File")
-    editTab = menuBar.addMenu("&Edit")
-    viewTab = menuBar.addMenu("&View")
-    helpTab = menuBar.addMenu("&Help")
-    fileTab.addAction("Test")
-    editTab.addAction("Test")
-    viewTab.addAction("Test")
-    helpTab.addAction("Test")
+    
+    initCNUBSMenu(menuBar)
+    initFileMenu(menuBar)
+    initEditMenu(menuBar)
+    initViewMenu(menuBar)
+    initTrajectoryMenu(menuBar)
+    initHelpMenu(menuBar)
+
+def initCNUBSMenu(menu):
+    role = QAction.MenuRole
+
+    menu.addAction("About CNUBS").setMenuRole(role.AboutRole)
+    menu.addAction("Preferences…").setMenuRole(role.PreferencesRole)
+    
+def initFileMenu(menuBar):
+    fileMenu = menuBar.addMenu("File")
+    newProjectAction = fileMenu.addAction("New Project")
+    openProjectAction = fileMenu.addAction("Open Project")
+    fileMenu.addSeparator()  # divider
+    saveProjectAction = fileMenu.addAction("Save Project")
+    saveProjectAsAction = fileMenu.addAction("Save Project As")
+    openRecentAction = fileMenu.addAction("Open Recent")
+
+def initEditMenu(menuBar):
+    editMenu = menuBar.addMenu("Edit")
+    undoAction = editMenu.addAction("Undo")
+    redoAction = editMenu.addAction("Redo")
+    
+def initViewMenu(menuBar):
+    viewMenu = menuBar.addMenu("View")
+    zoomInAction = viewMenu.addAction("Zoom In")
+    zoomOutAction = viewMenu.addAction("Zoom Out")
+    fitToWindowAction = viewMenu.addAction("Fit to Window")
+    viewMenu.addSeparator()  # divider
+    showHideRobotFootprintAction = viewMenu.addAction("Show/Hide Robot Footprint")
+    showHideSnappingGridAction = viewMenu.addAction("Show/Hide Snapping Grid")
+    viewMenu.addSeparator()  # divider
+
+def initTrajectoryMenu(menuBar):
+    trajectoryMenu = menuBar.addMenu("Trajectory")
+    exportTrajectoryAction = trajectoryMenu.addAction("Export Trajectory")
+    
+def initHelpMenu(menuBar):
+    helpMenu = menuBar.addMenu("Help")
+    initCNUBSMenu(helpMenu)
+    createActionWithLink(helpMenu, "Report an Issue", "https://github.com/nathanielgreisen/CNUBS/issues")
+    createActionWithLink(helpMenu, "Changelog", "https://github.com/nathanielgreisen/CNUBS/blob/prod/CHANGELOG.md")
+    createActionWithLink(helpMenu, "License", "https://github.com/nathanielgreisen/CNUBS/blob/prod/LICENSE")
+    createActionWithLink(helpMenu, "Documentation", "https://github.com/nathanielgreisen/CNUBS/blob/prod/README.md")
+    createActionWithLink(helpMenu, "View GitHub", "https://github.com/nathanielgreisen/CNUBS")
+    
+def createActionWithLink(menuSection, name, url):
+    action = menuSection.addAction(name)
+    action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(url)))
+    return action
