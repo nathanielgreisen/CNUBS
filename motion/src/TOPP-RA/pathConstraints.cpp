@@ -8,7 +8,7 @@ std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& 
     constraints.reserve(settings.wheels.size() * 3 + 1);
 
     // inequality rules 
-    for (int i = 0; i < settings.wheels.size(); i++) {
+    for (std::size_t i = 0; i < settings.wheels.size(); i++) {
         const WheelSettings& wheel = settings.wheels[i];
         const float c = coefficients.speedCoefficient[i];
         const float cPrime = coefficients.speedCoefficientDerivative[i];

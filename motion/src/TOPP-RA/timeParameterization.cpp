@@ -17,8 +17,8 @@ std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConst
     // begin trajectory at time 0
     std::vector<double> timestamps(samples.size(), 0.0);
     
-    for(int currentIndex = 0; currentIndex + 1 < samples.size(); currentIndex++) {
-        const int nextIndex = currentIndex + 1;
+    for(std::size_t currentIndex = 0; currentIndex + 1 < samples.size(); currentIndex++) {
+        const std::size_t nextIndex = currentIndex + 1;
         const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
 
         if (!std::isfinite(deltaU) || deltaU <= 0.0) {
@@ -47,4 +47,72 @@ std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConst
     }
 
     return timestamps;
+}
+
+// finds u(t) -- gives parameter position, speed, and acceleration at a given time
+std::optional<ParameterState> evaluateParameterState(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult, const std::vector<double>& timestamps, double time) {
+    const std::size_t sampleCount = samples.size();
+
+    // check input validity
+    if (sampleCount < 2 || timestamps.size() != sampleCount || forwardResult.squaredSpeeds.size() != sampleCount || forwardResult.accelerations.size() != sampleCount - 1) {
+        return std::nullopt;
+    }
+
+    // ensure timestamps are finite and always increasing
+    for (std::size_t i = 0; i < sampleCount; i++) {
+        if (!std::isfinite(timestamps[i])) {
+            return std::nullopt;
+        }
+
+        if (i > 0 && timestamps[i] <= timestamps[i - 1]) {
+            return std::nullopt;
+        }
+    }
+
+    if (!std::isfinite(time) || time < timestamps.front() || time > timestamps.back()) {
+        return std::nullopt;
+    }
+
+    // find the segment containing the requested time
+    std::size_t segmentIndex = 0;
+    while (segmentIndex + 1 < sampleCount - 1 && time >= timestamps[segmentIndex + 1]) {
+        segmentIndex++;
+    }
+
+    // finds motion values at found interval
+    const double squaredSpeed = forwardResult.squaredSpeeds[segmentIndex];
+    const double acceleration = forwardResult.accelerations[segmentIndex];
+
+    // check validity
+    if (!std::isfinite(squaredSpeed) || squaredSpeed < 0.0 || !std::isfinite(acceleration)) {
+        return std::nullopt;
+    }
+
+    const double startingSpeed = std::sqrt(squaredSpeed);
+    const double elapsedTime = time - timestamps[segmentIndex];
+
+    // stores parameter position, speed, and acceleration within the segment
+    ParameterState state{
+        static_cast<double>(samples[segmentIndex].u) + startingSpeed * elapsedTime + 0.5 * acceleration * elapsedTime * elapsedTime, 
+        startingSpeed + acceleration * elapsedTime,
+        acceleration
+    };
+
+    // account for tolerances at the endpoint
+    if (time == timestamps.back()) {
+        const double endingSquaredSpeed = forwardResult.squaredSpeeds.back();
+
+        if (!std::isfinite(endingSquaredSpeed) || endingSquaredSpeed < 0.0) {
+            return std::nullopt;
+        }
+
+        state.u = samples.back().u;
+        state.speed = std::sqrt(endingSquaredSpeed);
+    }
+
+    if (!std::isfinite(state.u) || !std::isfinite(state.speed)) {
+        return std::nullopt;
+    }
+
+    return state;
 }

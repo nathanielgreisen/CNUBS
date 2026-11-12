@@ -5,7 +5,7 @@
 std::array<float, 8> calculateWheelSpeeds(const DriveSettings& settings, float forwardVelocity, float leftVelocity, float angularVelocity) {
     std::array<float, 8> speeds{};
 
-    for (int i = 0; i <settings.wheels.size(); i++) {
+    for (std::size_t i = 0; i <settings.wheels.size(); i++) {
         const WheelSettings& wheel = settings.wheels[i];
 
         // translation plus velocity caused by robot rotation

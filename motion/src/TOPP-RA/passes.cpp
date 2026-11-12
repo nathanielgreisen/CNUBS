@@ -174,8 +174,8 @@ std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstr
     // tolerance differences
     result.squaredSpeeds.front() = std::clamp(startingSquaredSpeed, intervals.front().minimum, intervals.front().maximum);
 
-    for (int currentIndex = 0; currentIndex + 1 < samples.size(); currentIndex++) {
-        const int nextIndex = currentIndex + 1;
+    for (std::size_t currentIndex = 0; currentIndex + 1 < samples.size(); currentIndex++) {
+        const std::size_t nextIndex = currentIndex + 1;
         const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
         const double squaredSpeed = result.squaredSpeeds[currentIndex];
         const auto acceleration = calculateForwardAcceleration(samples[currentIndex].constraints, deltaU, squaredSpeed, intervals[nextIndex]);
