@@ -3,8 +3,6 @@
 DriveSettings makeDriveSettings() {
     DriveSettings settings{};
 
-    const constexpr float pi = 3.14159265358979323846f;
-
     // TODO: These are all placeholder values
     // universal constraints
     constexpr float diagonal = pi / 4.0f;

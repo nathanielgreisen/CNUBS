@@ -2,8 +2,6 @@
 #include "pathConstraints.h"
 #include <optional>
 
-// These files compute both the backwards and forward TOPP-RA passes
-
 struct SquaredSpeedInterval {
     double minimum;
     double maximum;
