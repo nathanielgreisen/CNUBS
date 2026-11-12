@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(CNUBSMotion VERSION 1.0.0 LANGUAGES CXX)
+project(CNUBSMotion LANGUAGES CXX)
 
 option(CNUBS_BUILD_PYTHON "Build the Python motion module" ON)
 

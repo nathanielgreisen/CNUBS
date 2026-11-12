@@ -1,0 +1,70 @@
+name: Release CNUBS
+
+on:
+  push:
+    branches:
+      - prod
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: cnubs-publish
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: CNUBS-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '\r\n' < VERSION)"
+          tag="v$version"
+          windows="release-assets/CNUBS-${version}-windows-x64.zip"
+          macos="release-assets/CNUBS-${version}-macos-arm64.tar.gz"
+          notes="$RUNNER_TEMP/release-notes.md"
+
+          if [[ ! -s "$windows" || ! -s "$macos" ]]; then
+            echo "Expected both release packages for $tag"
+            exit 1
+          fi
+
+          awk -v heading="## $version" '
+            { sub(/\r$/, "") }
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$notes"
+
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "Add a nonempty ## $version section to CHANGELOG.md"
+            exit 1
+          fi
+
+          existing_tag="$(git ls-remote --refs origin "refs/tags/$tag")"
+          if [[ -n "$existing_tag" ]]; then
+            echo "Tag $tag already exists on GitHub"
+            exit 1
+          fi
+
+          gh release create "$tag" "$windows" "$macos" \
+            --target "$GITHUB_SHA" \
+            --title "CNUBS $tag" \
+            --notes-file "$notes"

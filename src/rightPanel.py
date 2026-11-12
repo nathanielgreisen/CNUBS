@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout
 from PySide6.QtGui import QPixmap
 from FieldImage import FieldImage
+from resourcePaths import resource_path
 
 # Initialize the right panel, which shows the generated path
 def initRightPanel(layout):
@@ -9,7 +10,7 @@ def initRightPanel(layout):
     right_layout = QVBoxLayout(right_panel)
     
     # init field image
-    field_image = FieldImage(QPixmap("resources/field_background.png"))
+    field_image = FieldImage(QPixmap(resource_path("field_background.png")))
     right_layout.addWidget(field_image, 1)
     
     return (right_panel,field_image)
