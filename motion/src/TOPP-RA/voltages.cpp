@@ -1,7 +1,7 @@
 #include "voltages.h"
 #include <cmath>
 
-// returns an array of all 8 motor voltages per single interval
+// returns an array of all 8 motor voltages at one instant
 std::optional<std::array<double, 8>> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const ParameterState& parameterState) {
     // validate inputs 
     if (!std::isfinite(parameterState.speed) || parameterState.speed < 0.0 || !std::isfinite(parameterState.acceleration) || !std::isfinite(settings.maximumVoltage) || settings.maximumVoltage <= 0.0) {
@@ -55,4 +55,20 @@ std::optional<std::array<double, 8>> calculateVoltages(const DriveSettings& sett
     }
 
     return voltages;
+}
+
+// wrapper for calculating time, wheel kinematics, and voltage calculations
+std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan& plan, const DriveSettings& settings, double time) {
+    // find position, speed, and acceleration at given time
+    const auto parameterState = evaluateParameterState(plan.samples, plan.forwardResult, plan.timestamps, time);
+
+    if (!parameterState) {
+        return std::nullopt;
+    }
+
+    // calculate wheel motion at specific u value
+    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, plan.controlPoints, plan.knots, plan.headingSettings, static_cast<float>(parameterState->u));
+
+    // convert planned parameter motion into eight voltages
+    return calculateVoltages(settings, coefficients, *parameterState);
 }
