@@ -11,6 +11,7 @@ add_library(cnubs_motion STATIC
     src/TOPP-RA/driveKinematics.cpp
     src/TOPP-RA/pathConstraints.cpp
     src/TOPP-RA/passes.cpp
+    src/TOPP-RA/timeParameterization.cpp
 )
 add_library(cnubs::motion ALIAS cnubs_motion)
 target_compile_features(cnubs_motion PUBLIC cxx_std_20)
