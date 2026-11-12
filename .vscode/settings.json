@@ -1,4 +1,7 @@
 {
+    "files.associations": {
+        "VERSION": "plaintext"
+    },
     "cmake.sourceDirectory": "${workspaceFolder}/motion",
     "cmake.buildDirectory": "${workspaceFolder}/build/pybind",
     "python.defaultInterpreterPath": "${workspaceFolder}/.venv",

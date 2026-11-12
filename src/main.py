@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from PySide6.QtGui import QIcon
 from layoutManger import initLayout
 from resourcePaths import resource_path
+from localMenuBar import initMenuBar
 
 # Creates and runs the application
 def main():
@@ -20,7 +21,8 @@ def main():
     app.setWindowIcon(icon)
     window.resize(1280, 720) # default size, this might change
     
-    initLayout(window) # create the page
+    layout = initLayout(window) # create the page
+    initMenuBar(layout) # create the menu bar
 
     window.show()
     sys.exit(app.exec())
