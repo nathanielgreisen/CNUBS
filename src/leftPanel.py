@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QComboBox, QTableWidgetItem, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider, QTableWidget
+from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
 from PySide6 import QtCore
 from motion import Point, evaluateSinglePoint
 from HeadingEditor import HeadingEditor
@@ -18,8 +18,8 @@ def initLeftPanel(layout, field_image):
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
     
-    addPtBtn = initPointButton(left_layout, "Add Point", field_image) # Add Point Button
-    removePtBtn = initPointButton(left_layout, "Remove Point", field_image) # Remove point Button
+    addPtBtn = initPointButton(left_layout, "Add Point") # Add Point Button
+    removePtBtn = initPointButton(left_layout, "Remove Point") # Remove point Button
     
     snappingDropDown = initSnappingDropDown(left_layout) # create the snapping dropdown
     
@@ -67,6 +67,7 @@ def initLeftPanel(layout, field_image):
     left_layout.addStretch()
     return left_panel
 
+# 
 def initSnappingDropDown(left_layout):
     h_box = QHBoxLayout()
     left_layout.addLayout(h_box)
@@ -79,18 +80,20 @@ def initSnappingDropDown(left_layout):
     
     return snapping_dropdown
 
+# HOLY COOKED i severely need to make this look better
 def handleConnections(headingEditor, u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown):
-    animation = createAnimations(u_slider, u_play)
-    headingEditor.segmentsChanged.connect(refresh_u)
-    u_play.clicked.connect(lambda: handle_u_play(u_play, u_slider, animation))
-    field_image.pointDragged.connect(set_point_from_drag)
-    u_slider.valueChanged.connect(refresh_u)
-    for field in fields: field.valueChanged.connect(refresh)
-    addPtBtn.clicked.connect(lambda: addPoint(input_grid, refresh, field_image))
-    removePtBtn.clicked.connect(lambda: removePoint(input_grid, refresh, field_image))
-    snappingDropDown.currentIndexChanged.connect(lambda: field_image.setSnapping(snappingDropDown.currentIndex()))
+    animation = createAnimations(u_slider, u_play) # create u animation
+    headingEditor.segmentsChanged.connect(refresh_u) # refresh u when the heading segments change
+    u_play.clicked.connect(lambda: handle_u_play(u_play, u_slider, animation)) # play and pause u slider button
+    field_image.pointDragged.connect(set_point_from_drag) # update the control point when it is dragged
+    u_slider.valueChanged.connect(refresh_u) # refresh u when the slider is moved
+    for field in fields: field.valueChanged.connect(refresh) # refresh path when controlpoint move
+    addPtBtn.clicked.connect(lambda: addPoint(input_grid, refresh, field_image)) # add point button
+    removePtBtn.clicked.connect(lambda: removePoint(input_grid, refresh, field_image)) # remove point button
+    snappingDropDown.currentIndexChanged.connect(lambda: field_image.setSnapping(snappingDropDown.currentIndex())) # set snapping
     refresh() # generate the path on startup
 
+# Creates the animation for u slider
 def createAnimations(u_slider, u_play):
     animation = QtCore.QPropertyAnimation(u_slider, b"value", u_play)
     animation.setEasingCurve(QtCore.QEasingCurve.Type.Linear)
@@ -172,6 +175,7 @@ def addPoint(input_grid, refresh, field_image):
             new_x = input_grid.itemAtPosition(selected, 0).widget().value() + 50
             new_y = input_grid.itemAtPosition(selected, 1).widget().value() + 50
             
+    # shift all rows below the new row down by 1
     for old_row in range(point_count - 1, row - 1, -1):
             for col in range(2):
                 widget = input_grid.itemAtPosition(old_row, col).widget()
@@ -179,6 +183,7 @@ def addPoint(input_grid, refresh, field_image):
                 input_grid.addWidget(widget, old_row + 1, col)
                 field_image.currentControlPoint = row # this makes the new point the added point, comment to remove
         
+    # add the two new spin boxes for the new point
     for i in range(2):
         field = QDoubleSpinBox()
         field.setRange(-600.0, 600.0)
@@ -191,11 +196,13 @@ def addPoint(input_grid, refresh, field_image):
     
     refresh() # refresh the path
 
-def initPointButton(left_layout, type, field_image):
+# initialize button that adds or removes a control point
+def initPointButton(left_layout, type):
     button = QPushButton(type)
     left_layout.addWidget(button)
     return button
 
+# initialize the grid of control points
 def initPointGrid(left_layout):
     input_grid = QGridLayout()
     left_layout.addLayout(input_grid)
