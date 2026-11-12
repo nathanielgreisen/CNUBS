@@ -3,7 +3,6 @@ from pathlib import Path
 
 # get the absolute path to a resource file
 def resource_path(filename):
-    base = Path(__file__).resolve().parent
-    if not getattr(sys, "frozen", False):
-        base = base.parent
+    bundle_root = getattr(sys, "_MEIPASS", None)
+    base = Path(bundle_root) if bundle_root is not None else Path(__file__).resolve().parents[2]
     return str(base / "resources" / filename)

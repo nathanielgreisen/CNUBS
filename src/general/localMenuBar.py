@@ -36,17 +36,16 @@ from PySide6.QtCore import QUrl
 # Trajectory [N]            // The main menu for exporting trajectories
 #   Export Trajectory [N]   // Opens menu for exporting the trajectory, MOST IMPORTANT PART OF MENU BAR
 
-# Help [N]                // The help menu
+# Help [Y]                // The help menu
 #   Report an Issue [Y]   // Links to github issues page
 #   Changelog [Y]        // Shows the changelog
-#   License [N]          // An actual license needs to be made first
+#   License [Y]          // An actual license needs to be made first
 #   Documentation [Y]    // Ill probably make this a github wiki page or something, idk yet
 #   View GitHub [Y]      // Opens the github repo
 def initMenuBar(layout):
     menuBar = QMenuBar(layout.parentWidget())
     layout.setMenuBar(menuBar)
     
-    initCNUBSMenu(menuBar)
     initFileMenu(menuBar)
     initEditMenu(menuBar)
     initViewMenu(menuBar)
@@ -96,6 +95,7 @@ def initHelpMenu(menuBar):
     createActionWithLink(helpMenu, "Documentation", "https://github.com/nathanielgreisen/CNUBS/blob/prod/README.md")
     createActionWithLink(helpMenu, "View GitHub", "https://github.com/nathanielgreisen/CNUBS")
     
+# Creates the button and coonects it to a url
 def createActionWithLink(menuSection, name, url):
     action = menuSection.addAction(name)
     action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(url)))

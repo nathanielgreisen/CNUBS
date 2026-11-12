@@ -1,8 +1,8 @@
 from PySide6 import QtCore
 from PySide6.QtWidgets import QGridLayout, QSplitter
 
-from leftPanel import initLeftPanel
-from rightPanel import initRightPanel
+from editor.leftPanel import initLeftPanel
+from gui.rightPanel import initRightPanel
 
 # create both panels
 def initLayout(window):
