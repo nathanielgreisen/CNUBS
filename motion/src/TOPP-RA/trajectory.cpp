@@ -56,30 +56,30 @@ std::optional<TrajectoryPlan> planTrajectory(const DriveSettings& driveSettings,
             return std::nullopt;
         }
 
-        // 1. calculate wheel constraints along the spline
+        // wheel constraints along the spline
         auto samples = samplePathConstraints(driveSettings, controlPoints, knots, headingSettings, sampleCount);
 
-        // 2. complete backward TOPP-RA pass
+        // backward TOPP-RA pass
         const auto intervals = computeBackwardPass(samples, endingParameterSpeed);
 
         if (!intervals) {
             return std::nullopt;
         }
 
-        // 3. complete forward TOPP-RA pass
+        // forward TOPP-RA pass
         auto forwardResult = computeForwardPass(samples, *intervals, startingParameterSpeed);
 
         if (!forwardResult) {
             return std::nullopt;
         }
 
-        // 4. calculate arrival time at every sample
+        // arrival time at every sample
         auto timestamps = computeTimestamps(samples, *forwardResult);
 
         if (!timestamps) {
             return std::nullopt;
         }
 
-        // 5. return final packaged data together
+        // final packaged data
         return TrajectoryPlan{controlPoints, knots, headingSettings, std::move(samples), std::move(*forwardResult), std::move(*timestamps)};
     }
