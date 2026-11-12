@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
 from PySide6 import QtCore
 from motion import Point, evaluateSinglePoint
-from HeadingEditor import HeadingEditor
+from editor.HeadingEditor import HeadingEditor
 
 # these are the points that will show when the program first starts
 CURRENT_POINTS = [
