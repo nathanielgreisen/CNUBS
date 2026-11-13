@@ -1,6 +1,7 @@
-from PySide6.QtWidgets import QDialog, QGridLayout, QLabel, QLineEdit, QSpinBox, QComboBox, QPushButton, QGroupBox, QHBoxLayout, QTextEdit, QToolButton
+from PySide6.QtWidgets import QDialog, QFileDialog, QGridLayout, QLabel, QLineEdit, QSpinBox, QComboBox, QPushButton, QGroupBox, QHBoxLayout, QTextEdit, QToolButton
 from PySide6.QtCore import Qt
 import textwrap, json
+import psutil, sys, os
 
 class ExportTrajectoryMenu:
     def __init__(self, parent):
@@ -15,6 +16,7 @@ class ExportTrajectoryMenu:
         self.trajectoryNameInput = None
         self.sampleInput = None
         self.exportFormatInput = None
+        self.progressLabel = None
     
     # This section is filled with placeholders, but it will contain the actual
     # motion functions to get the 4 pieces of data needed per sample
@@ -31,7 +33,64 @@ class ExportTrajectoryMenu:
         return time_us, nominal_state, nominal_voltage, feedback_gain
 
     def handleExport(self):
-        pass
+        if self.progressLabel is None:
+            return
+        if self.exportFormatInput is None or self.trajectoryNameInput is None or self.trajectoryVersionInput is None or self.sampleInput is None:
+            self.progressLabel.setText("Error: One or more inputs are not initialized.")
+            return
+        
+        file_path = ""
+        self.progressLabel.setText("Exporting...")
+        if self.exportFormatInput.currentText() == "C++ SD-Card (Recommended)":
+            file_path = self.find_sd_card_path()
+            if file_path is None:
+                self.progressLabel.setText("Error: No SD card found.")
+                return
+            file_path = os.path.join(file_path, f"{self.trajectoryNameInput.text()}.cpp")
+            
+        elif self.exportFormatInput.currentText() == "C++ Raw":
+            file_path, selected_filter = QFileDialog.getSaveFileName(
+                self.exportMenu,
+                "Export Trajectory", 
+                f"{self.trajectoryNameInput.text()}.cpp",
+                f"C++ Files (*.cpp);;All Files (*)",
+            )
+        else: # JSON
+            file_path, selected_filter = QFileDialog.getSaveFileName(
+                self.exportMenu,
+                "Export Trajectory", 
+                f"{self.trajectoryNameInput.text()}.json",
+                f"JSON Files (*.json);;All Files (*)",
+            )
+        
+        if file_path:
+            try:
+                with open(file_path, "w") as file:
+                    file.write(self.formatData(
+                        self.exportFormatInput.currentText(),
+                        0,
+                        self.sampleInput.value(),
+                        self.sampleInput.value(),
+                        self.trajectoryNameInput.text(),
+                        self.trajectoryVersionInput.value(),
+                        self.sampleInput.value()
+                    ))
+                self.progressLabel.setText(f"Exported to {file_path}")
+                self.exportMenu.close()
+            except Exception as e:
+                self.progressLabel.setText(f"Error exporting: {e}")
+        else:
+            self.progressLabel.setText("Export canceled. Click Export to try again.")
+    
+    def find_sd_card_path(self):
+        for partition in psutil.disk_partitions(all=False):
+            if "removable" in partition.opts.lower(): # windows
+                return partition.mountpoint
+            
+            # mac
+            if (sys.platform == "darwin" and partition.mountpoint.startswith("/Volumes/") and partition.fstype.lower() == "msdos" and "rw" in partition.opts.lower().split(",")):
+                return partition.mountpoint
+        return None
     
     def refreshResult(self):
         # ERROR CHECKING, none of this should ever happen but idk man people love to break sstuff
@@ -53,6 +112,7 @@ class ExportTrajectoryMenu:
         self.resultText.setText("Loading export result...")
         finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(3,self.sampleInput.value()), self.sampleInput.value(), self.trajectoryNameInput.text(), self.trajectoryVersionInput.value(), self.sampleInput.value())
         self.resultText.setText(finalResult)
+        self.progressLabel.setText("Click Export to begin.") if self.progressLabel is not None else None
 
     # returns the formatted data from [index,end_index)
     def formatData(self, format, index, end_index, totalSamples, trajectoryNameInput, trajectoryVersionInput, sampleInput):
@@ -215,10 +275,12 @@ class ExportTrajectoryMenu:
         buttonsLayout = QHBoxLayout()
         cancelButton = QPushButton("Cancel")
         exportButton = QPushButton("Export")
+        self.progressLabel = QLabel("Click Export to begin.")
+        buttonsLayout.addWidget(self.progressLabel)
         buttonsLayout.addStretch()
         buttonsLayout.addWidget(exportButton)
         buttonsLayout.addWidget(cancelButton)
-        layout.addLayout(buttonsLayout, 5, 1)
+        layout.addLayout(buttonsLayout, 5, 0, 1, 2)
         
         # connections
         cancelButton.clicked.connect(self.exportMenu.close)
