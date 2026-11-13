@@ -1,4 +1,6 @@
 #include "CNUBS.h"
+#include <algorithm>
+#include <vector>
 
 // Evaluates one (x, y) point (in millimeters) for a specific u value
 Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree) {
@@ -9,7 +11,10 @@ Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::ve
         return controlPoints.back();
     }
 
-    for (int i = 0; i < std::size(controlPoints); i ++) {
+    const auto upper = std::upper_bound(knots.begin(), knots.end(), u);
+    const int span = static_cast<int>(upper - knots.begin()) - 1;
+
+    for (int i = span - degree; i <= span; i ++) {
         float weight = recursion(i, degree, u, knots);
         resultPosition.x += weight * controlPoints[i].x;
         resultPosition.y += weight * controlPoints[i].y;
@@ -53,6 +58,11 @@ Point evaluatePositionDerivatives(const std::vector<Point>& controlPoints, const
 
 // uses Cox-de Boor recursion formula to blend knots and control points
 float recursion(int i, int degree, float u, const std::vector<float>& knots) { 
+    // no recusion is needed for any points outside it's span
+    if (u < knots[i] || u >= knots[i + degree + 1]) {
+        return 0.0f;
+    }
+
     // return the final float
     if (degree == 0) {
         if (u >= knots[i] && u < knots[i + 1]) {
