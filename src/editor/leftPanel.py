@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
 from PySide6 import QtCore
-from motion import Point, evaluateSinglePoint, evaluateSplineDerivative, tangentHeading, TangentHeadingSetting
+from motion import Point, evaluateSinglePoint, evaluateSplineDerivative, tangentHeading, TangentHeadingSetting, lockHeading, LockHeadingSetting
 from editor.HeadingEditor import HeadingEditor
 
 # these are the points that will show when the program first starts
@@ -30,7 +30,16 @@ def initLeftPanel(layout, field_image):
     def tangent_at_u(u, offset_degrees=0.0):
         return tangentAtU(input_grid, u, offset_degrees)
     
-    headingEditor = HeadingEditor(tangent_at_u) # create the heading editor
+    def lock_at_u(u, target_x, target_y):
+        position = generatePoint(input_grid, u)
+        target = Point(target_x, target_y)
+
+        try:
+            return lockHeading(LockHeadingSetting(target), position)
+        except ValueError:
+            return None
+
+    headingEditor = HeadingEditor(tangent_at_u, lock_at_u) # create the heading editor
     left_layout.addWidget(headingEditor) # add the heading editor to the left layout
     
     # show result
