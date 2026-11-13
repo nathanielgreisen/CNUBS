@@ -49,3 +49,4 @@ float tangentHeading(const TangentHeadingSetting& settings, float dxdu, float dy
 float linearHeading(const LinearHeadingSetting& settings, float u);
 float lockHeading(const LockHeadingSetting& settings, const Point& coordinate);
 HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, const HeadingSettings& settings);
+float unwrapHeading(float heading, float previousHeading);

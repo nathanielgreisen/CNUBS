@@ -1,5 +1,6 @@
 #include "timeParameterization.h"
 #include <cmath>
+#include <utility>
 
 // returns a vector of the arrival timestamp at each sample (101 samples gives 101 timestamps)
 std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult) {
@@ -49,26 +50,38 @@ std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConst
     return timestamps;
 }
 
-// finds u(t) -- gives parameter position, speed, and acceleration at a given time
-std::optional<ParameterState> evaluateParameterState(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult, const std::vector<double>& timestamps, double time) {
-    const std::size_t sampleCount = samples.size();
-
-    // check input validity
-    if (sampleCount < 2 || timestamps.size() != sampleCount || forwardResult.squaredSpeeds.size() != sampleCount || forwardResult.accelerations.size() != sampleCount - 1) {
+// calcuates and packages timestamps from the passes speed profile 
+std::optional<ParameterTimeLaw> ParameterTimeLaw::create(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult) {
+    auto arrivalTimes = computeTimestamps(samples, forwardResult);
+    
+    // check validitity 
+    if (!arrivalTimes) {
         return std::nullopt;
     }
 
-    // ensure timestamps are finite and always increasing
-    for (std::size_t i = 0; i < sampleCount; i++) {
-        if (!std::isfinite(timestamps[i])) {
-            return std::nullopt;
-        }
+    // creates time object and stores timestamps
+    ParameterTimeLaw result;
+    result.parameters.reserve(samples.size());
 
-        if (i > 0 && timestamps[i] <= timestamps[i - 1]) {
-            return std::nullopt;
-        }
+    for (const PathConstraintSample& sample : samples) {
+        result.parameters.push_back(sample.u);
     }
 
+    result.squaredSpeeds = forwardResult.squaredSpeeds;
+    result.timestamps = std::move(*arrivalTimes);
+
+    return result;
+}
+
+double ParameterTimeLaw::duration() const {
+    return timestamps.back();
+}
+
+// finds u(t) -- gives parameter position, speed, and acceleration at a given time
+std::optional<ParameterState> ParameterTimeLaw::evaluate(double time) const {
+    const std::size_t sampleCount = parameters.size();
+
+    // check time validity 
     if (!std::isfinite(time) || time < timestamps.front() || time > timestamps.back()) {
         return std::nullopt;
     }
@@ -80,11 +93,13 @@ std::optional<ParameterState> evaluateParameterState(const std::vector<PathConst
     }
 
     // finds motion values at found interval
-    const double squaredSpeed = forwardResult.squaredSpeeds[segmentIndex];
-    const double acceleration = forwardResult.accelerations[segmentIndex];
+    const double squaredSpeed = squaredSpeeds[segmentIndex];
+    const double nextSquaredSpeed = squaredSpeeds[segmentIndex + 1];
+    const double deltaU = parameters[segmentIndex + 1] - parameters[segmentIndex];
+    const double acceleration = (nextSquaredSpeed - squaredSpeed) / (2.0 * deltaU);
 
     // check validity
-    if (!std::isfinite(squaredSpeed) || squaredSpeed < 0.0 || !std::isfinite(acceleration)) {
+    if (!std::isfinite(acceleration)) {
         return std::nullopt;
     }
 
@@ -93,23 +108,20 @@ std::optional<ParameterState> evaluateParameterState(const std::vector<PathConst
 
     // stores parameter position, speed, and acceleration within the segment
     ParameterState state{
-        static_cast<double>(samples[segmentIndex].u) + startingSpeed * elapsedTime + 0.5 * acceleration * elapsedTime * elapsedTime, 
+        static_cast<double>(parameters[segmentIndex]) + startingSpeed * elapsedTime + 0.5 * acceleration * elapsedTime * elapsedTime, 
         startingSpeed + acceleration * elapsedTime,
         acceleration
     };
 
     // account for tolerances at the endpoint
     if (time == timestamps.back()) {
-        const double endingSquaredSpeed = forwardResult.squaredSpeeds.back();
+        const double endingSquaredSpeed = squaredSpeeds.back();
 
-        if (!std::isfinite(endingSquaredSpeed) || endingSquaredSpeed < 0.0) {
-            return std::nullopt;
-        }
-
-        state.u = samples.back().u;
+        state.u = parameters.back();
         state.speed = std::sqrt(endingSquaredSpeed);
     }
 
+    // check validity
     if (!std::isfinite(state.u) || !std::isfinite(state.speed)) {
         return std::nullopt;
     }

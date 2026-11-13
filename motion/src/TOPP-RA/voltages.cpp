@@ -60,7 +60,7 @@ std::optional<std::array<double, 8>> calculateVoltages(const DriveSettings& sett
 // wrapper for calculating time, wheel kinematics, and voltage calculations
 std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan& plan, const DriveSettings& settings, double time) {
     // find position, speed, and acceleration at given time
-    const auto parameterState = evaluateParameterState(plan.samples, plan.forwardResult, plan.timestamps, time);
+    const auto parameterState = plan.timeLaw.evaluate(time);
 
     if (!parameterState) {
         return std::nullopt;

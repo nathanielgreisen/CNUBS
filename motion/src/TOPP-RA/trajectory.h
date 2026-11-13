@@ -1,7 +1,9 @@
 #pragma once
 #include "timeParameterization.h"
 #include "CNUBS/heading.h"
+#include "driveSettings.h"
 #include <optional>
+#include <variant>
 
 // all units in millimeters and radians
 struct TrajectoryState {
@@ -18,17 +20,26 @@ struct TrajectoryState {
     double angularAcceleration;
 };
 
+// error types
+enum class PlanningError {
+    InvalidDriveSettings,
+    InvalidStartingSpeed,
+    InvalidEndingSpeed,
+    BackwardPassFailed,
+    ForwardPassFailed,
+    TimestampCalculationFailed,
+};
+
 struct TrajectoryPlan {
     // geometry and heading settings
     PreparedSpline spline;
     HeadingSettings headingSettings;
 
-    // parameter settings
-    std::vector<PathConstraintSample> samples;
-    ForwardPassResult forwardResult;
-    std::vector<double> timestamps;
+    // parameter settings (u, squared speed, acceleration) per timestamp
+    ParameterTimeLaw timeLaw;
 };
 
+using TrajectoryPlanResult = std::variant<TrajectoryPlan, PlanningError>;
 std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedSpline& sample, const HeadingSettings& headingSettings, const ParameterState& parameterState);
-std::optional<TrajectoryPlan> planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings,
+TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings,
     int sampleCount = 101, double startingParameterSpeed = 0.0, double endingParameterSpeed = 0.0);

@@ -98,3 +98,7 @@ HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, con
         }
     }, settings);
 }
+
+float unwrapHeading(float heading, float previousHeading) {
+    return previousHeading + std::remainder(heading - previousHeading, 2.0f * pi);
+}

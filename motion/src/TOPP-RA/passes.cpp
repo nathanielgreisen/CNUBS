@@ -161,7 +161,6 @@ std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstr
 
     ForwardPassResult result;
     result.squaredSpeeds.resize(samples.size());
-    result.accelerations.resize(samples.size() - 1);
 
     const double startingSquaredSpeed = startingParameterSpeed * startingParameterSpeed;
     const double startingTolerance = 1e-12 * std::max(1.0, std::abs(startingSquaredSpeed));
@@ -198,9 +197,6 @@ std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstr
         nextSquaredSpeed = std::clamp(nextSquaredSpeed, nextInterval.minimum, nextInterval.maximum);
 
         result.squaredSpeeds[nextIndex] = nextSquaredSpeed;
-
-        // calculates parameter acceleration between the current and next sample
-        result.accelerations[currentIndex] = (nextSquaredSpeed - squaredSpeed) / (2.0 * deltaU);
     }
 
     return result;
