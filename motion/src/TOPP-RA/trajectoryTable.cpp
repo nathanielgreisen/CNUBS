@@ -24,6 +24,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
     }
 
     std::vector<TrajectoryReferenceSample> table;
+    const int maxOrder = std::holds_alternative<TangentHeadingSetting>(plan.headingSettings) ? 3 : 2;
 
     // TODO: unwrap tangent and lock headings in the output table.
 
@@ -34,13 +35,14 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
             return false;
         }
 
-        const auto robotState = evaluateTrajectoryState(plan.spline, plan.headingSettings, *parameterState);
+        const EvaluatedSpline sample = evaluateSpline(plan.spline, static_cast<float>(parameterState->u), maxOrder);
+        const auto robotState = evaluateTrajectoryState(sample, plan.headingSettings, *parameterState);
 
         if (!robotState) {
             return false;
         }
 
-        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, plan.spline, plan.headingSettings, static_cast<float>(parameterState->u));
+        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample, plan.headingSettings);
         const auto voltages = calculateVoltages(settings, coefficients, *parameterState);
 
         if (!voltages) {

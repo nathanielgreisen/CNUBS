@@ -3,7 +3,7 @@
 #include <utility>
 
 // returns planned robot motion for each given time state
-std::optional<TrajectoryState> evaluateTrajectoryState(const PreparedSpline& spline, const HeadingSettings& headingSettings, const ParameterState& parameterState) {
+std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedSpline& sample, const HeadingSettings& headingSettings, const ParameterState& parameterState) {
     // validate inputs
     if (!std::isfinite(parameterState.u) || parameterState.u < 0.0 || parameterState.u > 1.0 || !std::isfinite(parameterState.speed) ||
         parameterState.speed < 0.0 || !std::isfinite(parameterState.acceleration)) {
@@ -11,17 +11,16 @@ std::optional<TrajectoryState> evaluateTrajectoryState(const PreparedSpline& spl
         }
 
     // parameter values
-    const float u = static_cast<float>(parameterState.u);
     const double parameterSpeed = parameterState.speed;
     const double parameterAcceleration = parameterState.acceleration;
     const double squaredParameterSpeed = parameterSpeed * parameterSpeed;
 
     // position and heading values
-    const Point position = evaluatePositionDerivatives(spline, u, 0);
-    const Point firstDerivative = evaluatePositionDerivatives(spline, u, 1);
-    const Point secondDerivative = evaluatePositionDerivatives(spline, u, 2);
-    const double heading = calculateHeading(spline, headingSettings, u, position);
-    const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(spline, headingSettings, u, position);
+    const Point& position = sample.values[0];
+    const Point& firstDerivative = sample.values[1];
+    const Point& secondDerivative = sample.values[2];
+    const double heading = calculateHeading(sample, headingSettings);
+    const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(sample, headingSettings);
 
     TrajectoryState state{};
 

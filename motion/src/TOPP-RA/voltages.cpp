@@ -66,8 +66,11 @@ std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan
         return std::nullopt;
     }
 
+    const int maxOrder = std::holds_alternative<TangentHeadingSetting>(plan.headingSettings) ? 3 : 2;
+    const EvaluatedSpline sample = evaluateSpline(plan.spline, static_cast<float>(parameterState->u), maxOrder);
+
     // calculate wheel motion at specific u value
-    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, plan.spline, plan.headingSettings, static_cast<float>(parameterState->u));
+    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample, plan.headingSettings);
 
     // convert planned parameter motion into eight voltages
     return calculateVoltages(settings, coefficients, *parameterState);

@@ -97,12 +97,25 @@ SplineCurve differentiateCurve(const SplineCurve& curve) {
 }
 
 // creates array of differientiated curves
-PreparedSpline preparedSpline(const std::vector<Point>& controlPoints, const std::vector<float>& knots) {
+PreparedSpline prepareSpline(const std::vector<Point>& controlPoints, const std::vector<float>& knots) {
     PreparedSpline result;
     result.curves[0] = SplineCurve{controlPoints, knots, 4};
 
     for (int order = 1; order <= 4; order++) {
         result.curves[order] = differentiateCurve(result.curves[order - 1]);
+    }
+
+    return result;
+}
+
+// creates array of evaluated curves
+EvaluatedSpline evaluateSpline(const PreparedSpline& spline, float u, int maxOrder) {
+    EvaluatedSpline result{};
+    result.u = u;
+    result.maxOrder = maxOrder;
+
+    for (int order = 0; order <= maxOrder; order++) {
+        result.values[order] = evaluatePositionDerivatives(spline, u, order);
     }
 
     return result;

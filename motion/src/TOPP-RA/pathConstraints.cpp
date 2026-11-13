@@ -34,12 +34,13 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
 
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
+    const int maxOrder = std::holds_alternative<TangentHeadingSetting>(headingSettings) ? 3 : 2;
 
     // assume sampleCount >= 2
     for (int i = 0; i < sampleCount; i++) {
         const float u = static_cast<float>(i) / static_cast<float>(sampleCount - 1);
-
-        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, spline, headingSettings, u);
+        const EvaluatedSpline sample = evaluateSpline(spline, u, maxOrder);
+        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample, headingSettings);
 
         samples.push_back({u, calculatePathConstraints(settings, coefficients)});
     }
