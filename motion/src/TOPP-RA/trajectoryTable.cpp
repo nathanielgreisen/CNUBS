@@ -25,8 +25,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
 
     std::vector<TrajectoryReferenceSample> table;
     const int maxOrder = requiredWheelDerivativeOrder(plan.headingSettings);
-
-    // TODO: unwrap tangent and lock headings in the output table.
+    const bool needsHeadingUnwrap = std::holds_alternative<TangentHeadingSetting>(plan.headingSettings) || std::holds_alternative<LockHeadingSetting>(plan.headingSettings);
 
     // helper function to calculate and append one complete reference row
     auto appendSample = [&](double time, std::uint32_t timeUs) -> bool {
@@ -59,6 +58,11 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
                 static_cast<float>(robotState->angularVelocity)
             }, {}
         };
+
+        // unwrap heading
+        if (needsHeadingUnwrap && !table.empty()) {
+            row.state[2] = unwrapHeading(row.state[2], table.back().state[2]);
+        }
 
         for (std::size_t i = 0; i < voltages->size(); i++) {
             row.nominal_voltage[i] = static_cast<float>((*voltages)[i]);
