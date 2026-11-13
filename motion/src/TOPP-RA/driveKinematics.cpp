@@ -22,17 +22,16 @@ std::array<float, 8> calculateWheelSpeeds(const DriveSettings& settings, float f
 }
 
 // calculates how wheel motion depends on progress through the spline 
-WheelPathCoefficients calculateWheelPathCoefficients(const DriveSettings& driveSettings, const std::vector<Point>& controlPoints, 
-    const std::vector<float>& knots, const HeadingSettings& headingSettings, float u) {
-    const Point position = evaluateSinglePoint(controlPoints, knots, u);
+WheelPathCoefficients calculateWheelPathCoefficients(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings, float u) {
+    const Point position = evaluatePositionDerivatives(spline, u, 0);
     // first position derivative
-    const Point first = evaluatePositionDerivatives(controlPoints, knots, u, 1);
+    const Point first = evaluatePositionDerivatives(spline, u, 1);
     // second position derivative 
-    const Point second = evaluatePositionDerivatives(controlPoints, knots, u, 2);
+    const Point second = evaluatePositionDerivatives(spline, u, 2);
     
-    const float heading = calculateHeading(controlPoints, knots, headingSettings, u, position);
+    const float heading = calculateHeading(spline, headingSettings, u, position);
     // heading derivative 
-    const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(controlPoints, knots, headingSettings, u, position);
+    const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(spline, headingSettings, u, position);
     const float cosHeading = std::cos(heading);
     const float sinHeading = std::sin(heading);
 

@@ -1,6 +1,7 @@
 #include "CNUBS.h"
 #include <algorithm>
 #include <vector>
+#include <utility>
 
 // Evaluates one (x, y) point (in millimeters) for a specific u value
 Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree) {
@@ -20,40 +21,6 @@ Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::ve
         resultPosition.y += weight * controlPoints[i].y;
     }
     return resultPosition;
-}
-
-Point evaluatePositionDerivatives(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int order) {
-    std::vector<Point> currentPoints = controlPoints;
-    std::vector<float> currentKnots = knots;
-    int degree = 4;
-
-    for (int derivative = 0; derivative < order; derivative++) {
-        std::vector<Point> nextPoints;
-        nextPoints.reserve(currentPoints.size() - 1);
-    
-        for (int i = 0; i + 1 < currentPoints.size(); i++) {
-            float denominator = currentKnots[i + degree + 1] - currentKnots[i + 1];
-            Point derivativePoint = {0.0f, 0.0f};
-
-            if (denominator != 0.0f) {
-                float scale = static_cast<float>(degree) / denominator;
-
-                derivativePoint.x = scale * (currentPoints[i + 1].x - currentPoints[i].x);
-                derivativePoint.y = scale * (currentPoints[i + 1].y - currentPoints[i].y);
-            }
-
-            nextPoints.push_back(derivativePoint);
-        }
-
-        // each derivative removes one knot from each end
-        std::vector<float> nextKnots(currentKnots.begin() + 1, currentKnots.end() - 1);
-
-        currentPoints.swap(nextPoints);
-        currentKnots.swap(nextKnots);
-        degree--;
-    }
-
-    return evaluateSinglePoint(currentPoints, currentKnots, u, degree);
 }
 
 // uses Cox-de Boor recursion formula to blend knots and control points
@@ -91,4 +58,52 @@ float recursion(int i, int degree, float u, const std::vector<float>& knots) {
     }
 
     return firstTerm + secondTerm;
+}
+
+// selects the precomputed derivative and evaluates the desired curve
+Point evaluatePositionDerivatives(const PreparedSpline& spline, float u, int order) {
+    const SplineCurve& curve = spline.curves[order];
+
+    return evaluateSinglePoint(curve.controlPoints, curve.knots, u, curve.degree);
+}
+
+// constructucts the derivative curve
+SplineCurve differentiateCurve(const SplineCurve& curve) {
+    const auto& currentPoints = curve.controlPoints;
+    const auto& currentKnots = curve.knots;
+    const int degree = curve.degree;
+
+    std::vector<Point> nextPoints;
+    nextPoints.reserve(currentPoints.size() - 1);
+
+    for (int i = 0; i + 1 < currentPoints.size(); i++) {
+        float denominator = currentKnots[i + degree + 1] - currentKnots[i + 1];
+        Point derivativePoint = {0.0f, 0.0f};
+
+        if (denominator != 0.0f) {
+            float scale = static_cast<float>(degree) / denominator;
+
+            derivativePoint.x = scale * (currentPoints[i + 1].x - currentPoints[i].x);
+            derivativePoint.y = scale * (currentPoints[i + 1].y - currentPoints[i].y);
+        }
+
+        nextPoints.push_back(derivativePoint);
+    }
+
+    // each derivative removes one knot from each end
+    std::vector<float> nextKnots(currentKnots.begin() + 1, currentKnots.end() - 1);
+
+    return {std::move(nextPoints), std::move(nextKnots), degree - 1};
+}
+
+// creates array of differientiated curves
+PreparedSpline preparedSpline(const std::vector<Point>& controlPoints, const std::vector<float>& knots) {
+    PreparedSpline result;
+    result.curves[0] = SplineCurve{controlPoints, knots, 4};
+
+    for (int order = 1; order <= 4; order++) {
+        result.curves[order] = differentiateCurve(result.curves[order - 1]);
+    }
+
+    return result;
 }

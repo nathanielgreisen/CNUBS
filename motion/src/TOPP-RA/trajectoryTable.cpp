@@ -34,13 +34,13 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
             return false;
         }
 
-        const auto robotState = evaluateTrajectoryState(plan.controlPoints, plan.knots, plan.headingSettings, *parameterState);
+        const auto robotState = evaluateTrajectoryState(plan.spline, plan.headingSettings, *parameterState);
 
         if (!robotState) {
             return false;
         }
 
-        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, plan.controlPoints, plan.knots, plan.headingSettings, static_cast<float>(parameterState->u));
+        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, plan.spline, plan.headingSettings, static_cast<float>(parameterState->u));
         const auto voltages = calculateVoltages(settings, coefficients, *parameterState);
 
         if (!voltages) {

@@ -50,11 +50,9 @@ using HeadingSettings = std::variant<
     LockHeadingSetting
 >;
 
-float calculateHeading(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 
-    const HeadingSettings& settings, float u, const Point& coordinate);
+float calculateHeading(const PreparedSpline& spline, const HeadingSettings& settings, float u, const Point& coordinate);
 float constantHeading(const ConstantHeadingSetting& settings);
 float tangentHeading(const TangentHeadingSetting& settings, float dxdu, float dydu);
 float linearHeading(const LinearHeadingSetting& settings, float u);
 float lockHeading(const LockHeadingSetting& settings, const Point& coordinate);
-HeadingDerivatives evaluateHeadingDerivatives(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 
-    const HeadingSettings& settings, float u, const Point& coordinate);
+HeadingDerivatives evaluateHeadingDerivatives(const PreparedSpline& spline, const HeadingSettings& settings, float u, const Point& coordinate);

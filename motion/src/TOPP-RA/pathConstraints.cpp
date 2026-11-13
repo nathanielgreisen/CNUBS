@@ -30,8 +30,7 @@ std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& 
 }
 
 // constraints for each sampled u value along spline
-std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::vector<Point>& controlPoints, 
-    const std::vector<float>& knots, const HeadingSettings& headingSettings, int sampleCount) {
+std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const PreparedSpline& spline, const HeadingSettings& headingSettings, int sampleCount) {
 
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
@@ -40,7 +39,7 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
     for (int i = 0; i < sampleCount; i++) {
         const float u = static_cast<float>(i) / static_cast<float>(sampleCount - 1);
 
-        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, controlPoints, knots, headingSettings, u);
+        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, spline, headingSettings, u);
 
         samples.push_back({u, calculatePathConstraints(settings, coefficients)});
     }

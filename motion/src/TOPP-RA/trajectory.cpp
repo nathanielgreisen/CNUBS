@@ -3,7 +3,7 @@
 #include <utility>
 
 // returns planned robot motion for each given time state
-std::optional<TrajectoryState> evaluateTrajectoryState(const std::vector<Point>& controlPoints, const std::vector<float>& knots, const HeadingSettings& headingSettings, const ParameterState& parameterState) {
+std::optional<TrajectoryState> evaluateTrajectoryState(const PreparedSpline& spline, const HeadingSettings& headingSettings, const ParameterState& parameterState) {
     // validate inputs
     if (!std::isfinite(parameterState.u) || parameterState.u < 0.0 || parameterState.u > 1.0 || !std::isfinite(parameterState.speed) ||
         parameterState.speed < 0.0 || !std::isfinite(parameterState.acceleration)) {
@@ -17,11 +17,11 @@ std::optional<TrajectoryState> evaluateTrajectoryState(const std::vector<Point>&
     const double squaredParameterSpeed = parameterSpeed * parameterSpeed;
 
     // position and heading values
-    const Point position = evaluateSinglePoint(controlPoints, knots, u);
-    const Point firstDerivative = evaluatePositionDerivatives(controlPoints, knots, u, 1);
-    const Point secondDerivative = evaluatePositionDerivatives(controlPoints, knots, u, 2);
-    const double heading = calculateHeading(controlPoints, knots, headingSettings, u, position);
-    const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(controlPoints, knots, headingSettings, u, position);
+    const Point position = evaluatePositionDerivatives(spline, u, 0);
+    const Point firstDerivative = evaluatePositionDerivatives(spline, u, 1);
+    const Point secondDerivative = evaluatePositionDerivatives(spline, u, 2);
+    const double heading = calculateHeading(spline, headingSettings, u, position);
+    const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(spline, headingSettings, u, position);
 
     TrajectoryState state{};
 
@@ -49,7 +49,7 @@ std::optional<TrajectoryState> evaluateTrajectoryState(const std::vector<Point>&
 }
 
 // combines all TOPP-RA planning steps and returns the planned trajectory data
-std::optional<TrajectoryPlan> planTrajectory(const DriveSettings& driveSettings, const std::vector<Point>& controlPoints, const std::vector<float>& knots, const HeadingSettings& headingSettings, 
+std::optional<TrajectoryPlan> planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings, 
     int sampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // check input validity
         if (sampleCount < 2 || !std::isfinite(startingParameterSpeed) || startingParameterSpeed < 0.0 || !std::isfinite(endingParameterSpeed) || endingParameterSpeed < 0.0) {
@@ -57,7 +57,7 @@ std::optional<TrajectoryPlan> planTrajectory(const DriveSettings& driveSettings,
         }
 
         // wheel constraints along the spline
-        auto samples = samplePathConstraints(driveSettings, controlPoints, knots, headingSettings, sampleCount);
+        auto samples = samplePathConstraints(driveSettings, spline, headingSettings, sampleCount);
 
         // backward TOPP-RA pass
         const auto intervals = computeBackwardPass(samples, endingParameterSpeed);
@@ -81,5 +81,5 @@ std::optional<TrajectoryPlan> planTrajectory(const DriveSettings& driveSettings,
         }
 
         // final packaged data
-        return TrajectoryPlan{controlPoints, knots, headingSettings, std::move(samples), std::move(*forwardResult), std::move(*timestamps)};
+        return TrajectoryPlan{spline, headingSettings, std::move(samples), std::move(*forwardResult), std::move(*timestamps)};
     }

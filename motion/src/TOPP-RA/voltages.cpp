@@ -67,7 +67,7 @@ std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan
     }
 
     // calculate wheel motion at specific u value
-    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, plan.controlPoints, plan.knots, plan.headingSettings, static_cast<float>(parameterState->u));
+    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, plan.spline, plan.headingSettings, static_cast<float>(parameterState->u));
 
     // convert planned parameter motion into eight voltages
     return calculateVoltages(settings, coefficients, *parameterState);
