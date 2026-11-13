@@ -1,4 +1,5 @@
 #include "driveSettings.h"
+#include <cmath>
 
 DriveSettings makeDriveSettings() {
     DriveSettings settings{};
@@ -40,4 +41,22 @@ DriveSettings makeDriveSettings() {
     }};
     
     return settings;
+}
+
+// checks validitity of drive contraints
+bool areKinematicSettingsValid(const DriveSettings& settings) {
+    for (const WheelSettings& wheel : settings.wheels) {
+        // check nonfinte values
+        if (!std::isfinite(wheel.position.x) || !std::isfinite(wheel.position.y) || !std::isfinite(wheel.rollingAngle) || !std::isfinite(wheel.radius) ||
+            !std::isfinite(wheel.maxSpeed) || !std::isfinite(wheel.maxAcceleration) || !std::isfinite(wheel.minAcceleration)) {
+            return false;
+        }
+
+        // check permitted ranges
+        if (wheel.radius <= 0.0f || wheel.maxSpeed < 0.0f || wheel.maxAcceleration < 0.0f || wheel.minAcceleration > 0.0f) {
+            return false;
+        }
+    }
+
+    return true;
 }

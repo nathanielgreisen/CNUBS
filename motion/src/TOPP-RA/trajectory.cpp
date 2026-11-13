@@ -23,7 +23,6 @@ std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedSpline& sa
     const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(sample, headingSettings);
 
     TrajectoryState state{};
-
     state.x = position.x;
     state.y = position.y;
     state.heading = heading;
@@ -48,11 +47,17 @@ std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedSpline& sa
 }
 
 // combines all TOPP-RA planning steps and returns the planned trajectory data
-std::optional<TrajectoryPlan> planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings, 
+TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings, 
     int sampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // check input validity
-        if (sampleCount < 2 || !std::isfinite(startingParameterSpeed) || startingParameterSpeed < 0.0 || !std::isfinite(endingParameterSpeed) || endingParameterSpeed < 0.0) {
-            return std::nullopt;
+        if (!areKinematicSettingsValid(driveSettings)) {
+            return PlanningError::InvalidDriveSettings;
+        }
+        if (!std::isfinite(startingParameterSpeed) || startingParameterSpeed < 0.0) {
+            return PlanningError::InvalidStartingSpeed;
+        }
+        if (!std::isfinite(endingParameterSpeed) || endingParameterSpeed < 0.0) {
+            return PlanningError::InvalidEndingSpeed;
         }
 
         // wheel constraints along the spline
@@ -60,25 +65,22 @@ std::optional<TrajectoryPlan> planTrajectory(const DriveSettings& driveSettings,
 
         // backward TOPP-RA pass
         const auto intervals = computeBackwardPass(samples, endingParameterSpeed);
-
         if (!intervals) {
-            return std::nullopt;
+            return PlanningError::BackwardPassFailed;
         }
 
         // forward TOPP-RA pass
         auto forwardResult = computeForwardPass(samples, *intervals, startingParameterSpeed);
-
         if (!forwardResult) {
-            return std::nullopt;
+            return PlanningError::ForwardPassFailed;
         }
 
         // arrival time at every sample
-        auto timestamps = computeTimestamps(samples, *forwardResult);
-
-        if (!timestamps) {
-            return std::nullopt;
+        auto timeLaw = ParameterTimeLaw::create(samples, *forwardResult);
+        if (!timeLaw) {
+            return PlanningError::TimestampCalculationFailed;
         }
 
         // final packaged data
-        return TrajectoryPlan{spline, headingSettings, std::move(samples), std::move(*forwardResult), std::move(*timestamps)};
+        return TrajectoryPlan{spline, headingSettings, std::move(*timeLaw)};
     }

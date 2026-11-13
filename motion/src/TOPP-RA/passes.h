@@ -10,8 +10,6 @@ struct SquaredSpeedInterval {
 struct ForwardPassResult {
     // one squared parameter speed per sample
     std::vector<double> squaredSpeeds;
-    // one acceleration parameter per segment between samples
-    std::vector<double> accelerations;
 };
 
 std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::vector<LinearPathConstraint>& constraints, double deltaU, const SquaredSpeedInterval& nextInterval);

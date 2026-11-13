@@ -5,11 +5,11 @@
 
 std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t samplePeriodUs) {
     // check validity
-    if (samplePeriodUs == 0 || plan.timestamps.size() < 2 || plan.timestamps.front() != 0.0) {
+    if (samplePeriodUs == 0) {
         return std::nullopt;
     }
 
-    const double duration = plan.timestamps.back();
+    const double duration = plan.timeLaw.duration();
     const double durationUs = duration * 1000000.0;
 
     // check that duration fits within exported timestamp format
@@ -29,7 +29,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
 
     // helper function to calculate and append one complete reference row
     auto appendSample = [&](double time, std::uint32_t timeUs) -> bool {
-        const auto parameterState = evaluateParameterState(plan.samples, plan.forwardResult, plan.timestamps, time);
+        const auto parameterState = plan.timeLaw.evaluate(time);
         if (!parameterState) {
             return false;
         }
