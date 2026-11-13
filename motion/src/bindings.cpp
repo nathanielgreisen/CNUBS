@@ -17,6 +17,15 @@ PYBIND11_MODULE(motion, m) {
       py::arg("control_points"), py::arg("knots"),
       py::arg("u"), py::arg("degree") = cnubsDegree);
 
+    m.def("evaluateSplineDerivative",
+    [](const std::vector<Point>& controlPoints,
+       const std::vector<float>& knots,
+       float u) {
+        const PreparedSpline spline(controlPoints, knots);
+        return evaluateSpline(spline, u, 1).values[1];
+       },
+       py::arg("control_points"), py::arg("knots"), py::arg("u"));
+
     // ConstantHeadingSetting struct from heading.h
     py::class_<ConstantHeadingSetting>(m, "ConstantHeadingSetting")
         .def(py::init<float>());
