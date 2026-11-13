@@ -15,7 +15,7 @@ PYBIND11_MODULE(motion, m) {
     // evaluateSinglePoint() from CNUBS.h
     m.def("evaluateSinglePoint", &evaluateSinglePoint, 
       py::arg("control_points"), py::arg("knots"),
-      py::arg("u"), py::arg("degree") = 4);
+      py::arg("u"), py::arg("degree") = cnubsDegree);
 
     // ConstantHeadingSetting struct from heading.h
     py::class_<ConstantHeadingSetting>(m, "ConstantHeadingSetting")

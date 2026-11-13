@@ -11,5 +11,6 @@ struct WheelPathCoefficients {
 
 std::array<float, 8> calculateWheelSpeeds(const DriveSettings& settings, float forwardVelocity, 
     float leftVelocity, float angularVelocity);
+int requiredWheelDerivativeOrder(const HeadingSettings& headingSettings);
 WheelPathCoefficients calculateWheelPathCoefficients(const DriveSettings& driveSettings, const EvaluatedSpline& sample, const HeadingSettings& headingSettings);
 

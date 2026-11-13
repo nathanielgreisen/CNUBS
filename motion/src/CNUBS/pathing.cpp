@@ -4,6 +4,7 @@
 // Creates a point for each sampled u value (101 samples per spline by default).
 std::vector<SplineSample> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots, const HeadingSettings& settings, int sampleCount) {
     std::vector<SplineSample> samples;
+    samples.reserve(sampleCount);
     const PreparedSpline spline = prepareSpline(controlPoints, knots);
     const int maxOrder = std::holds_alternative<TangentHeadingSetting>(settings) ? 1 : 0;
 

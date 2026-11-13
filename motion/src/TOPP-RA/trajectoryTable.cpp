@@ -24,7 +24,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
     }
 
     std::vector<TrajectoryReferenceSample> table;
-    const int maxOrder = std::holds_alternative<TangentHeadingSetting>(plan.headingSettings) ? 3 : 2;
+    const int maxOrder = requiredWheelDerivativeOrder(plan.headingSettings);
 
     // TODO: unwrap tangent and lock headings in the output table.
 

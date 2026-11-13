@@ -3,42 +3,16 @@
 #include <vector>
 #include <utility>
 
-// Evaluates one (x, y) point (in millimeters) for a specific u value
-Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree) {
-    Point resultPosition{0.0f, 0.0f};
-
-    // return endpoint
-    if (u == 1.0f) {
-        return controlPoints.back();
-    }
-
-    const auto upper = std::upper_bound(knots.begin(), knots.end(), u);
-    const int span = static_cast<int>(upper - knots.begin()) - 1;
-
-    for (int i = span - degree; i <= span; i ++) {
-        float weight = recursion(i, degree, u, knots);
-        resultPosition.x += weight * controlPoints[i].x;
-        resultPosition.y += weight * controlPoints[i].y;
-    }
-    return resultPosition;
-}
-
 // uses Cox-de Boor recursion formula to blend knots and control points
-float recursion(int i, int degree, float u, const std::vector<float>& knots) { 
+static float recursion(int i, int degree, float u, const std::vector<float>& knots) { 
     // no recusion is needed for any points outside it's span
     if (u < knots[i] || u >= knots[i + degree + 1]) {
         return 0.0f;
     }
 
     // return the final float
-    if (degree == 0) {
-        if (u >= knots[i] && u < knots[i + 1]) {
-            // in interval
-            return 1.0f;
-        } else {
-            // not in interval
-            return 0.0f;
-        }
+    if (degree == 0) { // in interval
+        return 1.0f;
     }
 
     // first term of the blend
@@ -60,15 +34,35 @@ float recursion(int i, int degree, float u, const std::vector<float>& knots) {
     return firstTerm + secondTerm;
 }
 
+// Evaluates one (x, y) point (in millimeters) for a specific u value
+Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree) {
+    Point resultPosition{0.0f, 0.0f};
+
+    // return endpoint
+    if (u == 1.0f) {
+        return controlPoints.back();
+    }
+
+    const auto upper = std::upper_bound(knots.begin(), knots.end(), u);
+    const int span = static_cast<int>(upper - knots.begin()) - 1;
+
+    for (int i = span - degree; i <= span; i ++) {
+        float weight = recursion(i, degree, u, knots);
+        resultPosition.x += weight * controlPoints[i].x;
+        resultPosition.y += weight * controlPoints[i].y;
+    }
+    return resultPosition;
+}
+
 // selects the precomputed derivative and evaluates the desired curve
-Point evaluatePositionDerivatives(const PreparedSpline& spline, float u, int order) {
+static Point evaluatePositionDerivatives(const PreparedSpline& spline, float u, int order) {
     const SplineCurve& curve = spline.curves[order];
 
     return evaluateSinglePoint(curve.controlPoints, curve.knots, u, curve.degree);
 }
 
 // constructucts the derivative curve
-SplineCurve differentiateCurve(const SplineCurve& curve) {
+static SplineCurve differentiateCurve(const SplineCurve& curve) {
     const auto& currentPoints = curve.controlPoints;
     const auto& currentKnots = curve.knots;
     const int degree = curve.degree;
@@ -99,9 +93,9 @@ SplineCurve differentiateCurve(const SplineCurve& curve) {
 // creates array of differientiated curves
 PreparedSpline prepareSpline(const std::vector<Point>& controlPoints, const std::vector<float>& knots) {
     PreparedSpline result;
-    result.curves[0] = SplineCurve{controlPoints, knots, 4};
+    result.curves[0] = SplineCurve{controlPoints, knots, cnubsDegree};
 
-    for (int order = 1; order <= 4; order++) {
+    for (int order = 1; order <= cnubsDegree; order++) {
         result.curves[order] = differentiateCurve(result.curves[order - 1]);
     }
 

@@ -34,7 +34,7 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
 
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
-    const int maxOrder = std::holds_alternative<TangentHeadingSetting>(headingSettings) ? 3 : 2;
+    const int maxOrder = requiredWheelDerivativeOrder(headingSettings);
 
     // assume sampleCount >= 2
     for (int i = 0; i < sampleCount; i++) {

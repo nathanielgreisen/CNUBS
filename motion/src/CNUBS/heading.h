@@ -2,13 +2,6 @@
 #include "CNUBS.h"
 #include <variant>
 
-enum class HeadingType {
-    ConstantHeading,
-    TangentHeading,
-    LinearHeading,
-    LockHeading    
-};
-
 struct HeadingDerivatives {
     float first; // radians per u
     float second; // radians per u²

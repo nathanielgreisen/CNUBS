@@ -21,6 +21,11 @@ std::array<float, 8> calculateWheelSpeeds(const DriveSettings& settings, float f
     return speeds;
 }
 
+// helper for deciding what derivative order to use
+int requiredWheelDerivativeOrder(const HeadingSettings& headingSettings) {
+    return std::holds_alternative<TangentHeadingSetting>(headingSettings) ? 3 : 2;
+}
+
 // calculates how wheel motion depends on progress through the spline 
 WheelPathCoefficients calculateWheelPathCoefficients(const DriveSettings& driveSettings, const EvaluatedSpline& sample, const HeadingSettings& headingSettings) {
     // position derivatives

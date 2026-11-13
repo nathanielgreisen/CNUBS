@@ -66,7 +66,7 @@ std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan
         return std::nullopt;
     }
 
-    const int maxOrder = std::holds_alternative<TangentHeadingSetting>(plan.headingSettings) ? 3 : 2;
+    const int maxOrder = requiredWheelDerivativeOrder(plan.headingSettings);
     const EvaluatedSpline sample = evaluateSpline(plan.spline, static_cast<float>(parameterState->u), maxOrder);
 
     // calculate wheel motion at specific u value
