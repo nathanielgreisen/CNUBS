@@ -39,6 +39,7 @@ class ExportTrajectoryMenu:
             self.progressLabel.setText("Error: One or more inputs are not initialized.")
             return
         
+        # create the output
         file_path = ""
         self.progressLabel.setText("Exporting...")
         if self.exportFormatInput.currentText() == "C++ SD-Card (Recommended)":
@@ -48,6 +49,7 @@ class ExportTrajectoryMenu:
                 return
             file_path = os.path.join(file_path, f"{self.trajectoryNameInput.text()}.cpp")
             
+        # 
         elif self.exportFormatInput.currentText() == "C++ Raw":
             file_path, selected_filter = QFileDialog.getSaveFileName(
                 self.exportMenu,
@@ -325,9 +327,8 @@ class ExportTrajectoryMenu:
             case "exportFormat":
                 finalButton.setAccessibleName("About Export Format")
                 finalButton.setToolTip("""
-                    This is the format in which the trajectory will be exported. I will get back to updating
-                    this in the future, so if someone reads this, please let me know because that means I
-                    did not update it when the export formats were actually implemented.
+                    There are three export formats available: C++ SD-Card (Recommended), C++ Raw, and JSON.
+                    The C++ SD-Card format is the recommended format for exporting trajectories to be used on the robot. The C++ Raw format is a raw C++ file that can be used for debugging or other purposes. The JSON format is a human-readable format that can be used for debugging or other purposes.
                 """)
         finalButton.setToolTip(textwrap.dedent(finalButton.toolTip()).strip())
         return finalButton

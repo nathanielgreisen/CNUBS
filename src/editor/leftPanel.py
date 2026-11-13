@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
 from PySide6 import QtCore
-from motion import Point, evaluateSinglePoint
+from motion import Point, evaluateSinglePoint, evaluateSplineDerivative, tangentHeading, TangentHeadingSetting, lockHeading, LockHeadingSetting
 from editor.HeadingEditor import HeadingEditor
 
 # these are the points that will show when the program first starts
@@ -27,7 +27,19 @@ def initLeftPanel(layout, field_image):
     
     u_slider, u_label, u_play = initUSlider(left_layout) # create the u slider and label
     
-    headingEditor = HeadingEditor() # create the heading editor
+    def tangent_at_u(u, offset_degrees=0.0):
+        return tangentAtU(input_grid, u, offset_degrees)
+    
+    def lock_at_u(u, target_x, target_y):
+        position = generatePoint(input_grid, u)
+        target = Point(target_x, target_y)
+
+        try:
+            return lockHeading(LockHeadingSetting(target), position)
+        except ValueError:
+            return None
+
+    headingEditor = HeadingEditor(tangent_at_u, lock_at_u) # create the heading editor
     left_layout.addWidget(headingEditor) # add the heading editor to the left layout
     
     # show result
@@ -44,6 +56,7 @@ def initLeftPanel(layout, field_image):
         result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
     def refresh():
         drawPath(input_grid, field_image)
+        headingEditor.refresh_settings()
         refresh_u()
         
     def set_point_from_drag(row: int, x: float, y: float):
@@ -84,6 +97,7 @@ def initSnappingDropDown(left_layout):
 def handleConnections(headingEditor, u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown):
     animation = createAnimations(u_slider, u_play) # create u animation
     headingEditor.segmentsChanged.connect(refresh_u) # refresh u when the heading segments change
+    headingEditor.segmentsChanged.connect(headingEditor.refresh_settings) # refresh the heading editor when the segments change
     u_play.clicked.connect(lambda: handle_u_play(u_play, u_slider, animation)) # play and pause u slider button
     field_image.pointDragged.connect(set_point_from_drag) # update the control point when it is dragged
     u_slider.valueChanged.connect(refresh_u) # refresh u when the slider is moved
@@ -242,14 +256,31 @@ def initUSlider(left_layout):
     return u_slider, u_label, u_play
 
 def generatePoint(input_grid: QGridLayout, u_value):
+    points, knots = read_spline_inputs(input_grid)
+    degree = 4
+    
+    point = evaluateSinglePoint(points, knots, u_value, degree)
+    return point
+
+def read_spline_inputs(input_grid):
     points = readControlPoints(input_grid)
     degree = 4
     spans = len(points) - degree
     interiorKnots = [i / spans for i in range(1,spans)]
-    test_knots = [0.0] * 5 + interiorKnots + [1.0] * 5
-    
-    point = evaluateSinglePoint(points, test_knots, u_value, degree)
-    return point
+    knots = [0.0] * 5 + interiorKnots + [1.0] * 5
+    return points, knots
+
+def tangentAtU(input_grid, u, offset_degrees=0.0):
+    points, knots = read_spline_inputs(input_grid)
+    derivative = evaluateSplineDerivative(points, knots, u)
+    try:
+        return tangentHeading(
+            TangentHeadingSetting(offset_degrees),
+            derivative.x,
+            derivative.y
+        )
+    except ValueError:
+        return None
 
 def drawPath(input_grid: QGridLayout, field_image):
     samples = [ # creating the samples to draw the path
