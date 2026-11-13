@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QDialog, QGridLayout, QLabel, QLineEdit, QSpinBox, QComboBox, QPushButton, QGroupBox, QHBoxLayout, QTextEdit, QToolButton
 from PySide6.QtCore import Qt
-import textwrap
+import textwrap, json
 
 class ExportTrajectoryMenu:
     def __init__(self, parent):
@@ -51,42 +51,46 @@ class ExportTrajectoryMenu:
             return
         
         self.resultText.setText("Loading export result...")
-        titleRow = ""
-        trajectoryTitle = ""
-        currentFormattedSample = [""] * 3
-        for i in range(3): # only show the first 3 samples, this is just a preview
-            if i >= self.sampleInput.value(): # make sure we arent getting a sample that doesnt exist
-                break
-            match self.exportFormatInput.currentText():
-                case "C++ SD-Card (Recommended)" | "C++ Raw": # This will be the exact same as C++ Raw, but it will automatically find the SD card and load it properly
-                    trajectoryTitle = "const TrajectorySample trajectory[] = {"
-                    titleRow = f"// {self.trajectoryNameInput.text()} - v{self.trajectoryVersionInput.value()} - {self.sampleInput.value()} samples "
-                    currentFormattedSample[i] = self.formatData("C++", i, self.sampleInput.value()) + "\n"
-                case "JSON": # json idk why anyone would use this
-                    titleRow = f"{{\n    \"trajectory_name\": \"{self.trajectoryNameInput.text()}\",\n    \"trajectory_version\": {self.trajectoryVersionInput.value()},\n    \"num_samples\": {self.sampleInput.value()}\n}}"
-                    trajectoryTitle = "{\n    \"trajectory\": ["
-                    currentFormattedSample[i] = self.formatData("JSON", i, self.sampleInput.value()) + "\n"
-        
-        finalResult = titleRow + "\n\n" + trajectoryTitle + "\n" + "".join(currentFormattedSample) 
+        finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(3,self.sampleInput.value()), self.sampleInput.value(), self.trajectoryNameInput.text(), self.trajectoryVersionInput.value(), self.sampleInput.value())
         self.resultText.setText(finalResult)
 
-    def formatData(self, format, index, totalSamples):
-        time_us, nominal_state, nominal_voltage, feedback_gain = self.getSample(index, totalSamples)
+    # returns the formatted data from [index,end_index)
+    def formatData(self, format, index, end_index, totalSamples, trajectoryNameInput, trajectoryVersionInput, sampleInput):
+        titleRow = ""
+        trajectoryTitle = ""
+        cappedSamples = end_index - index
+        trailingComma = ","
+        currentFormattedSample = [""] * totalSamples
         
-        trailingComma = "," # possibly remove or add trailing comma depending on if this is the last sample or not
-        if index == totalSamples - 1:
-            trailingComma = ""
+        if totalSamples == 0:
+            return "Error: No samples to export"
         
-        match format:
-            case "C++":
-                nominal_state = [float(value) for value in nominal_state]
-                nominal_voltage = [float(value) for value in nominal_voltage]
-                feedback_gain = [
-                    [float(value) for value in row]
-                    for row in feedback_gain
-                ]
+        if not 0 <= index <= end_index <= totalSamples:
+            return "Error: Sample count too low"
+        
+        for i in range(cappedSamples):
+            if i >= end_index: # make sure we arent getting a sample that doesnt exist
+                break
+            
+            time_us, nominal_state, nominal_voltage, feedback_gain = self.getSample(i+index, totalSamples)
+            
+            # converts all values to float so they write as 0.0 instead of 0
+            nominal_state = [float(value) for value in nominal_state]
+            nominal_voltage = [float(value) for value in nominal_voltage]
+            feedback_gain = [
+                [float(value) for value in row]
+                for row in feedback_gain
+            ]
+            
+            if format == "C++ SD-Card (Recommended)" or format == "C++ Raw": # C++ formats
+                trailingComma = "," # possibly remove or add trailing comma depending on if this is the last sample or not
+                if i == totalSamples - 1:
+                    trailingComma = "\n};"
                 
-                return f"""    // S{index}
+                trajectoryTitle = "const TrajectorySample trajectory[] = {"
+                titleRow = f"// {trajectoryNameInput} - v{trajectoryVersionInput} - {sampleInput} samples "
+                
+                currentFormattedSample[i] = f"""    // S{i+index}
     {{
         {time_us}u,
         {{{nominal_state[0]}f, {nominal_state[1]}f, {nominal_state[2]}f, {nominal_state[3]}f, {nominal_state[4]}f, {nominal_state[5]}f}},
@@ -101,12 +105,18 @@ class ExportTrajectoryMenu:
             {{{feedback_gain[6][0]}f, {feedback_gain[6][1]}f, {feedback_gain[6][2]}f, {feedback_gain[6][3]}f, {feedback_gain[6][4]}f, {feedback_gain[6][5]}f}},
             {{{feedback_gain[7][0]}f, {feedback_gain[7][1]}f, {feedback_gain[7][2]}f, {feedback_gain[7][3]}f, {feedback_gain[7][4]}f, {feedback_gain[7][5]}f}}
         }}
-    }}{trailingComma}"""
-            case "JSON":
-                return f"""        {{
-            "time": {time_us},
-            "state": [{nominal_state[0]}, {nominal_state[1]}, {nominal_state[2]}, {nominal_state[3]}, {nominal_state[4]}, {nominal_state[5]}],
-            "voltage": [{nominal_voltage[0]}, {nominal_voltage[1]}, {nominal_voltage[2]}, {nominal_voltage[3]}, {nominal_voltage[4]}, {nominal_voltage[5]}, {nominal_voltage[6]}, {nominal_voltage[7]}],
+    }}{trailingComma}""" + "\n"
+            else: # JSON
+                trailingComma = "," # possibly remove or add trailing comma depending on if this is the last sample or not
+                if i == totalSamples - 1:
+                    trailingComma = "\n    ]\n}"
+                titleRow = f"{{\n    \"trajectory_name\": {json.dumps(trajectoryNameInput)},\n    \"trajectory_version\": {trajectoryVersionInput},\n    \"num_samples\": {sampleInput},"
+                trajectoryTitle = "    \"trajectory\": ["
+                currentFormattedSample[i] = f"""    {{
+            "current_index": {i+index},
+            "time_us": {time_us},
+            "nominal_state": [{nominal_state[0]}, {nominal_state[1]}, {nominal_state[2]}, {nominal_state[3]}, {nominal_state[4]}, {nominal_state[5]}],
+            "nominal_voltage": [{nominal_voltage[0]}, {nominal_voltage[1]}, {nominal_voltage[2]}, {nominal_voltage[3]}, {nominal_voltage[4]}, {nominal_voltage[5]}, {nominal_voltage[6]}, {nominal_voltage[7]}],
             "feedback_gain": [
                 [{feedback_gain[0][0]}, {feedback_gain[0][1]}, {feedback_gain[0][2]}, {feedback_gain[0][3]}, {feedback_gain[0][4]}, {feedback_gain[0][5]}],
                 [{feedback_gain[1][0]}, {feedback_gain[1][1]}, {feedback_gain[1][2]}, {feedback_gain[1][3]}, {feedback_gain[1][4]}, {feedback_gain[1][5]}],
@@ -117,9 +127,11 @@ class ExportTrajectoryMenu:
                 [{feedback_gain[6][0]}, {feedback_gain[6][1]}, {feedback_gain[6][2]}, {feedback_gain[6][3]}, {feedback_gain[6][4]}, {feedback_gain[6][5]}],
                 [{feedback_gain[7][0]}, {feedback_gain[7][1]}, {feedback_gain[7][2]}, {feedback_gain[7][3]}, {feedback_gain[7][4]}, {feedback_gain[7][5]}]
             ]
-        }}{trailingComma}"""
-            case _:
-                return f"uh oh bad thing happened i dont know what you did"
+        }}{trailingComma}""" + "\n"
+        
+        
+        finalResult = titleRow + "\n" + trajectoryTitle + "\n" + "".join(currentFormattedSample) 
+        return finalResult
         
 
     # This function is really long and hard to read, but I'm going to leave it like this
@@ -169,7 +181,7 @@ class ExportTrajectoryMenu:
         
         # create help buttons for sample and export format
         sampleLabelHelp = self.createHelpButton("sampleLabel")
-        exportFormatLabelHelp = self.createHelpButton("exportFormatLabel")
+        exportFormatLabelHelp = self.createHelpButton("exportFormat")
         sampleRow = QHBoxLayout()
         sampleRow.setSpacing(6)
         sampleRow.addWidget(sampleLabel)
@@ -184,14 +196,6 @@ class ExportTrajectoryMenu:
         exportFormatRow.addWidget(exportFormatLabelHelp)
         exportFormatRow.addStretch()
         layout.addLayout(exportFormatRow, 2, 1)
-
-        # create version row
-        versionRow = QHBoxLayout()
-        versionRow.setSpacing(6)
-        versionRow.addWidget(trajectoryVersion)
-        versionRow.addWidget(trajectoryVersionHelp)
-        versionRow.addStretch()
-        layout.addLayout(versionRow, 0, 1)
         
         # add inputs to layout
         layout.addWidget(self.sampleInput, 3, 0)
