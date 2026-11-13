@@ -9,10 +9,12 @@ from PySide6.QtGui import QIcon
 from general.layoutManger import initLayout
 from general.resourcePaths import resource_path
 from general.localMenuBar import initMenuBar
+from general.styles import apply_styles
 
 # Creates and runs the application
 def main():
     app = QApplication(sys.argv)
+    apply_styles(app) # apply some styles so it look good YAYYAYAYYAY
 
     window = QWidget()
     window.setWindowTitle("CNUBS Path Editor")

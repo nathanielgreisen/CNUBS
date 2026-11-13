@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QMenuBar
 from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtCore import QUrl
+from general.ExportTrajectoryMenu import ExportTrajectoryMenu
 
 # this might be the most fun part of the program
 # This will be ideal setup for the menu bar, the stuff below may not be implemented yet,
@@ -45,11 +46,12 @@ from PySide6.QtCore import QUrl
 def initMenuBar(layout):
     menuBar = QMenuBar(layout.parentWidget())
     layout.setMenuBar(menuBar)
+    window = layout.parentWidget()
     
     initFileMenu(menuBar)
     initEditMenu(menuBar)
     initViewMenu(menuBar)
-    initTrajectoryMenu(menuBar)
+    initTrajectoryMenu(menuBar, window)
     initHelpMenu(menuBar)
 
 def initCNUBSMenu(menu):
@@ -82,9 +84,12 @@ def initViewMenu(menuBar):
     showHideSnappingGridAction = viewMenu.addAction("Show/Hide Snapping Grid")
     viewMenu.addSeparator()  # divider
 
-def initTrajectoryMenu(menuBar):
+def initTrajectoryMenu(menuBar, window):
     trajectoryMenu = menuBar.addMenu("Trajectory")
     exportTrajectoryAction = trajectoryMenu.addAction("Export Trajectory")
+    exportMenu = ExportTrajectoryMenu(window)
+    exportMenu.setupLayout()
+    exportTrajectoryAction.triggered.connect(lambda checked=False: exportMenu.show())
     
 def initHelpMenu(menuBar):
     helpMenu = menuBar.addMenu("Help")
