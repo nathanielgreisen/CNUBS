@@ -47,3 +47,19 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
 
     return samples;
 }
+
+// creates constraints for both endpoints of a segment that both TOPP-RA passes must satisfy
+std::vector<LinearPathConstraint> calculateSegmentConstraints(const PathConstraintSample& current, const PathConstraintSample& next) {
+    const double deltaU = static_cast<double>(next.u) - static_cast<double>(current.u);
+
+    // define current endpoint constraints
+    std::vector<LinearPathConstraint> constraints = current.constraints;
+    constraints.reserve(current.constraints.size() + next.constraints.size());
+
+    // append the next-point constraints
+    for (const LinearPathConstraint& rule : next.constraints) {
+        constraints.push_back({ rule.accelerationCoefficient + 2.0 * deltaU * rule.squaredSpeedCoefficient, rule.squaredSpeedCoefficient, rule.upperBound});
+    }
+
+    return constraints;
+}

@@ -99,7 +99,8 @@ std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::
     for (std::size_t nextIndex = samples.size() - 1; nextIndex > 0; nextIndex--) {
         const std::size_t currentIndex = nextIndex - 1;
         const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
-        const auto currentInterval = calculateBackwardInterval(samples[currentIndex].constraints, deltaU, intervals[nextIndex]);
+        const auto segmentConstraints = calculateSegmentConstraints(samples[currentIndex], samples[nextIndex]);
+        const auto currentInterval = calculateBackwardInterval(segmentConstraints, deltaU, intervals[nextIndex]);
 
         // checks if there is no feasible result
         if (!currentInterval) {
@@ -177,7 +178,8 @@ std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstr
         const std::size_t nextIndex = currentIndex + 1;
         const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
         const double squaredSpeed = result.squaredSpeeds[currentIndex];
-        const auto acceleration = calculateForwardAcceleration(samples[currentIndex].constraints, deltaU, squaredSpeed, intervals[nextIndex]);
+        const auto segmentConstraints = calculateSegmentConstraints(samples[currentIndex], samples[nextIndex]);
+        const auto acceleration = calculateForwardAcceleration(segmentConstraints, deltaU, squaredSpeed, intervals[nextIndex]);
 
         // checks if feasible finite acceleration was found
         if (!acceleration) {

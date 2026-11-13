@@ -81,6 +81,10 @@ TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const Pr
             return PlanningError::TimestampCalculationFailed;
         }
 
+        // TODO: check drive limits (TOPP-RA passes) inside each segment
+        // right now we are only checking limits at the segment endpoints
+        // in theory invalidities could also happen inside an interval
+
         // final packaged data
         return TrajectoryPlan{spline, headingSettings, std::move(*timeLaw)};
     }
