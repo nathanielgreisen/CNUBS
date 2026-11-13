@@ -33,7 +33,7 @@ struct TangentHeadingSetting {
 };
 
 struct LockHeadingSetting {
-    Point target; // Fixed field position in millimeters
+    Point target; // fixed field position in millimeters
 };
 
 using HeadingSettings = std::variant<

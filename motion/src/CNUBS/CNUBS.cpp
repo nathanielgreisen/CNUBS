@@ -3,14 +3,13 @@
 #include <vector>
 #include <utility>
 
-// uses Cox-de Boor recursion formula to blend knots and control points
+// uses Cox-de Boor recursion formula to weight the spline
 static float recursion(int i, int degree, float u, const std::vector<float>& knots) { 
-    // no recusion is needed for any points outside it's span
+    // no recursion is needed for any points outside its span
     if (u < knots[i] || u >= knots[i + degree + 1]) {
         return 0.0f;
     }
 
-    // return the final float
     if (degree == 0) { // in interval
         return 1.0f;
     }
@@ -56,12 +55,12 @@ Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::ve
 
 // selects the precomputed derivative and evaluates the desired curve
 static Point evaluatePositionDerivatives(const PreparedSpline& spline, float u, int order) {
-    const SplineCurve& curve = spline.curves[order];
+    const SplineCurve& curve = spline.curve(order);
 
     return evaluateSinglePoint(curve.controlPoints, curve.knots, u, curve.degree);
 }
 
-// constructucts the derivative curve
+// constructs the derivative curve with respect to u
 static SplineCurve differentiateCurve(const SplineCurve& curve) {
     const auto& currentPoints = curve.controlPoints;
     const auto& currentKnots = curve.knots;
@@ -90,16 +89,17 @@ static SplineCurve differentiateCurve(const SplineCurve& curve) {
     return {std::move(nextPoints), std::move(nextKnots), degree - 1};
 }
 
-// creates array of differientiated curves
-PreparedSpline prepareSpline(const std::vector<Point>& controlPoints, const std::vector<float>& knots) {
-    PreparedSpline result;
-    result.curves[0] = SplineCurve{controlPoints, knots, cnubsDegree};
+// creates array of differentiated curves
+PreparedSpline::PreparedSpline(const std::vector<Point>& controlPoints, const std::vector<float>& knots) {
+    curves[0] = SplineCurve{controlPoints, knots, cnubsDegree};
 
     for (int order = 1; order <= cnubsDegree; order++) {
-        result.curves[order] = differentiateCurve(result.curves[order - 1]);
+        curves[order] = differentiateCurve(curves[order - 1]);
     }
+}
 
-    return result;
+const SplineCurve& PreparedSpline::curve(int order) const {
+    return curves[order];
 }
 
 // creates array of evaluated curves

@@ -16,8 +16,14 @@ struct SplineCurve {
     int degree;
 };
 
-struct PreparedSpline {
-    std::array<SplineCurve, cnubsDegree + 1> curves;
+// restricts access to the original and derivative curves
+class PreparedSpline {
+    public:
+        PreparedSpline(const std::vector<Point>& controlPoints, const std::vector<float>& knots);
+        const SplineCurve& curve(int order) const;
+    
+    private:
+        std::array<SplineCurve, cnubsDegree + 1> curves;
 };
 
 struct EvaluatedSpline {
@@ -27,5 +33,4 @@ struct EvaluatedSpline {
 };
 
 Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree = cnubsDegree);
-PreparedSpline prepareSpline(const std::vector<Point>& controlPoint, const std::vector<float>& knots);
 EvaluatedSpline evaluateSpline(const PreparedSpline& spline, float u, int maxOrder);

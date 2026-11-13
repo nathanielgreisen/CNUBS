@@ -1,14 +1,14 @@
 #include "pathing.h"
 #include <cmath>
 
-// Creates a point for each sampled u value (101 samples per spline by default).
+// creates a point for each sampled u value (101 samples per spline by default)
 std::vector<SplineSample> splinePointVector(const std::vector<Point>& controlPoints, const std::vector<float>& knots, const HeadingSettings& settings, int sampleCount) {
     std::vector<SplineSample> samples;
     samples.reserve(sampleCount);
-    const PreparedSpline spline = prepareSpline(controlPoints, knots);
+    const PreparedSpline spline(controlPoints, knots);
     const int maxOrder = std::holds_alternative<TangentHeadingSetting>(settings) ? 1 : 0;
 
-    // Tangent and lock headings need to be unwrapped for TOPP-RA and TVLQR calculations.
+    // tangent and lock headings need to be unwrapped for TOPP-RA and TVLQR calculations
     bool needsUnwrap = std::holds_alternative<TangentHeadingSetting>(settings) || std::holds_alternative<LockHeadingSetting>(settings);
 
     for (int i = 0; i < sampleCount; i++) {

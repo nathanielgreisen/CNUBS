@@ -96,6 +96,5 @@ HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, con
 
             return directionHeadingDerivatives(direction, Point{-first.x, -first.y}, Point{-second.x, -second.y});
         }
-    }, settings
-    );
+    }, settings);
 }
