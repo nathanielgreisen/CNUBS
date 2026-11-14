@@ -21,7 +21,7 @@ struct TrajectoryState {
 };
 
 struct TrajectoryReferenceSample {
-    std::uint32_t time_us;
+    std::uint32_t time_ms;
 
     // x, y, heading, velocityX, velocityY, angularVelocity
     float nominal_state[6];
@@ -31,6 +31,6 @@ struct TrajectoryReferenceSample {
 
 std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedPathing& sample, const ParameterState& parameterState);
 std::optional<std::array<double, 8>> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const ParameterState& parameterState);
-std::optional<TrajectoryState> evaluateRobotStateAtTime(const TrajectoryPlan& plan, double time);
-std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan& plan, const DriveSettings& settings, double time);
-std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t samplePeriodUs = 10000);
+std::optional<TrajectoryState> evaluateRobotStateAtTime(const TrajectoryPlan& plan, std::uint32_t timeMs);
+std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t timeMs);
+std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t samplePeriodMs = 10);

@@ -3,17 +3,18 @@
 #include <optional>
 #include <vector>
 
+// parameter speeds are in seconds, calcuated durations are in milliseconds
 struct ParameterState {
     double u;
-    double speed;
-    double acceleration;
+    double speed;         // du/dt, per second
+    double acceleration;  // d²u/dt², per second squared
 };
 
-// restricts editing timing data
+// restricts editing timing data (time units in milliseconds)
 class ParameterTimeLaw {
     public:
         static std::optional<ParameterTimeLaw> create(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult);
-        std::optional<ParameterState> evaluate(double time) const;
+        std::optional<ParameterState> evaluate(double timeMs) const;
         double duration() const;
     private:
         ParameterTimeLaw() = default;
