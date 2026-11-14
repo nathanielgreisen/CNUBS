@@ -2,6 +2,8 @@
 
 ## 1.0.1
 
+- Added a menu bar, though most sections are not fully implemented.
+    - The only implemented parts are the Help section, and the Export Trajectory Page.
 - Implemented tangent and locking heading modes
     - When creating tangent or locking headings, it creates a intermediary linear heading to transition from the last heading mode to the current
     - When creating a locking heading and having that specific row selected, a movable point is rendered on the field to allow for quick heading lock changes
