@@ -76,7 +76,24 @@ std::optional<std::array<double, 8>> calculateVoltages(const DriveSettings& sett
     return voltages;
 }
 
-// wrapper for calculating time, wheel kinematics, and voltage calculations
+// calcuales robot motion at a given time (PASSED to frontEnd)
+std::optional<TrajectoryState> evaluateRobotStateAtTime(const TrajectoryPlan& plan, double time) {
+    // returns u, paramter speed, and parameter acceleration
+    const auto parameterState = plan.timeLaw.evaluate(time);
+
+    // check validity
+    if (!parameterState) {
+        return std::nullopt;
+    }
+
+    // return position, heading, and spline dervitives at u
+    const EvaluatedPathing pathSample = evaluatePathing(plan.spline, static_cast<float>(parameterState->u), plan.headingSettings);
+
+    // returns converted inputs into robot velocities and acclerations
+    return evaluateTrajectoryState(pathSample, *parameterState);
+}
+
+// wrapper for calculating time, wheel kinematics, and voltage calculations (PASSED to frontEnd)
 std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan& plan, const DriveSettings& settings, double time) {
     // check validitiy
     if (!areKinematicSettingsValid(settings) || !areVoltageSettingsValid(settings)) {

@@ -33,7 +33,7 @@ static float recursion(int i, int degree, float u, const std::vector<float>& kno
     return firstTerm + secondTerm;
 }
 
-// Evaluates one (x, y) point (in millimeters) for a specific u value
+// Evaluates one (x, y) point (in millimeters) for a specific u value (PASSED to frontEnd)
 Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree) {
     Point resultPosition{0.0f, 0.0f};
 
@@ -102,7 +102,7 @@ const SplineCurve& PreparedSpline::curve(int order) const {
     return curves[order];
 }
 
-// creates array of evaluated curves
+// creates array of evaluated curves (PASSED to frontEnd)
 EvaluatedSpline evaluateSpline(const PreparedSpline& spline, float u, int maxOrder) {
     EvaluatedSpline result{};
     result.u = u;
