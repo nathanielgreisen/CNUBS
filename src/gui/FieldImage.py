@@ -7,6 +7,7 @@ from math import cos, sin
 # it resizes the image yuhhh
 class FieldImage(QWidget):
     pointDragged = Signal(int, float, float)
+    lockTargetDragged = Signal(float, float)
     def __init__(self, pixmap):
         super().__init__() 
         self.original_pixmap = pixmap # this is original image to resize
@@ -21,12 +22,22 @@ class FieldImage(QWidget):
         self.u_heading = None # this is the heading at any given u point
         
         self.drag_row: int | None = None # this is the row of the control point being dragged
+        self.lock_target = None # this is the lock target being dragged
+        self.dragging_lock_target = False # this is whether a lock target is being dragged
         self.drag_offset = QPointF() # offset from the mouse to the center of the control point
     
     # if the left mouse button is pressed, check if a control point is at same coordinate
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             field = self.field_rect()
+            if self.lock_target is not None:
+                center = self.to_pixel(field, *self.lock_target)
+                offset = event.position() - center
+                if offset.x() ** 2 + offset.y() ** 2 <= 8 ** 2:
+                    self.dragging_lock_target = True
+                    self.drag_offset = offset
+                    event.accept()
+                    return
             for row in reversed(range(len(self.control_points))): # reverse because we want topmost control point to be dragged
                 center = self.to_pixel(field, *self.control_points[row])
                 offset = event.position() - center
@@ -44,7 +55,7 @@ class FieldImage(QWidget):
         
     # if the mouse is moved while dragging a control point, emit new coordinates
     def mouseMoveEvent(self, event):
-        if self.drag_row is None:
+        if self.drag_row is None and not self.dragging_lock_target:
             super().mouseMoveEvent(event)
             return
         
@@ -57,15 +68,21 @@ class FieldImage(QWidget):
         if snapVal is not None:
             x = round(x / snapVal) * snapVal
             y = round(y / snapVal) * snapVal
-        self.pointDragged.emit(self.drag_row, x, y)
+        if self.dragging_lock_target: # drag lock target
+            self.lockTargetDragged.emit(x, y)
+        else: # drag control point
+            self.pointDragged.emit(self.drag_row, x, y)
         event.accept()
         
-    # if holding control point and let go, release control point
+    # if holding control point or lock target and let go, release point
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and self.drag_row is not None:
-            self.drag_row = None
-            event.accept()
-            return
+        if event.button() == Qt.MouseButton.LeftButton:
+            if self.dragging_lock_target or self.drag_row is not None:
+                self.dragging_lock_target = False
+                self.drag_row = None
+                event.accept()
+                return
+
         super().mouseReleaseEvent(event)
         
     def setSnapping(self, index):
@@ -154,6 +171,7 @@ class FieldImage(QWidget):
                 center = self.to_pixel(field, *self.u_point)
                 color = QColor("#FF4081")
 
+                # draws the heading arrow if u_heading is not None
                 if self.u_heading is not None:
                     direction = QPointF(cos(self.u_heading), - sin(self.u_heading))
                     side = QPointF(-direction.y(), direction.x())
@@ -168,12 +186,27 @@ class FieldImage(QWidget):
                 painter.setPen(QPen(QColor("#FFFFFF"), 2))
                 painter.setBrush(color)
                 painter.drawEllipse(center, 5, 5)
+            
+            # draws the lock target if it is not None
+            if self.lock_target is not None:
+                center = self.to_pixel(field, *self.lock_target)
+                painter.setPen(QPen(QColor("#FFFFFF"), 2))
+                painter.setBrush(QColor("#00ACC1"))
+                painter.drawEllipse(center, 6, 6)
                 
     # updating the current u value and redrawing image
     def updateU(self, x, y, heading = None):
         self.u_point = (x,y)
         self.u_heading = heading
         self.update()
+        
+    def set_lock_target(self, target):
+        if target is None:
+            self.dragging_lock_target = False
+
+        if self.lock_target != target:
+            self.lock_target = target
+            self.update()
     
     # gets the new control points and updates image
     def updatePath(self, points, samples):
