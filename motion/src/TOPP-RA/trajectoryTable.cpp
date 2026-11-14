@@ -1,6 +1,7 @@
 #include "trajectoryTable.h"
 #include <cmath>
 #include <limits>
+#include <utility>
 
 // returns planned robot motion for each given time state
 std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedPathing& sample, const ParameterState& parameterState) {
@@ -76,7 +77,7 @@ std::optional<std::array<double, 8>> calculateVoltages(const DriveSettings& sett
     return voltages;
 }
 
-// calcuales robot motion at a given time (PASSED to frontEnd)
+// calcuales robot motion at a given time
 std::optional<TrajectoryState> evaluateRobotStateAtTime(const TrajectoryPlan& plan, std::uint32_t timeMs) {
     // returns u, paramter speed, and parameter acceleration
     const auto parameterState = plan.timeLaw.evaluate(timeMs);
@@ -93,7 +94,7 @@ std::optional<TrajectoryState> evaluateRobotStateAtTime(const TrajectoryPlan& pl
     return evaluateTrajectoryState(pathSample, *parameterState);
 }
 
-// wrapper for calculating time, wheel kinematics, and voltage calculations (PASSED to frontEnd)
+// wrapper for calculating time, wheel kinematics, and voltage calculations
 std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t timeMs) {
     // check validitiy
     if (!areKinematicSettingsValid(settings) || !areVoltageSettingsValid(settings)) {
@@ -132,12 +133,8 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
         return std::nullopt;
     }
 
-    const std::uint32_t finalTimeMs = static_cast<std::uint32_t>(std::llround(durationMs));
-
-    if (finalTimeMs == 0) {
-        return std::nullopt;
-    }
-
+    // positive durations truncated to whole milliseconds
+    const std::uint32_t finalTimeMs = static_cast<std::uint32_t>((durationMs));
     std::vector<TrajectoryReferenceSample> table;
     const bool needsHeadingUnwrap = std::holds_alternative<TangentHeadingSetting>(plan.headingSettings) || std::holds_alternative<LockHeadingSetting>(plan.headingSettings);
 
@@ -214,4 +211,47 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
     }
 
     return table; 
+}
+
+// saves supplied plan and settings for later usage calls
+TrajectorySamples::TrajectorySamples(const TrajectoryPlan& plan, const DriveSettings& settings)
+    : plan(plan), settings(settings) {
+}
+
+// prepares the samples and returns the final sample count (PASSED to frontend)
+std::optional<std::size_t> TrajectorySamples::prepareSamples(std::uint32_t samplePeriodMs) {
+    // clear any previously prepared samples
+    samples.clear();
+
+    // calcuates all samples
+    auto table = buildTrajectoryTable(plan, settings, samplePeriodMs);
+    if (!table) {
+        return std::nullopt;
+    }
+
+    samples = std::move(*table);
+    return samples.size();
+}
+
+// returns single prepared sample by index (PASSED to frontend)
+std::optional<TrajectorySample> TrajectorySamples::getSample(std::size_t index) const {
+    // input validity
+    if (index >= samples.size()) {
+        return std::nullopt;
+    }
+
+    const TrajectoryReferenceSample& row = samples[index];
+    TrajectorySample result{};
+
+    // saves nominal_state into array
+    for (std::size_t i = 0; i < result.nominal_state.size(); i++) {
+        result.nominal_state[i] = row.nominal_state[i];
+    }
+
+    // saves nominal_voltage into array
+    for (std::size_t i = 0; i < result.nominal_voltage.size(); i++) {
+        result.nominal_voltage[i] = row.nominal_voltage[i];
+    }
+
+    return result;
 }

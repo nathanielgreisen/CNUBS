@@ -1,5 +1,6 @@
 #pragma once
 #include "trajectory.h"
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -27,6 +28,31 @@ struct TrajectoryReferenceSample {
     float nominal_state[6];
 
     float nominal_voltage[8];
+};
+
+// values returned to frontend
+struct TrajectorySample {
+    // x, y, heading, velocityX, velocityY, angularVelocity
+    std::array<float, 6> nominal_state;
+
+    // final voltages for all eight motors 
+    std::array<float, 8> nominal_voltage;
+};
+
+class TrajectorySamples {
+    public: 
+        TrajectorySamples(const TrajectoryPlan& plan, const DriveSettings& settings);
+        
+        // prepares and saves samples; returns their final count
+        std::optional<std::size_t> prepareSamples(std::uint32_t samplePeriodMs);
+
+        // retrieve single prepared sample by index
+        std::optional<TrajectorySample> getSample(std::size_t index) const;
+    
+    private:
+        TrajectoryPlan plan;
+        DriveSettings settings;
+        std::vector<TrajectoryReferenceSample> samples;
 };
 
 std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedPathing& sample, const ParameterState& parameterState);
