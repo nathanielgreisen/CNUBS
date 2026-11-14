@@ -30,6 +30,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
     const bool needsHeadingUnwrap = std::holds_alternative<TangentHeadingSetting>(plan.headingSettings) || std::holds_alternative<LockHeadingSetting>(plan.headingSettings);
 
     // helper function to calculate and append one complete reference row
+    const auto kinematics = prepareDriveKinematics(settings);
     auto appendSample = [&](double time, std::uint32_t timeUs) -> bool {
         const auto parameterState = plan.timeLaw.evaluate(time);
         if (!parameterState) {
@@ -43,7 +44,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
             return false;
         }
 
-        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample);
+        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
         const auto voltages = calculateVoltages(settings, coefficients, *parameterState);
 
         if (!voltages) {

@@ -33,12 +33,13 @@ std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& 
 std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const PreparedSpline& spline, const HeadingSettings& headingSettings, int sampleCount) {
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
+    const auto kinematics = prepareDriveKinematics(settings);
 
     // assume sampleCount >= 2
     for (int i = 0; i < sampleCount; i++) {
         const float u = static_cast<float>(i) / static_cast<float>(sampleCount - 1);
         const EvaluatedPathing sample = evaluatePathing(spline, u, headingSettings);
-        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample);
+        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
 
         samples.push_back({u, calculatePathConstraints(settings, coefficients)});
     }

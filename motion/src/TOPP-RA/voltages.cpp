@@ -50,9 +50,10 @@ std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan
     if (!parameterState) {
         return std::nullopt;
     }
-
+    
+    const auto kinematics = prepareDriveKinematics(settings);
     const EvaluatedPathing sample = evaluatePathing(plan.spline, static_cast<float>(parameterState->u), plan.headingSettings);
-    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample);
+    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
 
     // convert planned parameter motion into eight voltages
     return calculateVoltages(settings, coefficients, *parameterState);

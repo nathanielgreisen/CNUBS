@@ -3,6 +3,16 @@
 #include "driveSettings.h"
 #include <array>
 
+struct WheelKinematics {
+    float forwardCoefficient;
+    float leftCoefficient;
+    float rotationCoefficient;
+};
+
+struct PreparedDriveKinematics {
+    std::array<WheelKinematics, 8> wheels;
+};
+
 struct WheelPathCoefficients {
     // wheel angular speed coefficient 
     std::array<float, 8> speedCoefficient;
@@ -10,5 +20,6 @@ struct WheelPathCoefficients {
     std::array<float, 8> speedCoefficientDerivative;
 };
 
-std::array<float, 8> calculateWheelSpeeds(const DriveSettings& settings, float forwardVelocity, float leftVelocity, float angularVelocity);
-WheelPathCoefficients calculateWheelPathCoefficients(const DriveSettings& driveSettings, const EvaluatedPathing& sample);
+PreparedDriveKinematics prepareDriveKinematics(const DriveSettings& settings);
+std::array<float, 8> calculateWheelSpeeds(const PreparedDriveKinematics& kinematics, float forwardVelocity, float leftVelocity, float angularVelocity);
+WheelPathCoefficients calculateWheelPathCoefficients(const PreparedDriveKinematics& kinematics, const EvaluatedPathing& sample);
