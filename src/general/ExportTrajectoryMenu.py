@@ -1,5 +1,6 @@
 from PySide6.QtWidgets import QDialog, QFileDialog, QGridLayout, QLabel, QLineEdit, QSpinBox, QComboBox, QPushButton, QGroupBox, QHBoxLayout, QTextEdit, QToolButton
 from PySide6.QtCore import Qt
+from errno import EROFS
 import textwrap, json
 import psutil, sys, os
 
@@ -42,12 +43,17 @@ class ExportTrajectoryMenu:
         # create the output
         file_path = ""
         self.progressLabel.setText("Exporting...")
-        if self.exportFormatInput.currentText() == "C++ SD-Card (Recommended)":
-            file_path = self.find_sd_card_path()
-            if file_path is None:
+        sd_card_export = self.exportFormatInput.currentText() == "C++ SD-Card (Recommended)"
+        if sd_card_export:
+            try:
+                sd_card_path = self.find_sd_card_path()
+            except OSError as e:
+                self.progressLabel.setText(f"Error finding SD card: {e}")
+                return
+            if sd_card_path is None:
                 self.progressLabel.setText("Error: No SD card found.")
                 return
-            file_path = os.path.join(file_path, f"{self.trajectoryNameInput.text()}.cpp")
+            file_path = os.path.join(sd_card_path, f"{self.trajectoryNameInput.text()}.cpp")
             
         # 
         elif self.exportFormatInput.currentText() == "C++ Raw":
@@ -79,19 +85,42 @@ class ExportTrajectoryMenu:
                     ))
                 self.progressLabel.setText(f"Exported to {file_path}")
                 self.exportMenu.close()
+            except OSError as e:
+                if sd_card_export and (isinstance(e, PermissionError) or e.errno == EROFS):
+                    self.progressLabel.setText(
+                        f"Cannot write to {file_path}. Check the SD adapter's lock switch. "
+                        "If the file already exists, close it or try a different trajectory name."
+                    )
+                else:
+                    self.progressLabel.setText(f"Error exporting: {e}")
             except Exception as e:
                 self.progressLabel.setText(f"Error exporting: {e}")
         else:
             self.progressLabel.setText("Export canceled. Click Export to try again.")
     
     def find_sd_card_path(self):
+        read_only_path = None
         for partition in psutil.disk_partitions(all=False):
-            if "removable" in partition.opts.lower(): # windows
+            options = partition.opts.lower().split(",")
+            if sys.platform == "win32":
+                # An empty reader can be listed as removable without a mounted filesystem.
+                if "removable" not in options or not partition.fstype:
+                    continue
+            elif sys.platform == "darwin":
+                if not partition.mountpoint.startswith("/Volumes/") or partition.fstype.lower() != "msdos":
+                    continue
+            else:
+                continue
+
+            if "rw" in options:
                 return partition.mountpoint
-            
-            # mac
-            if (sys.platform == "darwin" and partition.mountpoint.startswith("/Volumes/") and partition.fstype.lower() == "msdos" and "rw" in partition.opts.lower().split(",")):
-                return partition.mountpoint
+            if "ro" in options and read_only_path is None:
+                read_only_path = partition.mountpoint
+
+        if read_only_path is not None:
+            raise PermissionError(
+                f"{read_only_path} is read-only. Check the SD adapter's lock switch."
+            )
         return None
     
     def refreshResult(self):
@@ -278,6 +307,7 @@ class ExportTrajectoryMenu:
         cancelButton = QPushButton("Cancel")
         exportButton = QPushButton("Export")
         self.progressLabel = QLabel("Click Export to begin.")
+        self.progressLabel.setWordWrap(True)
         buttonsLayout.addWidget(self.progressLabel)
         buttonsLayout.addStretch()
         buttonsLayout.addWidget(exportButton)
