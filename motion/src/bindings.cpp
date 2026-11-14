@@ -17,6 +17,7 @@ PYBIND11_MODULE(motion, m) {
       py::arg("control_points"), py::arg("knots"),
       py::arg("u"), py::arg("degree") = cnubsDegree);
 
+    // slight rework of evaluateSpline() to return a vector of Point objects instead of a SplineResult struct
     m.def("evaluateSplineDerivative",
     [](const std::vector<Point>& controlPoints,
        const std::vector<float>& knots,
@@ -42,6 +43,7 @@ PYBIND11_MODULE(motion, m) {
     py::class_<LockHeadingSetting>(m, "LockHeadingSetting")
         .def(py::init<Point>());
 
+    // Heading functions from heading.h
     m.def("constantHeading", &constantHeading);
     m.def("linearHeading", &linearHeading);
     m.def("tangentHeading", &tangentHeading);

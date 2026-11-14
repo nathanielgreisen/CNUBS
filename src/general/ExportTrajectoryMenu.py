@@ -22,16 +22,16 @@ class ExportTrajectoryMenu:
     # This section is filled with placeholders, but it will contain the actual
     # motion functions to get the 4 pieces of data needed per sample
     # This is what the actual sample will look like:
-    # time_us         // This is time in microseconds at the sample
+    # time_ms         // This is time in milliseconds at the sample
     # nominal_state   // This is what the robot's position and velocity should be at the sample, contains x, y, theta, v_x, v_y, omega (rotational velocity)
     # nominal_voltage // This is what the robot's voltage for all 8 motors should be at the sample, contains 8 values
     # feedback_gain   // This is an 8x6 gain matrix, 6 gain values for each motor. This is TVLQR, which will not be implemented for a while, so all data will be fake
     def getSample(self, index, totalSamples): 
-        time_us = index * 10000 # 10 milliseconds per sample // FIGURE OUT WHY THIS IS NEEDED PER-SAMPLE
+        time_ms = index * 10 # 10 milliseconds per sample
         nominal_state = [0, 0, 0, 0, 0, 0] # x, y, theta, v_x, v_y, omega 
         nominal_voltage = [0, 0, 0, 0, 0, 0, 0, 0] # 8 motors
         feedback_gain = [[0, 0, 0, 0, 0, 0] for _ in range(8)]
-        return time_us, nominal_state, nominal_voltage, feedback_gain
+        return time_ms, nominal_state, nominal_voltage, feedback_gain
 
     def handleExport(self):
         if self.progressLabel is None:
@@ -55,7 +55,7 @@ class ExportTrajectoryMenu:
                 return
             file_path = os.path.join(sd_card_path, f"{self.trajectoryNameInput.text()}.cpp")
             
-        # 
+        # create the file dialog for the user to select where to save the file
         elif self.exportFormatInput.currentText() == "C++ Raw":
             file_path, selected_filter = QFileDialog.getSaveFileName(
                 self.exportMenu,
@@ -163,7 +163,7 @@ class ExportTrajectoryMenu:
             if i >= end_index: # make sure we arent getting a sample that doesnt exist
                 break
             
-            time_us, nominal_state, nominal_voltage, feedback_gain = self.getSample(i+index, totalSamples)
+            time_ms, nominal_state, nominal_voltage, feedback_gain = self.getSample(i+index, totalSamples)
             
             # converts all values to float so they write as 0.0 instead of 0
             nominal_state = [float(value) for value in nominal_state]
@@ -183,7 +183,7 @@ class ExportTrajectoryMenu:
                 
                 currentFormattedSample[i] = f"""    // S{i+index}
     {{
-        {time_us}u,
+        {time_ms}u,
         {{{nominal_state[0]}f, {nominal_state[1]}f, {nominal_state[2]}f, {nominal_state[3]}f, {nominal_state[4]}f, {nominal_state[5]}f}},
         {{{nominal_voltage[0]}f, {nominal_voltage[1]}f, {nominal_voltage[2]}f, {nominal_voltage[3]}f, {nominal_voltage[4]}f, {nominal_voltage[5]}f, {nominal_voltage[6]}f, {nominal_voltage[7]}f}},
         {{
@@ -205,7 +205,7 @@ class ExportTrajectoryMenu:
                 trajectoryTitle = "    \"trajectory\": ["
                 currentFormattedSample[i] = f"""    {{
             "current_index": {i+index},
-            "time_us": {time_us},
+            "time_ms": {time_ms},
             "nominal_state": [{nominal_state[0]}, {nominal_state[1]}, {nominal_state[2]}, {nominal_state[3]}, {nominal_state[4]}, {nominal_state[5]}],
             "nominal_voltage": [{nominal_voltage[0]}, {nominal_voltage[1]}, {nominal_voltage[2]}, {nominal_voltage[3]}, {nominal_voltage[4]}, {nominal_voltage[5]}, {nominal_voltage[6]}, {nominal_voltage[7]}],
             "feedback_gain": [
