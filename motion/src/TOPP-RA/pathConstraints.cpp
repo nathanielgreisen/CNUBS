@@ -31,16 +31,14 @@ std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& 
 
 // constraints for each sampled u value along spline
 std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const PreparedSpline& spline, const HeadingSettings& headingSettings, int sampleCount) {
-
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
-    const int maxOrder = requiredWheelDerivativeOrder(headingSettings);
 
     // assume sampleCount >= 2
     for (int i = 0; i < sampleCount; i++) {
         const float u = static_cast<float>(i) / static_cast<float>(sampleCount - 1);
-        const EvaluatedSpline sample = evaluateSpline(spline, u, maxOrder);
-        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample, headingSettings);
+        const EvaluatedPathing sample = evaluatePathing(spline, u, headingSettings);
+        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample);
 
         samples.push_back({u, calculatePathConstraints(settings, coefficients)});
     }

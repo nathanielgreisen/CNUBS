@@ -27,7 +27,6 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
     }
 
     std::vector<TrajectoryReferenceSample> table;
-    const int maxOrder = requiredWheelDerivativeOrder(plan.headingSettings);
     const bool needsHeadingUnwrap = std::holds_alternative<TangentHeadingSetting>(plan.headingSettings) || std::holds_alternative<LockHeadingSetting>(plan.headingSettings);
 
     // helper function to calculate and append one complete reference row
@@ -37,14 +36,14 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
             return false;
         }
 
-        const EvaluatedSpline sample = evaluateSpline(plan.spline, static_cast<float>(parameterState->u), maxOrder);
-        const auto robotState = evaluateTrajectoryState(sample, plan.headingSettings, *parameterState);
+        const EvaluatedPathing sample = evaluatePathing(plan.spline, static_cast<float>(parameterState->u), plan.headingSettings);
+        const auto robotState = evaluateTrajectoryState(sample, *parameterState);
 
         if (!robotState) {
             return false;
         }
 
-        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample, plan.headingSettings);
+        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample);
         const auto voltages = calculateVoltages(settings, coefficients, *parameterState);
 
         if (!voltages) {

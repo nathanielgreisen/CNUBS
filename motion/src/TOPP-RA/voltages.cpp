@@ -51,11 +51,8 @@ std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan
         return std::nullopt;
     }
 
-    const int maxOrder = requiredWheelDerivativeOrder(plan.headingSettings);
-    const EvaluatedSpline sample = evaluateSpline(plan.spline, static_cast<float>(parameterState->u), maxOrder);
-
-    // calculate wheel motion at specific u value
-    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample, plan.headingSettings);
+    const EvaluatedPathing sample = evaluatePathing(plan.spline, static_cast<float>(parameterState->u), plan.headingSettings);
+    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(settings, sample);
 
     // convert planned parameter motion into eight voltages
     return calculateVoltages(settings, coefficients, *parameterState);

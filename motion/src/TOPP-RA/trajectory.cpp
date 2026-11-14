@@ -3,18 +3,18 @@
 #include <utility>
 
 // returns planned robot motion for each given time state
-std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedSpline& sample, const HeadingSettings& headingSettings, const ParameterState& parameterState) {
+std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedPathing& sample, const ParameterState& parameterState) {
     // parameter values
     const double parameterSpeed = parameterState.speed;
     const double parameterAcceleration = parameterState.acceleration;
     const double squaredParameterSpeed = parameterSpeed * parameterSpeed;
 
     // position and heading values
-    const Point& position = sample.values[0];
-    const Point& firstDerivative = sample.values[1];
-    const Point& secondDerivative = sample.values[2];
-    const double heading = calculateHeading(sample, headingSettings);
-    const HeadingDerivatives headingDerivatives = evaluateHeadingDerivatives(sample, headingSettings);
+    const Point& position = sample.position;
+    const Point& firstDerivative = sample.firstDerivative;
+    const Point& secondDerivative = sample.secondDerivative;
+    const double heading = sample.heading;
+    const HeadingDerivatives headingDerivatives = sample.headingDerivatives;
 
     TrajectoryState state{};
     state.x = position.x;

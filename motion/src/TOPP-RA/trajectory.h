@@ -1,6 +1,6 @@
 #pragma once
+#include "CNUBS/pathing.h"
 #include "timeParameterization.h"
-#include "CNUBS/heading.h"
 #include "driveSettings.h"
 #include <optional>
 #include <variant>
@@ -40,6 +40,6 @@ struct TrajectoryPlan {
 };
 
 using TrajectoryPlanResult = std::variant<TrajectoryPlan, PlanningError>;
-std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedSpline& sample, const HeadingSettings& headingSettings, const ParameterState& parameterState);
+std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedPathing& sample, const ParameterState& parameterState);
 TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings,
     int sampleCount = 101, double startingParameterSpeed = 0.0, double endingParameterSpeed = 0.0);
