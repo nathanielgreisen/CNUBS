@@ -1,5 +1,4 @@
 #pragma once
-#include "CNUBS/pathing.h"
 #include "timeParameterization.h"
 #include "driveSettings.h"
 #include <optional>

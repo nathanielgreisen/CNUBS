@@ -8,7 +8,6 @@ add_library(cnubs_motion STATIC
     src/CNUBS/heading.cpp
     src/CNUBS/pathing.cpp
     src/TOPP-RA/driveSettings.cpp
-    src/TOPP-RA/driveKinematics.cpp
     src/TOPP-RA/pathConstraints.cpp
     src/TOPP-RA/passes.cpp
     src/TOPP-RA/timeParameterization.cpp
