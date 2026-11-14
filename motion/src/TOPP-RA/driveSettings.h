@@ -27,3 +27,4 @@ struct DriveSettings {
 
 DriveSettings makeDriveSettings();
 bool areKinematicSettingsValid(const DriveSettings& settings);
+bool areVoltageSettingsValid(const DriveSettings& settings);

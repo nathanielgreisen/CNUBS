@@ -4,12 +4,6 @@
 
 // returns planned robot motion for each given time state
 std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedSpline& sample, const HeadingSettings& headingSettings, const ParameterState& parameterState) {
-    // validate inputs
-    if (!std::isfinite(parameterState.u) || parameterState.u < 0.0 || parameterState.u > 1.0 || !std::isfinite(parameterState.speed) ||
-        parameterState.speed < 0.0 || !std::isfinite(parameterState.acceleration)) {
-            return std::nullopt;
-        }
-
     // parameter values
     const double parameterSpeed = parameterState.speed;
     const double parameterAcceleration = parameterState.acceleration;

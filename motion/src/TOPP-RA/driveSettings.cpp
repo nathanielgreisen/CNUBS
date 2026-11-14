@@ -60,3 +60,20 @@ bool areKinematicSettingsValid(const DriveSettings& settings) {
 
     return true;
 }
+
+// checks validitity of volocity results
+bool areVoltageSettingsValid(const DriveSettings& settings) {
+    // checks nonfinite voltage constraints
+    if (!std::isfinite(settings.maximumVoltage) || settings.maximumVoltage <= 0.0) {
+        return false;
+    }
+
+    // checks nonfinite feedforward voltage values
+    for (const WheelSettings& wheel : settings.wheels) {
+        if (!std::isfinite(wheel.kS) || wheel.kS < 0.0 || !std::isfinite(wheel.kV) || wheel.kV <= 0.0 || !std::isfinite(wheel.kA) || wheel.kA < 0.0) {
+            return false;
+        }
+    }
+
+    return true;
+}

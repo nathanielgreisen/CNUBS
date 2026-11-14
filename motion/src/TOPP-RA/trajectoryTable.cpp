@@ -5,6 +5,9 @@
 
 std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t samplePeriodUs) {
     // check validity
+    if (!areKinematicSettingsValid(settings) || !areVoltageSettingsValid(settings)) {
+        return std::nullopt;
+    }
     if (samplePeriodUs == 0) {
         return std::nullopt;
     }
@@ -13,7 +16,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
     const double durationUs = duration * 1000000.0;
 
     // check that duration fits within exported timestamp format
-    if (!std::isfinite(durationUs) || durationUs <= 0.0 || durationUs > std::numeric_limits<std::uint32_t>::max()) {
+    if (durationUs > std::numeric_limits<std::uint32_t>::max()) {
         return std::nullopt;
     }
 

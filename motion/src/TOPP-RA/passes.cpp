@@ -73,11 +73,6 @@ std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::vector<
 }
 
 std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::vector<PathConstraintSample>& samples, double endingParameterSpeed) {
-    // no spline
-    if (samples.empty()) {
-        return std::nullopt;
-    }
-
     std::vector<SquaredSpeedInterval> intervals(samples.size());
 
     // convert requested ending parameter speed to squared speed
@@ -156,15 +151,15 @@ std::optional<double> calculateForwardAcceleration(const std::vector<LinearPathC
 }
 
 std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstraintSample>& samples, const std::vector<SquaredSpeedInterval>& intervals, double startingParameterSpeed) {
-    if (samples.empty() || intervals.size() != samples.size()) {
-        return std::nullopt;
-    }
-
     ForwardPassResult result;
     result.squaredSpeeds.resize(samples.size());
-
     const double startingSquaredSpeed = startingParameterSpeed * startingParameterSpeed;
     const double startingTolerance = 1e-12 * std::max(1.0, std::abs(startingSquaredSpeed));
+
+    // check squared speed validity
+    if (!std::isfinite(startingSquaredSpeed)) {
+        return std::nullopt;
+    }
 
     // check if the requested start is allowed by the first backward interval
     if (startingSquaredSpeed < intervals.front().minimum - startingTolerance || startingSquaredSpeed > intervals.front().maximum + startingTolerance) {
@@ -197,6 +192,11 @@ std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstr
 
         // remove tiny overshoots at interval boundaries
         nextSquaredSpeed = std::clamp(nextSquaredSpeed, nextInterval.minimum, nextInterval.maximum);
+
+        // check next squared speed validity
+        if (!std::isfinite(nextSquaredSpeed)) {
+            return std::nullopt;
+        }
 
         result.squaredSpeeds[nextIndex] = nextSquaredSpeed;
     }

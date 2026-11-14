@@ -4,17 +4,6 @@
 
 // returns a vector of the arrival timestamp at each sample (101 samples gives 101 timestamps)
 std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult) {
-    if (samples.size() < 2 || forwardResult.squaredSpeeds.size() != samples.size()) {
-        return std::nullopt;
-    }
-
-    // check squared speed validity
-    for (double squaredSpeed : forwardResult.squaredSpeeds) {
-        if (!std::isfinite(squaredSpeed) || squaredSpeed < 0.0) {
-            return std::nullopt;
-        }
-    }
-
     // begin trajectory at time 0
     std::vector<double> timestamps(samples.size(), 0.0);
     
@@ -32,7 +21,7 @@ std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConst
         const double speedSum = currentSpeed + nextSpeed;
 
         // check converted speed validity
-        if (!std::isfinite(speedSum) || speedSum <= 0.0) {
+        if (speedSum <= 0.0) {
             return std::nullopt;
         }
 
@@ -97,12 +86,6 @@ std::optional<ParameterState> ParameterTimeLaw::evaluate(double time) const {
     const double nextSquaredSpeed = squaredSpeeds[segmentIndex + 1];
     const double deltaU = parameters[segmentIndex + 1] - parameters[segmentIndex];
     const double acceleration = (nextSquaredSpeed - squaredSpeed) / (2.0 * deltaU);
-
-    // check validity
-    if (!std::isfinite(acceleration)) {
-        return std::nullopt;
-    }
-
     const double startingSpeed = std::sqrt(squaredSpeed);
     const double elapsedTime = time - timestamps[segmentIndex];
 
@@ -122,7 +105,7 @@ std::optional<ParameterState> ParameterTimeLaw::evaluate(double time) const {
     }
 
     // check validity
-    if (!std::isfinite(state.u) || !std::isfinite(state.speed)) {
+    if (!std::isfinite(state.u) || state.u < 0.0 || state.u > 1.0 || !std::isfinite(state.speed) || state.speed < 0.0 || !std::isfinite(state.acceleration)) {
         return std::nullopt;
     }
 
