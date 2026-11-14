@@ -1,8 +1,104 @@
 #include "trajectoryTable.h"
 #include <cmath>
-#include <cstddef>
 #include <limits>
 
+// returns planned robot motion for each given time state
+std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedPathing& sample, const ParameterState& parameterState) {
+    // parameter values
+    const double parameterSpeed = parameterState.speed;
+    const double parameterAcceleration = parameterState.acceleration;
+    const double squaredParameterSpeed = parameterSpeed * parameterSpeed;
+
+    // position and heading values
+    const Point& position = sample.position;
+    const Point& firstDerivative = sample.firstDerivative;
+    const Point& secondDerivative = sample.secondDerivative;
+    const double heading = sample.heading;
+    const HeadingDerivatives headingDerivatives = sample.headingDerivatives;
+
+    TrajectoryState state{};
+    state.x = position.x;
+    state.y = position.y;
+    state.heading = heading;
+
+    // convert derivatives with respect to u to velocities
+    state.velocityX = firstDerivative.x * parameterSpeed;
+    state.velocityY = firstDerivative.y * parameterSpeed;
+    state.angularVelocity = headingDerivatives.first * parameterSpeed;
+
+    // convert derivatives with respect to u to accelerations
+    state.accelerationX = secondDerivative.x * squaredParameterSpeed + firstDerivative.x * parameterAcceleration;
+    state.accelerationY = secondDerivative.y * squaredParameterSpeed + firstDerivative.y * parameterAcceleration;
+    state.angularAcceleration = headingDerivatives.second * squaredParameterSpeed + headingDerivatives.first * parameterAcceleration;
+
+    // check validities
+    if (!std::isfinite(state.x) || !std::isfinite(state.y) || !std::isfinite(state.heading) || !std::isfinite(state.velocityX) || !std::isfinite(state.velocityY) || !std::isfinite(state.angularVelocity) ||
+        !std::isfinite(state.accelerationX) || !std::isfinite(state.accelerationY) || !std::isfinite(state.angularAcceleration)) {
+            return std::nullopt;
+        }
+
+    return state;
+}
+
+// returns an array of all 8 motor voltages at one instant
+std::optional<std::array<double, 8>> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const ParameterState& parameterState) {
+    const double squaredParameterSpeed = parameterState.speed * parameterState.speed;
+    std::array<double, 8> voltages{};
+
+    for (std::size_t i = 0; i < settings.wheels.size(); i++) {
+        const WheelSettings& wheel = settings.wheels[i];
+        const double c = coefficients.speedCoefficient[i];
+        const double cPrime = coefficients.speedCoefficientDerivative[i];
+
+        // convert parameter motion to wheel angular motion 
+        const double wheelSpeed = c * parameterState.speed;
+        const double wheelAcceleration = c * parameterState.acceleration + cPrime * squaredParameterSpeed;
+
+        // determine the direction of friction compensation
+        double direction = 0.0;
+
+        if (wheelSpeed > 0.0) {
+            direction = 1.0;
+        } else if (wheelSpeed < 0.0) {
+            direction = -1.0;
+        }
+
+        // estimate voltage needed for the planned wheel motion
+        const double voltage = wheel.kS * direction + wheel.kV * wheelSpeed + wheel.kA * wheelAcceleration;
+
+        if (!std::isfinite(voltage) || std::abs(voltage) > settings.maximumVoltage) {
+            return std::nullopt;
+        }
+
+        voltages[i] = voltage;
+    }
+
+    return voltages;
+}
+
+// wrapper for calculating time, wheel kinematics, and voltage calculations
+std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan& plan, const DriveSettings& settings, double time) {
+    // check validitiy
+    if (!areKinematicSettingsValid(settings) || !areVoltageSettingsValid(settings)) {
+        return std::nullopt;
+    }
+    
+    // find position, speed, and acceleration at given time
+    const auto parameterState = plan.timeLaw.evaluate(time);
+
+    if (!parameterState) {
+        return std::nullopt;
+    }
+    
+    const auto kinematics = prepareDriveKinematics(settings);
+    const EvaluatedPathing sample = evaluatePathing(plan.spline, static_cast<float>(parameterState->u), plan.headingSettings);
+    const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
+
+    // convert planned parameter motion into eight voltages
+    return calculateVoltages(settings, coefficients, *parameterState);
+}
+
+// returns a complete trajectory at the given time sample
 std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t samplePeriodUs) {
     // check validity
     if (!areKinematicSettingsValid(settings) || !areVoltageSettingsValid(settings)) {
@@ -64,7 +160,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
 
         // unwrap heading
         if (needsHeadingUnwrap && !table.empty()) {
-            row.state[2] = unwrapHeading(row.state[2], table.back().state[2]);
+            row.nominal_state[2] = unwrapHeading(row.nominal_state[2], table.back().nominal_state[2]);
         }
 
         for (std::size_t i = 0; i < voltages->size(); i++) {
@@ -72,7 +168,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
         }
 
         // check validation
-        for (float value : row.state) {
+        for (float value : row.nominal_state) {
             if (!std::isfinite(value)) {
                 return false;
             }

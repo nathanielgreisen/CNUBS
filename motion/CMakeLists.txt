@@ -12,7 +12,6 @@ add_library(cnubs_motion STATIC
     src/TOPP-RA/passes.cpp
     src/TOPP-RA/timeParameterization.cpp
     src/TOPP-RA/trajectory.cpp
-    src/TOPP-RA/voltages.cpp
     src/TOPP-RA/trajectoryTable.cpp
 )
 add_library(cnubs::motion ALIAS cnubs_motion)

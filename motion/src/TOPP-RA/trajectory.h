@@ -1,23 +1,7 @@
 #pragma once
 #include "timeParameterization.h"
 #include "driveSettings.h"
-#include <optional>
 #include <variant>
-
-// all units in millimeters and radians
-struct TrajectoryState {
-    double x;
-    double y;
-    double heading;
-
-    double velocityX;
-    double velocityY;
-    double angularVelocity;
-
-    double accelerationX;
-    double accelerationY;
-    double angularAcceleration;
-};
 
 // error types
 enum class PlanningError {
@@ -39,6 +23,5 @@ struct TrajectoryPlan {
 };
 
 using TrajectoryPlanResult = std::variant<TrajectoryPlan, PlanningError>;
-std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedPathing& sample, const ParameterState& parameterState);
 TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings,
     int sampleCount = 101, double startingParameterSpeed = 0.0, double endingParameterSpeed = 0.0);

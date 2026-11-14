@@ -2,44 +2,6 @@
 #include <cmath>
 #include <utility>
 
-// returns planned robot motion for each given time state
-std::optional<TrajectoryState> evaluateTrajectoryState(const EvaluatedPathing& sample, const ParameterState& parameterState) {
-    // parameter values
-    const double parameterSpeed = parameterState.speed;
-    const double parameterAcceleration = parameterState.acceleration;
-    const double squaredParameterSpeed = parameterSpeed * parameterSpeed;
-
-    // position and heading values
-    const Point& position = sample.position;
-    const Point& firstDerivative = sample.firstDerivative;
-    const Point& secondDerivative = sample.secondDerivative;
-    const double heading = sample.heading;
-    const HeadingDerivatives headingDerivatives = sample.headingDerivatives;
-
-    TrajectoryState state{};
-    state.x = position.x;
-    state.y = position.y;
-    state.heading = heading;
-
-    // convert derivatives with respect to u to velocities
-    state.velocityX = firstDerivative.x * parameterSpeed;
-    state.velocityY = firstDerivative.y * parameterSpeed;
-    state.angularVelocity = headingDerivatives.first * parameterSpeed;
-
-    // convert derivatives with respect to u to accelerations
-    state.accelerationX = secondDerivative.x * squaredParameterSpeed + firstDerivative.x * parameterAcceleration;
-    state.accelerationY = secondDerivative.y * squaredParameterSpeed + firstDerivative.y * parameterAcceleration;
-    state.angularAcceleration = headingDerivatives.second * squaredParameterSpeed + headingDerivatives.first * parameterAcceleration;
-
-    // check validities
-    if (!std::isfinite(state.x) || !std::isfinite(state.y) || !std::isfinite(state.heading) || !std::isfinite(state.velocityX) || !std::isfinite(state.velocityY) || !std::isfinite(state.angularVelocity) ||
-        !std::isfinite(state.accelerationX) || !std::isfinite(state.accelerationY) || !std::isfinite(state.angularAcceleration)) {
-            return std::nullopt;
-        }
-
-    return state;
-}
-
 // combines all TOPP-RA planning steps and returns the planned trajectory data
 TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings, 
     int sampleCount, double startingParameterSpeed, double endingParameterSpeed) {
