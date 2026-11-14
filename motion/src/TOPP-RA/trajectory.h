@@ -24,4 +24,4 @@ struct TrajectoryPlan {
 
 using TrajectoryPlanResult = std::variant<TrajectoryPlan, PlanningError>;
 TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings,
-    int sampleCount = 101, double startingParameterSpeed = 0.0, double endingParameterSpeed = 0.0);
+    int sampleCount = 201, double startingParameterSpeed = 0.0, double endingParameterSpeed = 0.0);

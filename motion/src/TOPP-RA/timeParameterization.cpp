@@ -2,7 +2,7 @@
 #include <cmath>
 #include <utility>
 
-// returns a vector of the arrival timestamp at each sample (101 samples gives 101 timestamps)
+// returns a vector of the arrival timestamp at each sample (201 samples gives 201 timestamps)
 std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult) {
     // begin trajectory at time 0
     std::vector<double> timestamps(samples.size(), 0.0);
@@ -25,9 +25,9 @@ std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConst
             return std::nullopt;
         }
 
-        // time calculation
-        const double duration = 2.0 * deltaU / speedSum;
-        const double nextTime = timestamps[currentIndex] + duration;
+        // Parameter speeds are per second; calculated durations are milliseconds.
+        const double durationMs = 2000.0 * deltaU / speedSum;
+        const double nextTime = timestamps[currentIndex] + durationMs;
 
         if (!std::isfinite(nextTime) || nextTime <= timestamps[currentIndex]) {
             return std::nullopt;
@@ -67,17 +67,17 @@ double ParameterTimeLaw::duration() const {
 }
 
 // finds u(t) -- gives parameter position, speed, and acceleration at a given time
-std::optional<ParameterState> ParameterTimeLaw::evaluate(double time) const {
+std::optional<ParameterState> ParameterTimeLaw::evaluate(double timeMs) const {
     const std::size_t sampleCount = parameters.size();
 
     // check time validity 
-    if (!std::isfinite(time) || time < timestamps.front() || time > timestamps.back()) {
+    if (!std::isfinite(timeMs) || timeMs < timestamps.front() || timeMs > timestamps.back()) {
         return std::nullopt;
     }
 
     // find the segment containing the requested time
     std::size_t segmentIndex = 0;
-    while (segmentIndex + 1 < sampleCount - 1 && time >= timestamps[segmentIndex + 1]) {
+    while (segmentIndex + 1 < sampleCount - 1 && timeMs >= timestamps[segmentIndex + 1]) {
         segmentIndex++;
     }
 
@@ -87,17 +87,17 @@ std::optional<ParameterState> ParameterTimeLaw::evaluate(double time) const {
     const double deltaU = parameters[segmentIndex + 1] - parameters[segmentIndex];
     const double acceleration = (nextSquaredSpeed - squaredSpeed) / (2.0 * deltaU);
     const double startingSpeed = std::sqrt(squaredSpeed);
-    const double elapsedTime = time - timestamps[segmentIndex];
+    const double elapsedTime = timeMs - timestamps[segmentIndex];
 
     // stores parameter position, speed, and acceleration within the segment
     ParameterState state{
-        static_cast<double>(parameters[segmentIndex]) + startingSpeed * elapsedTime + 0.5 * acceleration * elapsedTime * elapsedTime, 
-        startingSpeed + acceleration * elapsedTime,
+        static_cast<double>(parameters[segmentIndex]) + startingSpeed * elapsedTime / 1000.0 + 0.5 * acceleration * elapsedTime * elapsedTime / 1000000.0, 
+        startingSpeed + acceleration * elapsedTime / 1000.0,
         acceleration
     };
 
     // account for tolerances at the endpoint
-    if (time == timestamps.back()) {
+    if (timeMs == timestamps.back()) {
         const double endingSquaredSpeed = squaredSpeeds.back();
 
         state.u = parameters.back();

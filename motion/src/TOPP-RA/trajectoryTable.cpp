@@ -77,9 +77,9 @@ std::optional<std::array<double, 8>> calculateVoltages(const DriveSettings& sett
 }
 
 // calcuales robot motion at a given time (PASSED to frontEnd)
-std::optional<TrajectoryState> evaluateRobotStateAtTime(const TrajectoryPlan& plan, double time) {
+std::optional<TrajectoryState> evaluateRobotStateAtTime(const TrajectoryPlan& plan, std::uint32_t timeMs) {
     // returns u, paramter speed, and parameter acceleration
-    const auto parameterState = plan.timeLaw.evaluate(time);
+    const auto parameterState = plan.timeLaw.evaluate(timeMs);
 
     // check validity
     if (!parameterState) {
@@ -94,14 +94,14 @@ std::optional<TrajectoryState> evaluateRobotStateAtTime(const TrajectoryPlan& pl
 }
 
 // wrapper for calculating time, wheel kinematics, and voltage calculations (PASSED to frontEnd)
-std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan& plan, const DriveSettings& settings, double time) {
+std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t timeMs) {
     // check validitiy
     if (!areKinematicSettingsValid(settings) || !areVoltageSettingsValid(settings)) {
         return std::nullopt;
     }
     
     // find position, speed, and acceleration at given time
-    const auto parameterState = plan.timeLaw.evaluate(time);
+    const auto parameterState = plan.timeLaw.evaluate(timeMs);
 
     if (!parameterState) {
         return std::nullopt;
@@ -116,26 +116,25 @@ std::optional<std::array<double, 8>> evaluateVoltagesAtTime(const TrajectoryPlan
 }
 
 // returns a complete trajectory at the given time sample
-std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t samplePeriodUs) {
+std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const TrajectoryPlan& plan, const DriveSettings& settings, std::uint32_t samplePeriodMs) {
     // check validity
     if (!areKinematicSettingsValid(settings) || !areVoltageSettingsValid(settings)) {
         return std::nullopt;
     }
-    if (samplePeriodUs == 0) {
+    if (samplePeriodMs == 0) {
         return std::nullopt;
     }
 
-    const double duration = plan.timeLaw.duration();
-    const double durationUs = duration * 1000000.0;
+    const double durationMs = plan.timeLaw.duration();
 
-    // check that duration fits within exported timestamp format
-    if (durationUs > std::numeric_limits<std::uint32_t>::max()) {
+    // check before rounding and converting to teh exported integer type
+    if (!std::isfinite(durationMs) || durationMs <= 0.0 || durationMs > std::numeric_limits<std::uint32_t>::max()) {
         return std::nullopt;
     }
 
-    const std::uint32_t finalTimeUs = static_cast<std::uint32_t>(std::llround(durationUs));
+    const std::uint32_t finalTimeMs = static_cast<std::uint32_t>(std::llround(durationMs));
 
-    if (finalTimeUs == 0) {
+    if (finalTimeMs == 0) {
         return std::nullopt;
     }
 
@@ -144,8 +143,8 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
 
     // helper function to calculate and append one complete reference row
     const auto kinematics = prepareDriveKinematics(settings);
-    auto appendSample = [&](double time, std::uint32_t timeUs) -> bool {
-        const auto parameterState = plan.timeLaw.evaluate(time);
+    auto appendSample = [&](double timeMs, std::uint32_t timestampMs) -> bool {
+        const auto parameterState = plan.timeLaw.evaluate(timeMs);
         if (!parameterState) {
             return false;
         }
@@ -164,7 +163,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
             return false;
         }
 
-        TrajectoryReferenceSample row{timeUs,
+        TrajectoryReferenceSample row{timestampMs,
             {
                 static_cast<float>(robotState->x),
                 static_cast<float>(robotState->y),
@@ -201,16 +200,16 @@ std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(const
         return true;
     };
 
-    // generate regular timestamps
-    for (std::uint64_t timeUs = 0; timeUs < finalTimeUs; timeUs += samplePeriodUs) {
-        const double time = static_cast<double>(timeUs) / 1000000.0;
+    // generate regular millisecond timestamps
+    for (std::uint64_t timeMs = 0; timeMs < finalTimeMs; timeMs += samplePeriodMs) {
+        const double time = static_cast<double>(timeMs);
 
-        if (!appendSample(time, static_cast<std::uint32_t>(timeUs))) {
+        if (!appendSample(time, static_cast<std::uint32_t>(timeMs))) {
             return std::nullopt;
         }
     }
 
-    if (!appendSample(duration, finalTimeUs)) {
+    if (!appendSample(durationMs, finalTimeMs)) {
         return std::nullopt;
     }
 
