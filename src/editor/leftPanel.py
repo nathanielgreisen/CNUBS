@@ -74,6 +74,32 @@ def initLeftPanel(layout, field_image):
             
         refresh()
     
+    def refresh_lock_target():
+        field_image.set_lock_target(headingEditor.selected_lock_target())
+
+    def move_lock_target(x, y):
+        if headingEditor.selected_lock_target() is None:
+            return
+
+        row = headingEditor.table.currentRow()
+        start_u = headingEditor.segments[row - 1]["end_u"]
+        end_u = headingEditor.segments[row]["end_u"]
+        u = u_slider.value() / 1000
+
+        inside_lock = start_u <= u < end_u
+        at_path_end = u == end_u == 1.0
+
+        if not (inside_lock or at_path_end):
+            with QtCore.QSignalBlocker(u_slider):
+                u_slider.setValue(round(start_u * 1000))
+
+        headingEditor.move_lock_target(x, y)
+
+    headingEditor.table.currentCellChanged.connect(refresh_lock_target)
+    headingEditor.segmentsChanged.connect(refresh_lock_target)
+    field_image.lockTargetDragged.connect(move_lock_target)
+    refresh_lock_target()
+    
     # handle all of the connections
     handleConnections(headingEditor, u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown)
 

@@ -53,6 +53,25 @@ class HeadingEditor(QWidget):
         self.settings_box = QGroupBox("Heading Settings") 
         settings_layout = QVBoxLayout(self.settings_box)
         
+        boundary_layout = QHBoxLayout()
+        settings_layout.addLayout(boundary_layout)
+
+        self.start_u_input = QDoubleSpinBox()
+        self.end_u_input = QDoubleSpinBox()
+
+        for spin_box, prefix in (
+            (self.start_u_input, "Start u: "),
+            (self.end_u_input, "End u: "),
+        ):
+            spin_box.setDecimals(2)
+            spin_box.setSingleStep(0.01)
+            spin_box.setKeyboardTracking(False)
+            spin_box.setPrefix(prefix)
+            boundary_layout.addWidget(spin_box)
+
+        self.start_u_input.valueChanged.connect(self.set_start_u)
+        self.end_u_input.valueChanged.connect(self.set_end_u)
+        
         # Heading and end heading input boxes
         h_box_layout = QHBoxLayout()
         settings_layout.addLayout(h_box_layout)
@@ -202,21 +221,48 @@ class HeadingEditor(QWidget):
 
     # refreshes the settings box based on the selected segment
     def refresh_settings(self):
-        self.heading_input.hide()
-        self.end_heading_input.hide()
-
         # get the selected row and check if its valid
         row = self.table.currentRow()
         if not 0 <= row < len(self.segments):
             self.settings_box.setTitle("Heading Settings") # i dont think this will ever happen but just in case ig
             self.settings_note.setText("Select a segment to edit its heading.")
+            self.start_u_input.hide()
+            self.end_u_input.hide()
+            self.heading_input.hide()
+            self.end_heading_input.hide()
             return
 
         # get the segment and its settings
         segment = self.segments[row]
         start_u = 0.0 if row == 0 else self.segments[row - 1]["end_u"]
         end_u = segment["end_u"]
+        row_count = len(self.segments)
+
+        with QSignalBlocker(self.start_u_input), QSignalBlocker(self.end_u_input):
+            self.start_u_input.setRange(
+                row / 100,
+                (100 - (row_count - row)) / 100 if row > 0 else 0.0,
+            )
+            self.start_u_input.setValue(start_u)
+
+            self.end_u_input.setRange(
+                (row + 1) / 100 if row < row_count - 1 else 1.0,
+                (100 - (row_count - row - 1)) / 100,
+            )
+            self.end_u_input.setValue(end_u)
+
+        self.start_u_input.setReadOnly(row == 0)
+        self.end_u_input.setReadOnly(row == row_count - 1)
+        self.start_u_input.show()
+        self.end_u_input.show()
+        
         mode = segment["type"]
+        if mode in TRACKING_MODES: # if the segment is a tracking segment, hide the heading inputs and show the tracking note
+            self.heading_input.hide()
+
+        self.end_heading_input.setVisible( # show end heading input if segment is linear and not linked to tangent or lock
+            mode == "Linear" and not segment["settings"].get("auto_transition")
+        )
         self.target_x_input.setVisible(mode == "Lock")
         self.target_y_input.setVisible(mode == "Lock")
         self.settings_box.setTitle(f"{mode.upper()} | u: {start_u:.2f} -> {end_u:.2f}") # ooo fancy title
@@ -234,21 +280,13 @@ class HeadingEditor(QWidget):
         if mode == "Tangent": # yayayay tangent finally added
             self.settings_note.setText("Follows the path tangent.")
             return
-        
-        # if the segment is linked to a tangent segmentt then show the tangent heading
-        if segment["settings"].get("auto_transition"):
-            target = self.ending_heading(row)
-            if target is None:
-                self.settings_note.setText("Tangent heading is undefined at the handoff.")
-            else:
-                self.settings_note.setText(
-                    f"Turns to {target:.2f}° at u = {end_u:.2f}, then follows the tangent."
-                )
-            return
 
         # show the correct input boxes and set their values
         is_linear = mode == "Linear"
         start_angle = self.starting_heading(row)
+        
+        # show the heading input box if the starting angle is available
+        self.heading_input.setVisible(start_angle is not None)
 
         # show the start angle input box if the starting angle is available
         if start_angle is not None:
@@ -306,7 +344,7 @@ class HeadingEditor(QWidget):
                 self.segmentsChanged.emit()
         
     # sets the target position for a lock segment
-    def set_lock_target(self, value):
+    def set_lock_target(self, _value=None):
         row = self.table.currentRow()
         if not 0 <= row < len(self.segments):
             return
@@ -317,6 +355,67 @@ class HeadingEditor(QWidget):
 
         segment["settings"]["target_x"] = self.target_x_input.value()
         segment["settings"]["target_y"] = self.target_y_input.value()
+        self.segmentsChanged.emit()
+        
+    def selected_lock_target(self):
+        row = self.table.currentRow()
+        if not 0 <= row < len(self.segments):
+            return None
+
+        segment = self.segments[row]
+        if segment["type"] != "Lock":
+            return None
+
+        settings = segment["settings"]
+        return settings["target_x"], settings["target_y"]
+
+    def move_lock_target(self, x, y):
+        if self.selected_lock_target() is None:
+            return
+
+        with QSignalBlocker(self.target_x_input), QSignalBlocker(self.target_y_input):
+            self.target_x_input.setValue(x)
+            self.target_y_input.setValue(y)
+
+        self.set_lock_target()
+        
+    def set_start_u(self, value):
+        row = self.table.currentRow()
+        if row > 0:
+            self.set_split_boundary(row, value)
+
+    def set_end_u(self, value):
+        row = self.table.currentRow()
+        if 0 <= row < len(self.segments) - 1:
+            self.set_split_boundary(row + 1, value)
+
+    def set_split_boundary(self, boundary, value):
+        # The first boundary is implicit. Each row stores only its end.
+        ticks = [0] + [round(segment["end_u"] * 100) for segment in self.segments]
+        last = len(ticks) - 1
+
+        if not 0 < boundary < last:
+            return
+
+        # Leave at least one tick for each row on either side.
+        minimum = boundary
+        maximum = 100 - (last - boundary)
+        ticks[boundary] = max(minimum, min(round(value * 100), maximum))
+
+        # Move any neighbors that would overlap the edited boundary.
+        for index in range(boundary - 1, 0, -1):
+            ticks[index] = min(ticks[index], ticks[index + 1] - 1)
+
+        for index in range(boundary + 1, last):
+            ticks[index] = max(ticks[index], ticks[index - 1] + 1)
+
+        for row, segment in enumerate(self.segments):
+            start_u = ticks[row] / 100
+            end_u = ticks[row + 1] / 100
+            segment["end_u"] = end_u
+            self.table.setItem(row, 0, QTableWidgetItem(f"{start_u:.2f}"))
+            self.table.setItem(row, 1, QTableWidgetItem(f"{end_u:.2f}"))
+
         self.segmentsChanged.emit()
         
     # refreshes the table to show the current segments
@@ -339,9 +438,8 @@ class HeadingEditor(QWidget):
             # third box is dropdown for heading type
             dropdown = QComboBox()
             if linked:
-                dropdown.addItem("Linear -> Tangent")
+                dropdown.addItem(f"Linear -> {self.segments[row + 1]['type']}")
                 dropdown.setEnabled(False)
-                dropdown.addItem(f"Linkear -> {self.segments[row + 1]['type']}")
             else:
                 dropdown.addItems(["Constant", "Tangent", "Linear", "Lock"])
                 dropdown.setCurrentText(segment["type"])

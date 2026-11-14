@@ -34,8 +34,8 @@ from general.ExportTrajectoryMenu import ExportTrajectoryMenu
 #   Show/Hide Snapping Grid [N]    // Shows a grid on the map with detail at the same level as the user's snapping grid
 #   divider [Y]                    // divider because of forced Mac fullscreen button
 
-# Trajectory [N]            // The main menu for exporting trajectories
-#   Export Trajectory [N]   // Opens menu for exporting the trajectory, MOST IMPORTANT PART OF MENU BAR
+# Trajectory [Y]            // The main menu for exporting trajectories
+#   Export Trajectory [Y]   // Opens menu for exporting the trajectory, MOST IMPORTANT PART OF MENU BAR
 
 # Help [Y]                // The help menu
 #   Report an Issue [Y]   // Links to github issues page
