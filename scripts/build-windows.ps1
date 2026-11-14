@@ -72,10 +72,11 @@ try {
     $appName = 'CNUBS Development Build'
     Invoke-BuildTool $buildPython @(
         '-m', 'PyInstaller', '--noconfirm', '--onedir', '--windowed',
-        '--name', $appName, '--icon', 'packaging/CNUBS.ico',
-        '--paths', $nativeDir, '--add-data', 'resources:resources',
+        '--name', $appName, '--icon', (Join-Path $repoRoot 'packaging/CNUBS.ico'),
+        # PyInstaller resolves data sources relative to --specpath.
+        '--paths', $nativeDir, '--add-data', "$(Join-Path $repoRoot 'resources'):resources",
         '--specpath', $workDir, '--workpath', (Join-Path $workDir 'pyinstaller'),
-        '--distpath', $appDir, 'src/main.py'
+        '--distpath', $appDir, (Join-Path $repoRoot 'src/main.py')
     )
 
     $executablePath = Join-Path (Join-Path $appDir $appName) "$appName.exe"
