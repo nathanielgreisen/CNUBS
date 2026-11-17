@@ -12,20 +12,24 @@ PYBIND11_MODULE(motion, m) {
         .def_readwrite("x", &Point::x)
         .def_readwrite("y", &Point::y);
 
+    // PreparedSpline struct from CNUBS.h
+    py::class_<PreparedSpline>(m, "PreparedSpline")
+        .def(py::init<const std::vector<Point>&, const std::vector<float>&>(), 
+          py::arg("control_points"), py::arg("knots"));
+
     // evaluateSinglePoint() from CNUBS.h
-    m.def("evaluateSinglePoint", &evaluateSinglePoint, 
-      py::arg("control_points"), py::arg("knots"),
-      py::arg("u"), py::arg("degree") = cnubsDegree);
+    m.def("evaluateSinglePoint", 
+    [](const PreparedSpline& spline, float u) {
+        return evaluateSpline(spline, u, 0).values[0];
+      }, 
+      py::arg("spline"), py::arg("u"));
 
     // slight rework of evaluateSpline() to return a vector of Point objects instead of a SplineResult struct
     m.def("evaluateSplineDerivative",
-    [](const std::vector<Point>& controlPoints,
-       const std::vector<float>& knots,
-       float u) {
-        const PreparedSpline spline(controlPoints, knots);
+    [](const PreparedSpline& spline, float u) {
         return evaluateSpline(spline, u, 1).values[1];
        },
-       py::arg("control_points"), py::arg("knots"), py::arg("u"));
+       py::arg("spline"), py::arg("u"));
 
     // ConstantHeadingSetting struct from heading.h
     py::class_<ConstantHeadingSetting>(m, "ConstantHeadingSetting")
