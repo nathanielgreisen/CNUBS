@@ -150,9 +150,8 @@ std::optional<double> calculateForwardAcceleration(const std::vector<LinearPathC
     return maximumAcceleration;
 }
 
-std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstraintSample>& samples, const std::vector<SquaredSpeedInterval>& intervals, double startingParameterSpeed) {
-    ForwardPassResult result;
-    result.squaredSpeeds.resize(samples.size());
+std::optional<std::vector<double>> computeForwardPass(const std::vector<PathConstraintSample>& samples, const std::vector<SquaredSpeedInterval>& intervals, double startingParameterSpeed) {
+    std::vector<double> result(samples.size());
     const double startingSquaredSpeed = startingParameterSpeed * startingParameterSpeed;
     const double startingTolerance = 1e-12 * std::max(1.0, std::abs(startingSquaredSpeed));
 
@@ -167,12 +166,12 @@ std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstr
     }
 
     // tolerance differences
-    result.squaredSpeeds.front() = std::clamp(startingSquaredSpeed, intervals.front().minimum, intervals.front().maximum);
+    result.front() = std::clamp(startingSquaredSpeed, intervals.front().minimum, intervals.front().maximum);
 
     for (std::size_t currentIndex = 0; currentIndex + 1 < samples.size(); currentIndex++) {
         const std::size_t nextIndex = currentIndex + 1;
         const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
-        const double squaredSpeed = result.squaredSpeeds[currentIndex];
+        const double squaredSpeed = result[currentIndex];
         const auto segmentConstraints = calculateSegmentConstraints(samples[currentIndex], samples[nextIndex]);
         const auto acceleration = calculateForwardAcceleration(segmentConstraints, deltaU, squaredSpeed, intervals[nextIndex]);
 
@@ -198,7 +197,7 @@ std::optional<ForwardPassResult> computeForwardPass(const std::vector<PathConstr
             return std::nullopt;
         }
 
-        result.squaredSpeeds[nextIndex] = nextSquaredSpeed;
+        result[nextIndex] = nextSquaredSpeed;
     }
 
     return result;

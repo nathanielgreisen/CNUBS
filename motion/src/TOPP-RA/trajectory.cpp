@@ -32,7 +32,7 @@ TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const Pr
         }
 
         // arrival time at every sample
-        auto timeLaw = ParameterTimeLaw::create(samples, *forwardResult);
+        auto timeLaw = ParameterTimeLaw::create(samples, std::move(*forwardResult));
         if (!timeLaw) {
             return PlanningError::TimestampCalculationFailed;
         }

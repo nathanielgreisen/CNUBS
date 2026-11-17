@@ -13,7 +13,7 @@ struct ParameterState {
 // restricts editing timing data (time units in milliseconds)
 class ParameterTimeLaw {
     public:
-        static std::optional<ParameterTimeLaw> create(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult);
+        static std::optional<ParameterTimeLaw> create(const std::vector<PathConstraintSample>& samples, std::vector<double> squaredSpeeds);
         std::optional<ParameterState> evaluate(double timeMs) const;
         double duration() const;
     private:
@@ -23,4 +23,4 @@ class ParameterTimeLaw {
         std::vector<double> timestamps;
 };
 
-std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult);
+std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const std::vector<double>& squaredSpeeds);

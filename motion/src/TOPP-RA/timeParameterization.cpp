@@ -3,7 +3,7 @@
 #include <utility>
 
 // returns a vector of the arrival timestamp at each sample (201 samples gives 201 timestamps)
-std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult) {
+std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const std::vector<double>& squaredSpeeds) {
     // begin trajectory at time 0
     std::vector<double> timestamps(samples.size(), 0.0);
     
@@ -16,8 +16,8 @@ std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConst
         }
 
         // convert squared speeds back to parameter speeds
-        const double currentSpeed = std::sqrt(forwardResult.squaredSpeeds[currentIndex]);
-        const double nextSpeed = std::sqrt(forwardResult.squaredSpeeds[nextIndex]);
+        const double currentSpeed = std::sqrt(squaredSpeeds[currentIndex]);
+        const double nextSpeed = std::sqrt(squaredSpeeds[nextIndex]);
         const double speedSum = currentSpeed + nextSpeed;
 
         // check converted speed validity
@@ -40,8 +40,8 @@ std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConst
 }
 
 // calcuates and packages timestamps from the passes speed profile 
-std::optional<ParameterTimeLaw> ParameterTimeLaw::create(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult) {
-    auto arrivalTimes = computeTimestamps(samples, forwardResult);
+std::optional<ParameterTimeLaw> ParameterTimeLaw::create(const std::vector<PathConstraintSample>& samples, std::vector<double> squaredSpeeds) {
+    auto arrivalTimes = computeTimestamps(samples, squaredSpeeds);
     
     // check validitity 
     if (!arrivalTimes) {
@@ -56,7 +56,7 @@ std::optional<ParameterTimeLaw> ParameterTimeLaw::create(const std::vector<PathC
         result.parameters.push_back(sample.u);
     }
 
-    result.squaredSpeeds = forwardResult.squaredSpeeds;
+    result.squaredSpeeds = std::move(squaredSpeeds);
     result.timestamps = std::move(*arrivalTimes);
 
     return result;
