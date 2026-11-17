@@ -17,9 +17,20 @@ struct TrajectoryReferenceSample {
     std::array<float, 8> nominal_voltage;
 };
 
+// error types
+enum class PlanningError {
+    InvalidDriveSettings,
+    InvalidStartingSpeed,
+    InvalidEndingSpeed,
+    BackwardPassFailed,
+    ForwardPassFailed,
+    TimestampCalculationFailed,
+};
+
 class Trajectory {
     public: 
-        Trajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, ParameterTimeLaw timeLaw, const std::array<WheelKinematics, 8>& kinematics);
+        Trajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, 
+            int sampleCount = 201, double startingParameterSpeed = 0.0, double endingParameterSpeed = 0.0);
         
         // prepares and saves samples; returns their final count
         std::optional<std::size_t> prepareSamples(std::uint32_t samplePeriodMs);
@@ -31,23 +42,12 @@ class Trajectory {
         PreparedSpline spline;
         HeadingSettings headingSettings;
         DriveSettings settings;
-        ParameterTimeLaw timeLaw;
-        std::array<WheelKinematics, 8> kinematics;
+        int sampleCount;
+        double startingParameterSpeed;
+        double endingParameterSpeed;
+        std::optional<ParameterTimeLaw> timeLaw;
+        std::array<WheelKinematics, 8> kinematics{};
         std::vector<TrajectoryReferenceSample> samples;
-
+        std::optional<PlanningError> planTimeLaw();
         std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(std::uint32_t samplePeriodMs) const;
 };
-
-// error types
-enum class PlanningError {
-    InvalidDriveSettings,
-    InvalidStartingSpeed,
-    InvalidEndingSpeed,
-    BackwardPassFailed,
-    ForwardPassFailed,
-    TimestampCalculationFailed,
-};
-
-using TrajectoryResult = std::variant<Trajectory, PlanningError>;
-TrajectoryResult planTrajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings,
-    int sampleCount = 201, double startingParameterSpeed = 0.0, double endingParameterSpeed = 0.0);

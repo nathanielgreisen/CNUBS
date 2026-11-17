@@ -42,6 +42,9 @@ static std::optional<std::array<double, 8>> calculateVoltages(const DriveSetting
 // returns a complete trajectory at the given time sample
 std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajectoryTable(std::uint32_t samplePeriodMs) const {
     // check validity
+    if (!timeLaw) {
+        return std::nullopt;
+    }
     if (!areKinematicSettingsValid(settings) || !areVoltageSettingsValid(settings)) {
         return std::nullopt;
     }
@@ -49,7 +52,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajector
         return std::nullopt;
     }
 
-    const double durationMs = timeLaw.duration();
+    const double durationMs = timeLaw->duration();
 
     // check before rounding and converting to teh exported integer type
     if (!std::isfinite(durationMs) || durationMs <= 0.0 || durationMs > std::numeric_limits<std::uint32_t>::max()) {
@@ -65,7 +68,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajector
 
     // helper function to calculate and append one complete reference row
     auto appendSample = [&](double timeMs, std::uint32_t timestampMs) -> bool {
-        const auto parameterState = timeLaw.evaluate(timeMs);
+        const auto parameterState = timeLaw->evaluate(timeMs);
         if (!parameterState) {
             return false;
         }
@@ -132,15 +135,25 @@ std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajector
     return table; 
 }
 
-// saves geometry, drive settings, and timing
-Trajectory::Trajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, ParameterTimeLaw timeLaw, const std::array<WheelKinematics, 8>& kinematics)
-    : spline(spline), headingSettings(headingSettings), settings(settings), timeLaw(std::move(timeLaw)), kinematics(kinematics) {
+// stores geometry, drive settings, and planning inputs
+Trajectory::Trajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, 
+    int sampleCount, double startingParameterSpeed, double endingParameterSpeed)
+    : spline(spline), headingSettings(headingSettings), settings(settings), sampleCount(sampleCount),
+    startingParameterSpeed(startingParameterSpeed), endingParameterSpeed(endingParameterSpeed) {
 }
 
 // prepares the samples and returns the final sample count (PASSED to frontend)
 std::optional<std::size_t> Trajectory::prepareSamples(std::uint32_t samplePeriodMs) {
     // clear any previously prepared samples
     samples.clear();
+
+    // check validity
+    if (!timeLaw) {
+        const auto error = planTimeLaw();
+        if (error) {
+            return std::nullopt;
+        }
+    }
 
     // calcuates all samples
     auto table = buildTrajectoryTable(samplePeriodMs);
@@ -162,13 +175,10 @@ std::optional<TrajectoryReferenceSample> Trajectory::getSample(std::size_t index
     return samples[index];
 }
 
-// combines all TOPP-RA planning steps and returns the planned trajectory data
-TrajectoryResult planTrajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings,
-    int sampleCount, double startingParameterSpeed, double endingParameterSpeed) {
-    const DriveSettings driveSettings = makeDriveSettings();
-
+// runs TOPP-RA and caches time law
+std::optional<PlanningError> Trajectory::planTimeLaw() {
     // check input validity
-    if (!areKinematicSettingsValid(driveSettings)) {
+    if (!areKinematicSettingsValid(settings)) {
         return PlanningError::InvalidDriveSettings;
     }
     if (!std::isfinite(startingParameterSpeed) || startingParameterSpeed < 0.0) {
@@ -183,32 +193,32 @@ TrajectoryResult planTrajectory(const PreparedSpline& spline, const HeadingSetti
     // but planning may succeed even when sample preparation fails
 
     // wheel setting and constraints along the spline
-    const auto kinematics  = prepareDriveKinematics(driveSettings);
-    auto samples = samplePathConstraints(driveSettings, kinematics, spline, headingSettings, sampleCount);
+    kinematics  = prepareDriveKinematics(settings);
+    auto constraintSamples = samplePathConstraints(settings, kinematics, spline, headingSettings, sampleCount);
 
     // stores constraints for each segment
     std::vector<std::vector<LinearPathConstraint>> segmentConstraints;
-    segmentConstraints.reserve(samples.size() - 1);
+    segmentConstraints.reserve(constraintSamples.size() - 1);
 
-    for (std::size_t i = 0; i + 1 < samples.size(); i++) {
-        segmentConstraints.push_back(calculateSegmentConstraints(samples[i], samples[i + 1]));
+    for (std::size_t i = 0; i + 1 < constraintSamples.size(); i++) {
+        segmentConstraints.push_back(calculateSegmentConstraints(constraintSamples[i], constraintSamples[i + 1]));
     }
 
     // backward TOPP-RA pass
-    const auto intervals = computeBackwardPass(samples, segmentConstraints, endingParameterSpeed);
+    const auto intervals = computeBackwardPass(constraintSamples, segmentConstraints, endingParameterSpeed);
     if (!intervals) {
         return PlanningError::BackwardPassFailed;
     }
 
     // forward TOPP-RA pass
-    auto forwardResult = computeForwardPass(samples, segmentConstraints, *intervals, startingParameterSpeed);
+    auto forwardResult = computeForwardPass(constraintSamples, segmentConstraints, *intervals, startingParameterSpeed);
     if (!forwardResult) {
         return PlanningError::ForwardPassFailed;
     }
 
     // arrival time at every sample
-    auto timeLaw = ParameterTimeLaw::create(samples, std::move(*forwardResult));
-    if (!timeLaw) {
+    auto plannedTimeLaw = ParameterTimeLaw::create(constraintSamples, std::move(*forwardResult));
+    if (!plannedTimeLaw) {
         return PlanningError::TimestampCalculationFailed;
     }
 
@@ -216,7 +226,8 @@ TrajectoryResult planTrajectory(const PreparedSpline& spline, const HeadingSetti
     // right now we are only checking limits at the segment endpoints
     // in theory invalidities could also happen inside an interval
 
-    // final packaged data
-    return Trajectory{spline, headingSettings, driveSettings, std::move(*timeLaw), kinematics};
+    // caches calcuated time law
+    timeLaw = std::move(*plannedTimeLaw);
+    return std::nullopt;
 }
 
