@@ -4,7 +4,7 @@
 #include <limits>
 
 // BACKWARDS PASS
-std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::vector<LinearPathConstraint>& constraints, double deltaU, const SquaredSpeedInterval& nextInterval) {
+static std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::vector<LinearPathConstraint>& constraints, double deltaU, const SquaredSpeedInterval& nextInterval) {
     std::vector<LinearPathConstraint> rules;
     rules.reserve(constraints.size() + 2);
     rules.insert(rules.end(), constraints.begin(), constraints.end());
@@ -110,7 +110,7 @@ std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::
 }
 
 // FORWARD PASS
-std::optional<double> calculateForwardAcceleration(const std::vector<LinearPathConstraint>& constraints, double deltaU, double squaredSpeed, const SquaredSpeedInterval& nextInterval) {
+static std::optional<double> calculateForwardAcceleration(const std::vector<LinearPathConstraint>& constraints, double deltaU, double squaredSpeed, const SquaredSpeedInterval& nextInterval) {
     const double accelerationFactor = 2.0 * deltaU;
 
     // calculates next permitted acceleration range at next interval 

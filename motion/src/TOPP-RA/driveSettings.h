@@ -43,5 +43,4 @@ DriveSettings makeDriveSettings();
 bool areKinematicSettingsValid(const DriveSettings& settings);
 bool areVoltageSettingsValid(const DriveSettings& settings);
 std::array<WheelKinematics, 8> prepareDriveKinematics(const DriveSettings& settings);
-std::array<float, 8> calculateWheelSpeeds(const std::array<WheelKinematics, 8>& kinematics, float forwardVelocity, float leftVelocity, float angularVelocity);
 WheelPathCoefficients calculateWheelPathCoefficients(const std::array<WheelKinematics, 8>& kinematics, const EvaluatedPathing& sample);

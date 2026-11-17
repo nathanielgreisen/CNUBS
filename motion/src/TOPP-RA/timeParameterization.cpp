@@ -4,7 +4,7 @@
 #include <algorithm>
 
 // returns a vector of the arrival timestamp at each sample (201 samples gives 201 timestamps)
-std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const std::vector<double>& squaredSpeeds) {
+static std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const std::vector<double>& squaredSpeeds) {
     // begin trajectory at time 0
     std::vector<double> timestamps(samples.size(), 0.0);
     

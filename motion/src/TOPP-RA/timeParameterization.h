@@ -22,5 +22,3 @@ class ParameterTimeLaw {
         std::vector<double> squaredSpeeds;
         std::vector<double> timestamps;
 };
-
-std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const std::vector<double>& squaredSpeeds);

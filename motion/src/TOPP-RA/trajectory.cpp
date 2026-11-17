@@ -56,7 +56,7 @@ std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajector
         return std::nullopt;
     }
 
-    // positive durations truncated to whole milliseconds
+    // positive durations are rounded to whole milliseconds
     const std::uint32_t finalTimeMs = static_cast<std::uint32_t>((durationMs));
     std::vector<TrajectoryReferenceSample> table;
     const std::uint64_t regularSampleCount = (static_cast<std::uint64_t>(finalTimeMs) + samplePeriodMs - 1) / samplePeriodMs;
@@ -177,6 +177,10 @@ TrajectoryResult planTrajectory(const PreparedSpline& spline, const HeadingSetti
     if (!std::isfinite(endingParameterSpeed) || endingParameterSpeed < 0.0) {
         return PlanningError::InvalidEndingSpeed;
     }
+
+    // TODO: include the full motor-voltage model in trajectory planning
+    // currently, voltage feasibility is checked only during output sampling, 
+    // but planning may succeed even when sample preparation fails
 
     // wheel setting and constraints along the spline
     const auto kinematics  = prepareDriveKinematics(driveSettings);

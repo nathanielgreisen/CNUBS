@@ -95,7 +95,7 @@ std::array<WheelKinematics, 8> prepareDriveKinematics(const DriveSettings& setti
 }
 
 // converts robot motion into wheel speeds
-std::array<float, 8> calculateWheelSpeeds(const std::array<WheelKinematics, 8>& kinematics, float forwardVelocity, float leftVelocity, float angularVelocity) {
+static std::array<float, 8> calculateWheelSpeeds(const std::array<WheelKinematics, 8>& kinematics, float forwardVelocity, float leftVelocity, float angularVelocity) {
     std::array<float, 8> speeds{};
 
     for (std::size_t i = 0; i < kinematics.size(); i++) {

@@ -1,7 +1,7 @@
 #include "pathConstraints.h"
 
 // constraints for one u value
-std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& settings, const WheelPathCoefficients& coefficients) {
+static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& settings, const WheelPathCoefficients& coefficients) {
     std::vector<LinearPathConstraint> constraints;
 
     // three inequalities per wheel plus z >= 0
