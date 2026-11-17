@@ -131,8 +131,8 @@ std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajector
 }
 
 // saves geometry, drive settings, and timing
-Trajectory::Trajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, ParameterTimeLaw timeLaw)
-    : spline(spline), headingSettings(headingSettings), settings(settings), timeLaw(std::move(timeLaw)), kinematics(prepareDriveKinematics(settings)) {
+Trajectory::Trajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, ParameterTimeLaw timeLaw, const std::array<WheelKinematics, 8>& kinematics)
+    : spline(spline), headingSettings(headingSettings), settings(settings), timeLaw(std::move(timeLaw)), kinematics(kinematics) {
 }
 
 // prepares the samples and returns the final sample count (PASSED to frontend)
@@ -174,8 +174,9 @@ TrajectoryResult planTrajectory(const DriveSettings& driveSettings, const Prepar
         return PlanningError::InvalidEndingSpeed;
     }
 
-    // wheel constraints along the spline
-    auto samples = samplePathConstraints(driveSettings, spline, headingSettings, sampleCount);
+    // wheel setting and constraints along the spline
+    const auto kinematics  = prepareDriveKinematics(driveSettings);
+    auto samples = samplePathConstraints(driveSettings, kinematics, spline, headingSettings, sampleCount);
 
     // backward TOPP-RA pass
     const auto intervals = computeBackwardPass(samples, endingParameterSpeed);
@@ -200,6 +201,6 @@ TrajectoryResult planTrajectory(const DriveSettings& driveSettings, const Prepar
     // in theory invalidities could also happen inside an interval
 
     // final packaged data
-    return Trajectory{spline, headingSettings, driveSettings, std::move(*timeLaw)};
+    return Trajectory{spline, headingSettings, driveSettings, std::move(*timeLaw), kinematics};
 }
 

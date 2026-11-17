@@ -5,7 +5,6 @@
 #include <variant>
 #include <array>
 #include <vector>
-#include <cstddef>
 #include <cstdint>
 
 // all units in millimetres and radians
@@ -20,7 +19,7 @@ struct TrajectoryReferenceSample {
 
 class Trajectory {
     public: 
-        Trajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, ParameterTimeLaw timeLaw);
+        Trajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, ParameterTimeLaw timeLaw, const std::array<WheelKinematics, 8>& kinematics);
         
         // prepares and saves samples; returns their final count
         std::optional<std::size_t> prepareSamples(std::uint32_t samplePeriodMs);
