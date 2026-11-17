@@ -72,7 +72,7 @@ std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::vector<
     return interval;
 }
 
-std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::vector<PathConstraintSample>& samples, double endingParameterSpeed) {
+std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::vector<PathConstraintSample>& samples, const std::vector<std::vector<LinearPathConstraint>>& segmentConstraints, double endingParameterSpeed) {
     std::vector<SquaredSpeedInterval> intervals(samples.size());
 
     // convert requested ending parameter speed to squared speed
@@ -94,8 +94,8 @@ std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::
     for (std::size_t nextIndex = samples.size() - 1; nextIndex > 0; nextIndex--) {
         const std::size_t currentIndex = nextIndex - 1;
         const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
-        const auto segmentConstraints = calculateSegmentConstraints(samples[currentIndex], samples[nextIndex]);
-        const auto currentInterval = calculateBackwardInterval(segmentConstraints, deltaU, intervals[nextIndex]);
+        const auto& constraints = segmentConstraints[currentIndex];
+        const auto currentInterval = calculateBackwardInterval(constraints, deltaU, intervals[nextIndex]);
 
         // checks if there is no feasible result
         if (!currentInterval) {
@@ -150,7 +150,7 @@ std::optional<double> calculateForwardAcceleration(const std::vector<LinearPathC
     return maximumAcceleration;
 }
 
-std::optional<std::vector<double>> computeForwardPass(const std::vector<PathConstraintSample>& samples, const std::vector<SquaredSpeedInterval>& intervals, double startingParameterSpeed) {
+std::optional<std::vector<double>> computeForwardPass(const std::vector<PathConstraintSample>& samples, const std::vector<std::vector<LinearPathConstraint>>& segmentConstraints, const std::vector<SquaredSpeedInterval>& intervals, double startingParameterSpeed) {
     std::vector<double> result(samples.size());
     const double startingSquaredSpeed = startingParameterSpeed * startingParameterSpeed;
     const double startingTolerance = 1e-12 * std::max(1.0, std::abs(startingSquaredSpeed));
@@ -172,8 +172,8 @@ std::optional<std::vector<double>> computeForwardPass(const std::vector<PathCons
         const std::size_t nextIndex = currentIndex + 1;
         const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
         const double squaredSpeed = result[currentIndex];
-        const auto segmentConstraints = calculateSegmentConstraints(samples[currentIndex], samples[nextIndex]);
-        const auto acceleration = calculateForwardAcceleration(segmentConstraints, deltaU, squaredSpeed, intervals[nextIndex]);
+        const auto& constraints = segmentConstraints[currentIndex];
+        const auto acceleration = calculateForwardAcceleration(constraints, deltaU, squaredSpeed, intervals[nextIndex]);
 
         // checks if feasible finite acceleration was found
         if (!acceleration) {

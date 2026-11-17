@@ -1,6 +1,7 @@
 #include "timeParameterization.h"
 #include <cmath>
 #include <utility>
+#include <algorithm>
 
 // returns a vector of the arrival timestamp at each sample (201 samples gives 201 timestamps)
 std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const std::vector<double>& squaredSpeeds) {
@@ -76,10 +77,8 @@ std::optional<ParameterState> ParameterTimeLaw::evaluate(double timeMs) const {
     }
 
     // find the segment containing the requested time
-    std::size_t segmentIndex = 0;
-    while (segmentIndex + 1 < sampleCount - 1 && timeMs >= timestamps[segmentIndex + 1]) {
-        segmentIndex++;
-    }
+    const auto nextTimestamp = std::upper_bound(timestamps.begin(), timestamps.end(), timeMs);
+    const std::size_t segmentIndex = std::min(static_cast<std::size_t>(nextTimestamp - timestamps.begin() - 1), sampleCount - 2);
 
     // finds motion values at found interval
     const double squaredSpeed = squaredSpeeds[segmentIndex];

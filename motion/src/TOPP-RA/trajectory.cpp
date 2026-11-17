@@ -178,14 +178,22 @@ TrajectoryResult planTrajectory(const DriveSettings& driveSettings, const Prepar
     const auto kinematics  = prepareDriveKinematics(driveSettings);
     auto samples = samplePathConstraints(driveSettings, kinematics, spline, headingSettings, sampleCount);
 
+    // stores constraints for each segment
+    std::vector<std::vector<LinearPathConstraint>> segmentConstraints;
+    segmentConstraints.reserve(samples.size() - 1);
+
+    for (std::size_t i = 0; i + 1 < samples.size(); i++) {
+        segmentConstraints.push_back(calculateSegmentConstraints(samples[i], samples[i + 1]));
+    }
+
     // backward TOPP-RA pass
-    const auto intervals = computeBackwardPass(samples, endingParameterSpeed);
+    const auto intervals = computeBackwardPass(samples, segmentConstraints, endingParameterSpeed);
     if (!intervals) {
         return PlanningError::BackwardPassFailed;
     }
 
     // forward TOPP-RA pass
-    auto forwardResult = computeForwardPass(samples, *intervals, startingParameterSpeed);
+    auto forwardResult = computeForwardPass(samples, segmentConstraints, *intervals, startingParameterSpeed);
     if (!forwardResult) {
         return PlanningError::ForwardPassFailed;
     }
