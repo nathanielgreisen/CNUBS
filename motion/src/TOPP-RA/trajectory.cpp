@@ -59,6 +59,8 @@ std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajector
     // positive durations truncated to whole milliseconds
     const std::uint32_t finalTimeMs = static_cast<std::uint32_t>((durationMs));
     std::vector<TrajectoryReferenceSample> table;
+    const std::uint64_t regularSampleCount = (static_cast<std::uint64_t>(finalTimeMs) + samplePeriodMs - 1) / samplePeriodMs;
+    table.reserve(static_cast<std::size_t>(regularSampleCount + 1));
     const bool needsHeadingUnwrap = std::holds_alternative<TangentHeadingSetting>(headingSettings) || std::holds_alternative<LockHeadingSetting>(headingSettings);
 
     // helper function to calculate and append one complete reference row
@@ -161,8 +163,10 @@ std::optional<TrajectoryReferenceSample> Trajectory::getSample(std::size_t index
 }
 
 // combines all TOPP-RA planning steps and returns the planned trajectory data
-TrajectoryResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings, 
+TrajectoryResult planTrajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings,
     int sampleCount, double startingParameterSpeed, double endingParameterSpeed) {
+    const DriveSettings driveSettings = makeDriveSettings();
+
     // check input validity
     if (!areKinematicSettingsValid(driveSettings)) {
         return PlanningError::InvalidDriveSettings;

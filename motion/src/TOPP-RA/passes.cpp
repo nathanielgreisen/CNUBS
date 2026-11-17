@@ -5,8 +5,9 @@
 
 // BACKWARDS PASS
 std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::vector<LinearPathConstraint>& constraints, double deltaU, const SquaredSpeedInterval& nextInterval) {
-    std::vector<LinearPathConstraint> rules = constraints;
+    std::vector<LinearPathConstraint> rules;
     rules.reserve(constraints.size() + 2);
+    rules.insert(rules.end(), constraints.begin(), constraints.end());
 
     // squared speed at next sample (connects current sample to next sample)
     const double accelerationFactor = 2.0 * deltaU;

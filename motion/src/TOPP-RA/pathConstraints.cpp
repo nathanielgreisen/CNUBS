@@ -51,8 +51,9 @@ std::vector<LinearPathConstraint> calculateSegmentConstraints(const PathConstrai
     const double deltaU = static_cast<double>(next.u) - static_cast<double>(current.u);
 
     // define current endpoint constraints
-    std::vector<LinearPathConstraint> constraints = current.constraints;
+    std::vector<LinearPathConstraint> constraints;
     constraints.reserve(current.constraints.size() + next.constraints.size());
+    constraints.insert(constraints.end(), current.constraints.begin(), current.constraints.end());
 
     // append the next-point constraints
     for (const LinearPathConstraint& rule : next.constraints) {

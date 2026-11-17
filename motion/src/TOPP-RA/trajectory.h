@@ -49,5 +49,5 @@ enum class PlanningError {
 };
 
 using TrajectoryResult = std::variant<Trajectory, PlanningError>;
-TrajectoryResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings,
+TrajectoryResult planTrajectory(const PreparedSpline& spline, const HeadingSettings& headingSettings,
     int sampleCount = 201, double startingParameterSpeed = 0.0, double endingParameterSpeed = 0.0);
