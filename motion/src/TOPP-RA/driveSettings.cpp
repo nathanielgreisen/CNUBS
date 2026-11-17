@@ -79,8 +79,8 @@ bool areVoltageSettingsValid(const DriveSettings& settings) {
 }
 
 // stores drive settings as coefficients for reusability across path samples 
-PreparedDriveKinematics prepareDriveKinematics(const DriveSettings& settings) {
-    PreparedDriveKinematics result{};
+std::array<WheelKinematics, 8> prepareDriveKinematics(const DriveSettings& settings) {
+    std::array<WheelKinematics, 8> result{};
 
     for (std::size_t i = 0; i < settings.wheels.size(); i++) {
         const WheelSettings& wheel = settings.wheels[i];
@@ -88,18 +88,18 @@ PreparedDriveKinematics prepareDriveKinematics(const DriveSettings& settings) {
         const float forward = std::cos(wheel.rollingAngle) * inverseRadius;
         const float left = std::sin(wheel.rollingAngle) * inverseRadius;
 
-        result.wheels[i] = WheelKinematics{forward, left, -wheel.position.y * forward + wheel.position.x * left};
+        result[i] = WheelKinematics{forward, left, -wheel.position.y * forward + wheel.position.x * left};
     }
 
     return result; 
 }
 
 // converts robot motion into wheel speeds
-std::array<float, 8> calculateWheelSpeeds(const PreparedDriveKinematics& kinematics, float forwardVelocity, float leftVelocity, float angularVelocity) {
+std::array<float, 8> calculateWheelSpeeds(const std::array<WheelKinematics, 8>& kinematics, float forwardVelocity, float leftVelocity, float angularVelocity) {
     std::array<float, 8> speeds{};
 
-    for (std::size_t i = 0; i < kinematics.wheels.size(); i++) {
-        const WheelKinematics& wheel = kinematics.wheels[i];
+    for (std::size_t i = 0; i < kinematics.size(); i++) {
+        const WheelKinematics& wheel = kinematics[i];
         
         // calcuates wheel's angular speed from drive coefficients 
         speeds[i] = wheel.forwardCoefficient * forwardVelocity + wheel.leftCoefficient * leftVelocity + wheel.rotationCoefficient * angularVelocity;
@@ -109,7 +109,7 @@ std::array<float, 8> calculateWheelSpeeds(const PreparedDriveKinematics& kinemat
 }
 
 // calculates how wheel motion depends on progress through the spline 
-WheelPathCoefficients calculateWheelPathCoefficients(const PreparedDriveKinematics& kinematics, const EvaluatedPathing& sample) {
+WheelPathCoefficients calculateWheelPathCoefficients(const std::array<WheelKinematics, 8>& kinematics, const EvaluatedPathing& sample) {
     // position derivatives
     const Point& first = sample.firstDerivative;
     const Point& second = sample.secondDerivative;

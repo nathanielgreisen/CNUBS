@@ -234,24 +234,11 @@ std::optional<std::size_t> TrajectorySamples::prepareSamples(std::uint32_t sampl
 }
 
 // returns single prepared sample by index (PASSED to frontend)
-std::optional<TrajectorySample> TrajectorySamples::getSample(std::size_t index) const {
+std::optional<TrajectoryReferenceSample> TrajectorySamples::getSample(std::size_t index) const {
     // input validity
     if (index >= samples.size()) {
         return std::nullopt;
     }
 
-    const TrajectoryReferenceSample& row = samples[index];
-    TrajectorySample result{};
-
-    // saves nominal_state into array
-    for (std::size_t i = 0; i < result.nominal_state.size(); i++) {
-        result.nominal_state[i] = row.nominal_state[i];
-    }
-
-    // saves nominal_voltage into array
-    for (std::size_t i = 0; i < result.nominal_voltage.size(); i++) {
-        result.nominal_voltage[i] = row.nominal_voltage[i];
-    }
-
-    return result;
+    return samples[index];
 }

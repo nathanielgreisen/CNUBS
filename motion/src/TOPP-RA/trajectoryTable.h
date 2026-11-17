@@ -25,17 +25,8 @@ struct TrajectoryReferenceSample {
     std::uint32_t time_ms;
 
     // x, y, heading, velocityX, velocityY, angularVelocity
-    float nominal_state[6];
-
-    float nominal_voltage[8];
-};
-
-// values returned to frontend
-struct TrajectorySample {
-    // x, y, heading, velocityX, velocityY, angularVelocity
     std::array<float, 6> nominal_state;
 
-    // final voltages for all eight motors 
     std::array<float, 8> nominal_voltage;
 };
 
@@ -47,7 +38,7 @@ class TrajectorySamples {
         std::optional<std::size_t> prepareSamples(std::uint32_t samplePeriodMs);
 
         // retrieve single prepared sample by index
-        std::optional<TrajectorySample> getSample(std::size_t index) const;
+        std::optional<TrajectoryReferenceSample> getSample(std::size_t index) const;
     
     private:
         TrajectoryPlan plan;
