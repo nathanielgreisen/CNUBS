@@ -3,7 +3,7 @@
 #include <utility>
 
 // combines all TOPP-RA planning steps and returns the planned trajectory data
-TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings, 
+TrajectoryResult planTrajectory(const DriveSettings& driveSettings, const PreparedSpline& spline, const HeadingSettings& headingSettings, 
     int sampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // check input validity
         if (!areKinematicSettingsValid(driveSettings)) {
@@ -42,5 +42,5 @@ TrajectoryPlanResult planTrajectory(const DriveSettings& driveSettings, const Pr
         // in theory invalidities could also happen inside an interval
 
         // final packaged data
-        return TrajectoryPlan{spline, headingSettings, std::move(*timeLaw)};
+        return Trajectory{spline, headingSettings, driveSettings, std::move(*timeLaw)};
     }
