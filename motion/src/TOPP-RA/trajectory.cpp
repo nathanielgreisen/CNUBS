@@ -2,9 +2,10 @@
 #include <cmath>
 #include <utility>
 #include <limits>
+#include <cassert>
 
 // returns an array of all 8 motor voltages at one instant
-static std::optional<std::array<double, 8>> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const ParameterState& parameterState) {
+static std::variant<std::array<double, 8>, PlanningError> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const ParameterState& parameterState) {
     const double squaredParameterSpeed = parameterState.speed * parameterState.speed;
     std::array<double, 8> voltages{};
 
@@ -29,8 +30,12 @@ static std::optional<std::array<double, 8>> calculateVoltages(const DriveSetting
         // estimate voltage needed for the planned wheel motion
         const double voltage = wheel.kS * direction + wheel.kV * wheelSpeed + wheel.kA * wheelAcceleration;
 
-        if (!std::isfinite(voltage) || std::abs(voltage) > settings.maximumVoltage) {
-            return std::nullopt;
+        // check validity
+        if (!std::isfinite(voltage)) {
+            return PlanningError::NonFiniteOutput;
+        }
+        if (std::abs(voltage) > settings.maximumVoltage) {
+            return PlanningError::VoltageLimitExceeded;
         }
 
         voltages[i] = voltage;
@@ -40,23 +45,15 @@ static std::optional<std::array<double, 8>> calculateVoltages(const DriveSetting
 }
 
 // returns a complete trajectory at the given time sample
-std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajectoryTable(std::uint32_t samplePeriodMs) const {
+TrajectoryTableResult Trajectory::buildTrajectoryTable(std::uint32_t samplePeriodMs) const {
     // check validity
-    if (!timeLaw) {
-        return std::nullopt;
-    }
-    if (!areKinematicSettingsValid(settings) || !areVoltageSettingsValid(settings)) {
-        return std::nullopt;
-    }
-    if (samplePeriodMs == 0) {
-        return std::nullopt;
-    }
+    assert(timeLaw.has_value());
 
     const double durationMs = timeLaw->duration();
 
     // check before rounding and converting to teh exported integer type
     if (!std::isfinite(durationMs) || durationMs <= 0.0 || durationMs > std::numeric_limits<std::uint32_t>::max()) {
-        return std::nullopt;
+        return PlanningError::InvalidDuration;
     }
 
     // positive durations are rounded to whole milliseconds
@@ -67,10 +64,10 @@ std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajector
     const bool needsHeadingUnwrap = std::holds_alternative<TangentHeadingSetting>(headingSettings) || std::holds_alternative<LockHeadingSetting>(headingSettings);
 
     // helper function to calculate and append one complete reference row
-    auto appendSample = [&](double timeMs, std::uint32_t timestampMs) -> bool {
+    auto appendSample = [&](double timeMs, std::uint32_t timestampMs) -> std::optional<PlanningError> {
         const auto parameterState = timeLaw->evaluate(timeMs);
         if (!parameterState) {
-            return false;
+            return PlanningError::TimeLawEvaluationFailed;
         }
 
         const EvaluatedPathing sample = evaluatePathing(spline, static_cast<float>(parameterState->u), headingSettings);
@@ -78,8 +75,8 @@ std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajector
         const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
         const auto voltages = calculateVoltages(settings, coefficients, *parameterState);
 
-        if (!voltages) {
-            return false;
+        if (const auto* error = std::get_if<PlanningError>(&voltages)) {
+            return *error;
         }
 
         TrajectoryReferenceSample row{timestampMs,
@@ -98,38 +95,39 @@ std::optional<std::vector<TrajectoryReferenceSample>> Trajectory::buildTrajector
             row.nominal_state[2] = unwrapHeading(row.nominal_state[2], table.back().nominal_state[2]);
         }
 
-        for (std::size_t i = 0; i < voltages->size(); i++) {
-            row.nominal_voltage[i] = static_cast<float>((*voltages)[i]);
+        const auto& voltageValues = std::get<std::array<double, 8>>(voltages);
+        for (std::size_t i = 0; i < voltageValues.size(); i++) {
+            row.nominal_voltage[i] = static_cast<float>(voltageValues[i]);
         }
 
         // check validation
         for (float value : row.nominal_state) {
             if (!std::isfinite(value)) {
-                return false;
+                return PlanningError::NonFiniteOutput;
             }
         }
 
         for (float value : row.nominal_voltage) {
             if (!std::isfinite(value)) {
-                return false;
+                return PlanningError::NonFiniteOutput;
             }
         }
 
         table.push_back(row);
-        return true;
+        return std::nullopt;
     };
 
     // generate regular millisecond timestamps
     for (std::uint64_t timeMs = 0; timeMs < finalTimeMs; timeMs += samplePeriodMs) {
         const double time = static_cast<double>(timeMs);
 
-        if (!appendSample(time, static_cast<std::uint32_t>(timeMs))) {
-            return std::nullopt;
+        if (const auto error = appendSample(time, static_cast<std::uint32_t>(timeMs))) {
+            return *error;
         }
     }
 
-    if (!appendSample(durationMs, finalTimeMs)) {
-        return std::nullopt;
+    if (const auto error = appendSample(durationMs, finalTimeMs)) {
+        return *error;
     }
 
     return table; 
@@ -143,7 +141,7 @@ Trajectory::Trajectory(const PreparedSpline& spline, const HeadingSettings& head
 }
 
 // prepares the samples and returns the final sample count (PASSED to frontend)
-std::optional<std::size_t> Trajectory::prepareSamples(std::uint32_t samplePeriodMs) {
+PrepareSamplesResult Trajectory::prepareSamples(std::uint32_t samplePeriodMs) {
     // clear any previously prepared samples
     samples.clear();
 
@@ -151,28 +149,23 @@ std::optional<std::size_t> Trajectory::prepareSamples(std::uint32_t samplePeriod
     if (!timeLaw) {
         const auto error = planTimeLaw();
         if (error) {
-            return std::nullopt;
+            return *error;
         }
     }
 
     // calcuates all samples
     auto table = buildTrajectoryTable(samplePeriodMs);
-    if (!table) {
-        return std::nullopt;
+    if (const auto* error = std::get_if<PlanningError>(&table)) {
+        return *error;
     }
 
-    samples = std::move(*table);
+    samples = std::move(std::get<std::vector<TrajectoryReferenceSample>>(table));
     return samples.size();
 }
 
 // returns single prepared sample by index (PASSED to frontend)
-std::optional<TrajectoryReferenceSample> Trajectory::getSample(std::size_t index) const {
-    // input validity
-    if (index >= samples.size()) {
-        return std::nullopt;
-    }
-
-    return samples[index];
+TrajectoryReferenceSample Trajectory::getSample(std::size_t index) const {
+    return samples.at(index);
 }
 
 // runs TOPP-RA and caches time law
@@ -186,6 +179,9 @@ std::optional<PlanningError> Trajectory::planTimeLaw() {
     }
     if (!std::isfinite(endingParameterSpeed) || endingParameterSpeed < 0.0) {
         return PlanningError::InvalidEndingSpeed;
+    }
+    if (!areVoltageSettingsValid(settings)) {
+        return PlanningError::InvalidVoltageSettings;
     }
 
     // TODO: include the full motor-voltage model in trajectory planning

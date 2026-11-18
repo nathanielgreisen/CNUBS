@@ -19,6 +19,11 @@ struct TrajectoryReferenceSample {
 
 // error types
 enum class PlanningError {
+    InvalidVoltageSettings,
+    InvalidDuration,
+    TimeLawEvaluationFailed,
+    NonFiniteOutput,
+    VoltageLimitExceeded,
     InvalidDriveSettings,
     InvalidStartingSpeed,
     InvalidEndingSpeed,
@@ -26,6 +31,8 @@ enum class PlanningError {
     ForwardPassFailed,
     TimestampCalculationFailed,
 };
+using PrepareSamplesResult = std::variant<std::size_t, PlanningError>;
+using TrajectoryTableResult = std::variant<std::vector<TrajectoryReferenceSample>, PlanningError>;
 
 class Trajectory {
     public: 
@@ -33,10 +40,10 @@ class Trajectory {
             int sampleCount = 201, double startingParameterSpeed = 0.0, double endingParameterSpeed = 0.0);
         
         // prepares and saves samples; returns their final count
-        std::optional<std::size_t> prepareSamples(std::uint32_t samplePeriodMs);
+        PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs);
 
         // retrieve single prepared sample by index
-        std::optional<TrajectoryReferenceSample> getSample(std::size_t index) const;
+        TrajectoryReferenceSample getSample(std::size_t index) const;
     
     private:
         PreparedSpline spline;
@@ -49,5 +56,5 @@ class Trajectory {
         std::array<WheelKinematics, 8> kinematics{};
         std::vector<TrajectoryReferenceSample> samples;
         std::optional<PlanningError> planTimeLaw();
-        std::optional<std::vector<TrajectoryReferenceSample>> buildTrajectoryTable(std::uint32_t samplePeriodMs) const;
+        TrajectoryTableResult buildTrajectoryTable(std::uint32_t samplePeriodMs) const;
 };
