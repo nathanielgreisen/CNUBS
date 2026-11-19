@@ -3,7 +3,6 @@
 #include "heading.h"
 
 struct EvaluatedPathing {
-    float u;
     Point position;
     Point firstDerivative;
     Point secondDerivative;

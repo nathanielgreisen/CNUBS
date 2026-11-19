@@ -7,14 +7,13 @@
 #include <vector>
 #include <cstdint>
 
-// all units in millimetres and radians
 struct TrajectoryReferenceSample {
-    std::uint32_t time_ms;
+    std::uint32_t time_ms; // milliseconds
 
     // x, y, heading, velocityX, velocityY, angularVelocity
-    std::array<float, 6> nominal_state;
+    std::array<float, 6> nominal_state; // mm, mm, rad, mm/s, mm/s, rad/s
 
-    std::array<float, 8> nominal_voltage;
+    std::array<float, 8> nominal_voltage; // volts
 };
 
 // error types

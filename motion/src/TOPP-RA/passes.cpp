@@ -79,6 +79,12 @@ std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::
     // convert requested ending parameter speed to squared speed
     // this is used when we do not want to stop at the end of a spline (i.e. spline chaining)
     const double endingSquaredSpeed = endingParameterSpeed * endingParameterSpeed;
+
+    // check squared speed validity
+    if (!std::isfinite(endingSquaredSpeed)) {
+        return std::nullopt;
+    }
+
     const SquaredSpeedInterval requiredEndingInterval{endingSquaredSpeed, endingSquaredSpeed};
 
     // check requested ending speed against the final sample's rules
@@ -182,6 +188,12 @@ std::optional<std::vector<double>> computeForwardPass(const std::vector<PathCons
         }
 
         double nextSquaredSpeed = squaredSpeed + 2.0 * deltaU * (*acceleration);
+        
+        // check next squared speed validity
+        if (!std::isfinite(nextSquaredSpeed)) {
+            return std::nullopt;
+        }
+
         const double speedTolerance = 1e-12 * std::max(1.0, std::abs(nextSquaredSpeed));
         const SquaredSpeedInterval& nextInterval = intervals[nextIndex];
 
@@ -192,11 +204,6 @@ std::optional<std::vector<double>> computeForwardPass(const std::vector<PathCons
 
         // remove tiny overshoots at interval boundaries
         nextSquaredSpeed = std::clamp(nextSquaredSpeed, nextInterval.minimum, nextInterval.maximum);
-
-        // check next squared speed validity
-        if (!std::isfinite(nextSquaredSpeed)) {
-            return std::nullopt;
-        }
 
         result[nextIndex] = nextSquaredSpeed;
     }

@@ -29,7 +29,6 @@ class PreparedSpline {
 struct EvaluatedSpline {
     float u;
     std::array<Point, cnubsDegree + 1> values{};
-    int maxOrder;
 };
 
 Point evaluateSinglePoint(const std::vector<Point>& controlPoints, const std::vector<float>& knots, float u, int degree = cnubsDegree);

@@ -1,9 +1,9 @@
 #pragma once 
-#include "passes.h"
+#include "pathConstraints.h"
 #include <optional>
 #include <vector>
 
-// parameter speeds are in seconds, calcuated durations are in milliseconds
+// parameter speeds are per second, calculated durations are in milliseconds
 struct ParameterState {
     double u;
     double speed;         // du/dt, per second

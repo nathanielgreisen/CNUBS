@@ -40,11 +40,11 @@ static std::optional<std::vector<double>> computeTimestamps(const std::vector<Pa
     return timestamps;
 }
 
-// calcuates and packages timestamps from the passes speed profile 
+// calculates and packages timestamps from the passes' speed profile
 std::optional<ParameterTimeLaw> ParameterTimeLaw::create(const std::vector<PathConstraintSample>& samples, std::vector<double> squaredSpeeds) {
     auto arrivalTimes = computeTimestamps(samples, squaredSpeeds);
     
-    // check validitity 
+    // check validity
     if (!arrivalTimes) {
         return std::nullopt;
     }

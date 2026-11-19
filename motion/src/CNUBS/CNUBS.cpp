@@ -106,7 +106,6 @@ const SplineCurve& PreparedSpline::curve(int order) const {
 EvaluatedSpline evaluateSpline(const PreparedSpline& spline, float u, int maxOrder) {
     EvaluatedSpline result{};
     result.u = u;
-    result.maxOrder = maxOrder;
 
     for (int order = 0; order <= maxOrder; order++) {
         result.values[order] = evaluatePositionDerivatives(spline, u, order);

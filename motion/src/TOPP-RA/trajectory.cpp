@@ -1,4 +1,5 @@
 #include "trajectory.h"
+#include "passes.h"
 #include <cmath>
 #include <utility>
 #include <limits>
@@ -44,20 +45,20 @@ static std::variant<std::array<double, 8>, PlanningError> calculateVoltages(cons
     return voltages;
 }
 
-// returns a complete trajectory at the given time sample
+// returns a complete trajectory at the requested sampling period
 TrajectoryTableResult Trajectory::buildTrajectoryTable(std::uint32_t samplePeriodMs) const {
     // check validity
     assert(timeLaw.has_value());
 
     const double durationMs = timeLaw->duration();
 
-    // check before rounding and converting to teh exported integer type
-    if (!std::isfinite(durationMs) || durationMs <= 0.0 || durationMs > std::numeric_limits<std::uint32_t>::max()) {
+    // check the duration fits with the exported integer type
+    if (durationMs > std::numeric_limits<std::uint32_t>::max()) {
         return PlanningError::InvalidDuration;
     }
 
     // positive durations are rounded to whole milliseconds
-    const std::uint32_t finalTimeMs = static_cast<std::uint32_t>((durationMs));
+    const std::uint32_t finalTimeMs = static_cast<std::uint32_t>(std::round(durationMs));
     std::vector<TrajectoryReferenceSample> table;
     const std::uint64_t regularSampleCount = (static_cast<std::uint64_t>(finalTimeMs) + samplePeriodMs - 1) / samplePeriodMs;
     table.reserve(static_cast<std::size_t>(regularSampleCount + 1));
@@ -153,7 +154,7 @@ PrepareSamplesResult Trajectory::prepareSamples(std::uint32_t samplePeriodMs) {
         }
     }
 
-    // calcuates all samples
+    // calculates all samples
     auto table = buildTrajectoryTable(samplePeriodMs);
     if (const auto* error = std::get_if<PlanningError>(&table)) {
         return *error;
@@ -222,7 +223,7 @@ std::optional<PlanningError> Trajectory::planTimeLaw() {
     // right now we are only checking limits at the segment endpoints
     // in theory invalidities could also happen inside an interval
 
-    // caches calcuated time law
+    // caches calculated time law
     timeLaw = std::move(*plannedTimeLaw);
     return std::nullopt;
 }

@@ -43,10 +43,10 @@ DriveSettings makeDriveSettings() {
     return settings;
 }
 
-// checks validitity of drive contraints
+// checks validity of drive constraints
 bool areKinematicSettingsValid(const DriveSettings& settings) {
     for (const WheelSettings& wheel : settings.wheels) {
-        // check nonfinte values
+        // check nonfinite values
         if (!std::isfinite(wheel.position.x) || !std::isfinite(wheel.position.y) || !std::isfinite(wheel.rollingAngle) || !std::isfinite(wheel.radius) ||
             !std::isfinite(wheel.maxSpeed) || !std::isfinite(wheel.maxAcceleration) || !std::isfinite(wheel.minAcceleration)) {
             return false;
@@ -61,7 +61,7 @@ bool areKinematicSettingsValid(const DriveSettings& settings) {
     return true;
 }
 
-// checks validitity of volocity results
+// checks validity of voltage settings
 bool areVoltageSettingsValid(const DriveSettings& settings) {
     // checks nonfinite voltage constraints
     if (!std::isfinite(settings.maximumVoltage) || settings.maximumVoltage <= 0.0) {
@@ -101,7 +101,7 @@ static std::array<float, 8> calculateWheelSpeeds(const std::array<WheelKinematic
     for (std::size_t i = 0; i < kinematics.size(); i++) {
         const WheelKinematics& wheel = kinematics[i];
         
-        // calcuates wheel's angular speed from drive coefficients 
+        // calculates wheel's angular speed from drive coefficients
         speeds[i] = wheel.forwardCoefficient * forwardVelocity + wheel.leftCoefficient * leftVelocity + wheel.rotationCoefficient * angularVelocity;
     }
 
