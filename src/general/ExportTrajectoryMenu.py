@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt
 from errno import EROFS
 import textwrap, json
 import psutil, sys, os
+from motion import Trajectory
 
 class ExportTrajectoryMenu:
     def __init__(self, parent):
@@ -15,28 +16,29 @@ class ExportTrajectoryMenu:
         self.resultText = None
         self.trajectoryVersionInput = None
         self.trajectoryNameInput = None
-        self.sampleInput = None
         self.exportFormatInput = None
         self.progressLabel = None
+        self.totalSamples = Trajectory().prepareSamples(10) # 10 milliseconds between sample
     
     # This section is filled with placeholders, but it will contain the actual
-    # motion functions to get the 4 pieces of data needed per sample
+    # motion functions to get the 3 pieces of data needed per sample
     # This is what the actual sample will look like:
-    # time_ms         // This is time in milliseconds at the sample
     # nominal_state   // This is what the robot's position and velocity should be at the sample, contains x, y, theta, v_x, v_y, omega (rotational velocity)
     # nominal_voltage // This is what the robot's voltage for all 8 motors should be at the sample, contains 8 values
     # feedback_gain   // This is an 8x6 gain matrix, 6 gain values for each motor. This is TVLQR, which will not be implemented for a while, so all data will be fake
-    def getSample(self, index, totalSamples): 
-        time_ms = index * 10 # 10 milliseconds per sample
-        nominal_state = [0, 0, 0, 0, 0, 0] # x, y, theta, v_x, v_y, omega 
-        nominal_voltage = [0, 0, 0, 0, 0, 0, 0, 0] # 8 motors
-        feedback_gain = [[0, 0, 0, 0, 0, 0] for _ in range(8)]
-        return time_ms, nominal_state, nominal_voltage, feedback_gain
+    def getSample(self, index):
+        sample = Trajectory().getSample(index)
+        if sample is not None:
+            feedback_gain = [[0, 0, 0, 0, 0, 0] for _ in range(8)]
+            return sample.nominal_state, sample.nominal_voltage, feedback_gain
+        # uh oh
+        # hopefully this is clear that something went wrong
+        return [404, 404, 404, 404, 404, 404], [404, 404, 404, 404, 404, 404, 404, 404], [[404, 404, 404, 404, 404, 404] for _ in range(8)]
 
     def handleExport(self):
         if self.progressLabel is None:
             return
-        if self.exportFormatInput is None or self.trajectoryNameInput is None or self.trajectoryVersionInput is None or self.sampleInput is None:
+        if self.exportFormatInput is None or self.trajectoryNameInput is None or self.trajectoryVersionInput is None:
             self.progressLabel.setText("Error: One or more inputs are not initialized.")
             return
         
@@ -77,11 +79,10 @@ class ExportTrajectoryMenu:
                     file.write(self.formatData(
                         self.exportFormatInput.currentText(),
                         0,
-                        self.sampleInput.value(),
-                        self.sampleInput.value(),
+                        self.totalSamples,
+                        self.totalSamples,
                         self.trajectoryNameInput.text(),
-                        self.trajectoryVersionInput.value(),
-                        self.sampleInput.value()
+                        self.trajectoryVersionInput.value()
                     ))
                 self.progressLabel.setText(f"Exported to {file_path}")
                 self.exportMenu.close()
@@ -133,37 +134,37 @@ class ExportTrajectoryMenu:
         if self.trajectoryVersionInput is None:
             self.resultText.setText("Error: Trajectory version input is not initialized.")
             return
-        if self.sampleInput is None:
-            self.resultText.setText("Error: Sample input is not initialized.")
-            return
         if self.exportFormatInput is None:
             self.resultText.setText("Error: Export format input is not initialized.")
             return
-        
+        if self.sampleInput is None:
+            self.resultText.setText("Error: Sample input is not initialized.")
+            return
+        if self.totalSamples is not type(int):
+            self.resultText.setText(f"Error with TOPP-RA: {self.totalSamples}")
+            return
+
         self.resultText.setText("Loading export result...")
-        finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(3,self.sampleInput.value()), self.sampleInput.value(), self.trajectoryNameInput.text(), self.trajectoryVersionInput.value(), self.sampleInput.value())
+        finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(3,self.totalSamples), self.totalSamples, self.trajectoryNameInput.text(), self.trajectoryVersionInput.value())
         self.resultText.setText(finalResult)
         self.progressLabel.setText("Click Export to begin.") if self.progressLabel is not None else None
 
     # returns the formatted data from [index,end_index)
-    def formatData(self, format, index, end_index, totalSamples, trajectoryNameInput, trajectoryVersionInput, sampleInput):
+    def formatData(self, format, index, end_index, totalSamples, trajectoryNameInput, trajectoryVersionInput):
         titleRow = ""
         trajectoryTitle = ""
         cappedSamples = end_index - index
         trailingComma = ","
-        currentFormattedSample = [""] * totalSamples
+        currentFormattedSample = [""] * cappedSamples
         
         if totalSamples == 0:
             return "Error: No samples to export"
-        
-        if not 0 <= index <= end_index <= totalSamples:
-            return "Error: Sample count too low"
         
         for i in range(cappedSamples):
             if i >= end_index: # make sure we arent getting a sample that doesnt exist
                 break
             
-            time_ms, nominal_state, nominal_voltage, feedback_gain = self.getSample(i+index, totalSamples)
+            nominal_state, nominal_voltage, feedback_gain = self.getSample(i+index)
             
             # converts all values to float so they write as 0.0 instead of 0
             nominal_state = [float(value) for value in nominal_state]
@@ -179,11 +180,10 @@ class ExportTrajectoryMenu:
                     trailingComma = "\n};"
                 
                 trajectoryTitle = "const TrajectorySample trajectory[] = {"
-                titleRow = f"// {trajectoryNameInput} - v{trajectoryVersionInput} - {sampleInput} samples "
+                titleRow = f"// {trajectoryNameInput} - v{trajectoryVersionInput} - {totalSamples} samples "
                 
                 currentFormattedSample[i] = f"""    // S{i+index}
     {{
-        {time_ms}u,
         {{{nominal_state[0]}f, {nominal_state[1]}f, {nominal_state[2]}f, {nominal_state[3]}f, {nominal_state[4]}f, {nominal_state[5]}f}},
         {{{nominal_voltage[0]}f, {nominal_voltage[1]}f, {nominal_voltage[2]}f, {nominal_voltage[3]}f, {nominal_voltage[4]}f, {nominal_voltage[5]}f, {nominal_voltage[6]}f, {nominal_voltage[7]}f}},
         {{
@@ -201,11 +201,10 @@ class ExportTrajectoryMenu:
                 trailingComma = "," # possibly remove or add trailing comma depending on if this is the last sample or not
                 if i == totalSamples - 1:
                     trailingComma = "\n    ]\n}"
-                titleRow = f"{{\n    \"trajectory_name\": {json.dumps(trajectoryNameInput)},\n    \"trajectory_version\": {trajectoryVersionInput},\n    \"num_samples\": {sampleInput},"
+                titleRow = f"{{\n    \"trajectory_name\": {json.dumps(trajectoryNameInput)},\n    \"trajectory_version\": {trajectoryVersionInput},\n    \"num_samples\": {totalSamples},"
                 trajectoryTitle = "    \"trajectory\": ["
                 currentFormattedSample[i] = f"""    {{
             "current_index": {i+index},
-            "time_ms": {time_ms},
             "nominal_state": [{nominal_state[0]}, {nominal_state[1]}, {nominal_state[2]}, {nominal_state[3]}, {nominal_state[4]}, {nominal_state[5]}],
             "nominal_voltage": [{nominal_voltage[0]}, {nominal_voltage[1]}, {nominal_voltage[2]}, {nominal_voltage[3]}, {nominal_voltage[4]}, {nominal_voltage[5]}, {nominal_voltage[6]}, {nominal_voltage[7]}],
             "feedback_gain": [
@@ -267,6 +266,7 @@ class ExportTrajectoryMenu:
         self.sampleInput = QSpinBox()
         self.sampleInput.setRange(0, 10000)
         self.sampleInput.setValue(3001) # default value for 30 second autonomous
+        self.sampleInput.setReadOnly(True)
         self.exportFormatInput = QComboBox()
         self.exportFormatInput.addItems(["C++ SD-Card (Recommended)", "C++ Raw", "JSON"])
         
