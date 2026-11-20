@@ -25,8 +25,8 @@ def main():
     app.setWindowIcon(icon)
     window.resize(1280, 720) # default size, this might change
     
-    layout = initLayout(window) # create the page
-    initMenuBar(layout) # create the menu bar
+    layout, field_image = initLayout(window) # create the page
+    initMenuBar(layout, field_image) # create the menu bar
 
     window.show()
     sys.exit(app.exec())

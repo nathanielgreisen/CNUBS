@@ -14,7 +14,7 @@ def initLayout(window):
 
     dividePanels(layout, left_panel, right_panel)
     
-    return layout
+    return layout, field_image
 
 # divides the two panels and adds a splitter to move them smoothly
 def dividePanels(layout, left_panel, right_panel):

@@ -31,7 +31,7 @@ from general.ExportTrajectoryMenu import ExportTrajectoryMenu
 #   Fit to Window [N]              // Fits the map to the window size
 #   divider [Y]                    // divider
 #   Show/Hide Robot Footprint [N]  // Shows a square outline around the path at every point to show the robot's size, color changes if colliding with an object
-#   Show/Hide Snapping Grid [N]    // Shows a grid on the map with detail at the same level as the user's snapping grid
+#   Show/Hide Snapping Grid [Y]    // Shows a grid on the map with detail at the same level as the user's snapping grid
 #   divider [Y]                    // divider because of forced Mac fullscreen button
 
 # Trajectory [Y]            // The main menu for exporting trajectories
@@ -43,14 +43,14 @@ from general.ExportTrajectoryMenu import ExportTrajectoryMenu
 #   License [Y]          // An actual license needs to be made first
 #   Documentation [Y]    // Ill probably make this a github wiki page or something, idk yet
 #   View GitHub [Y]      // Opens the github repo
-def initMenuBar(layout):
+def initMenuBar(layout, field_image):
     menuBar = QMenuBar(layout.parentWidget())
     layout.setMenuBar(menuBar)
     window = layout.parentWidget()
     
     initFileMenu(menuBar)
     initEditMenu(menuBar)
-    initViewMenu(menuBar)
+    initViewMenu(menuBar, field_image)
     initTrajectoryMenu(menuBar, window)
     initHelpMenu(menuBar)
 
@@ -74,14 +74,14 @@ def initEditMenu(menuBar):
     undoAction = editMenu.addAction("Undo")
     redoAction = editMenu.addAction("Redo")
     
-def initViewMenu(menuBar):
+def initViewMenu(menuBar, field_image):
     viewMenu = menuBar.addMenu("View")
     zoomInAction = viewMenu.addAction("Zoom In")
     zoomOutAction = viewMenu.addAction("Zoom Out")
     fitToWindowAction = viewMenu.addAction("Fit to Window")
     viewMenu.addSeparator()  # divider
     showHideRobotFootprintAction = viewMenu.addAction("Show/Hide Robot Footprint")
-    showHideSnappingGridAction = viewMenu.addAction("Show/Hide Snapping Grid")
+    createSnappingGrid(viewMenu, field_image) # creates the snapping grid menu item
     viewMenu.addSeparator()  # divider
 
 def initTrajectoryMenu(menuBar, window):
@@ -89,6 +89,7 @@ def initTrajectoryMenu(menuBar, window):
     exportTrajectoryAction = trajectoryMenu.addAction("Export Trajectory")
     activeMenu = None
 
+    # this deletes any old menus if they existed before creating a new one
     def openExportMenu(checked=False):
         nonlocal activeMenu
         if activeMenu is not None:
@@ -97,12 +98,6 @@ def initTrajectoryMenu(menuBar, window):
         activeMenu = createTrajectoryMenuwindow(window)
 
     exportTrajectoryAction.triggered.connect(openExportMenu)
-    
-def createTrajectoryMenuwindow(window):
-    exportMenu = ExportTrajectoryMenu(window)
-    exportMenu.setupLayout()
-    exportMenu.show()
-    return exportMenu
     
 def initHelpMenu(menuBar):
     helpMenu = menuBar.addMenu("Help")
@@ -113,6 +108,17 @@ def initHelpMenu(menuBar):
     createActionWithLink(helpMenu, "Documentation", "https://github.com/nathanielgreisen/CNUBS/blob/prod/README.md")
     createActionWithLink(helpMenu, "View GitHub", "https://github.com/nathanielgreisen/CNUBS")
     
+def createSnappingGrid(viewMenu, field_image):
+    showHideSnappingGridAction = viewMenu.addAction("Visualize Snapping Grid")
+    showHideSnappingGridAction.setCheckable(True)
+    showHideSnappingGridAction.toggled.connect(field_image.setSnappingGridVisible)
+
+def createTrajectoryMenuwindow(window):
+    exportMenu = ExportTrajectoryMenu(window)
+    exportMenu.setupLayout()
+    exportMenu.show()
+    return exportMenu
+
 # Creates the button and coonects it to a url
 def createActionWithLink(menuSection, name, url):
     action = menuSection.addAction(name)

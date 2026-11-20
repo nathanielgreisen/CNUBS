@@ -25,6 +25,35 @@ class FieldImage(QWidget):
         self.lock_target = None # this is the lock target being dragged
         self.dragging_lock_target = False # this is whether a lock target is being dragged
         self.drag_offset = QPointF() # offset from the mouse to the center of the control point
+        self.snapping_grid_visible = False # this is whether the snapping grid is visible or not
+    
+    def drawSnappingGrid(self, painter, field):
+        spacing = self.snapping
+        if spacing is None or not self.snapping_grid_visible:
+            return
+        
+        half_size = 600
+        steps = int(half_size / spacing)
+        
+        painter.save()
+        painter.setPen(QPen(QColor("#8D8D8D"), 1))
+        
+        for step in range(-steps, steps + 1):
+            coord = step * spacing
+            painter.drawLine(
+                self.to_pixel(field, coord, -half_size),
+                self.to_pixel(field, coord, half_size)
+            )
+            painter.drawLine(
+                self.to_pixel(field, -half_size, coord),
+                self.to_pixel(field, half_size, coord)
+            )
+        painter.restore()
+    
+    
+    def setSnappingGridVisible(self, visible):
+        self.snapping_grid_visible = visible
+        self.update() # update image
     
     # if the left mouse button is pressed, check if a control point is at same coordinate
     def mousePressEvent(self, event):
@@ -101,6 +130,7 @@ class FieldImage(QWidget):
                 self.snapping = 12.5
             case _: # i dont think this should ever happen hopefully?
                 self.snapping = None
+        self.update() # update image
         
     # gets field area
     def field_rect(self):
@@ -121,6 +151,7 @@ class FieldImage(QWidget):
             # creates the drawing area
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             painter.drawPixmap(field, self.original_pixmap, self.original_pixmap.rect())
+            self.drawSnappingGrid(painter, field) # draws the snapping grid if it is enabled
             
             # prepares to draw control points
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
