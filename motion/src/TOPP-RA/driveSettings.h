@@ -5,8 +5,8 @@
 
 // TODO: determine which settings are needed
 struct WheelSettings {
-    Point position;         // millimeters from robot center
-    float rollingAngle;     // radians, measured from robot +X
+    Point position;         // millimeters from robot center: +X forward, +Y right
+    float rollingAngle;     // radians from forward, positive toward robot right
     float radius;           // millimeters
     float maxSpeed;         // wheel radians per second
     float maxAcceleration;  // positive bound, wheel radians per second²

@@ -3,42 +3,54 @@
 
 DriveSettings makeDriveSettings() {
     DriveSettings settings{};
+    // TODO: Tune performance limits and feedforward.
+    // universal drive constraints
+    settings.maximumVoltage = 12.0; // volts
+    constexpr float maxWheelSpeed = 600.0f * 2.0F * pi / 60.0f; // blue vex motors
 
-    // TODO: These are all placeholder values
-    // universal constraints
+    // Measured wheel geometry in millimeters; +X = forward, +Y = right.
+    constexpr Point frontRight{143.825f, 136.525f};
+    constexpr Point frontLeft{143.8275f, -136.525f};
+    constexpr Point backRight{-141.7955f, 145.669f};
+    constexpr Point backLeft{-141.7955f, -145.669f};
+    constexpr float radius = 69.85f / 2.0f;
     constexpr float diagonal = pi / 4.0f;
-    constexpr float forwardDistance = 150.0f; // millimeters 
-    constexpr float sideDistance = 150.0f; // millimeters 
-    constexpr float radius = 50.0f; // millimeters 
 
     // Each row: position, rolling angle, radius, max speed, max acceleration, min acceleration.
     // all units in millimeters and radians
-    // robot +X = forward, +Y = left
+    // robot +X = forward, +Y = right
     settings.wheels = {{
         // front right top
-        {{forwardDistance, -sideDistance}, diagonal, radius, 20.0f, 40.0f, -40.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
 
         // front right bottom
-        {{forwardDistance, -sideDistance}, diagonal, radius, 18.0f, 35.0f, -38.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 35.0f, -38.0f},
 
         // front left top
-        {{forwardDistance, sideDistance}, -diagonal, radius, 20.0f, 40.0f, -40.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
 
         // front left bottom
-        {{forwardDistance, sideDistance}, -diagonal, radius, 20.0f, 40.0f, -40.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
 
         // back right top
-        {{-forwardDistance, -sideDistance}, -diagonal, radius, 20.0f, 40.0f, -40.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
 
         // back right bottom
-        {{-forwardDistance, -sideDistance}, -diagonal, radius, 20.0f, 40.0f, -40.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
 
         // back left top
-        {{-forwardDistance, sideDistance}, diagonal, radius, 20.0f, 40.0f, -40.0f},
+        {backLeft, -diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
 
         // back left bottom
-        {{-forwardDistance, sideDistance}, diagonal, radius, 20.0f, 40.0f, -40.0f}
+        {backLeft, -diagonal, radius, maxWheelSpeed, 40.0f, -40.0f}
     }};
+
+    // calculate wheel feedforward values
+    for (WheelSettings& wheel : settings.wheels) {
+        wheel.kS = 0.0;
+        wheel.kV = settings.maximumVoltage / maxWheelSpeed;
+        wheel.kA = 0.0;
+    }
     
     return settings;
 }
@@ -86,9 +98,9 @@ std::array<WheelKinematics, 8> prepareDriveKinematics(const DriveSettings& setti
         const WheelSettings& wheel = settings.wheels[i];
         const float inverseRadius = 1.0f / wheel.radius;
         const float forward = std::cos(wheel.rollingAngle) * inverseRadius;
-        const float left = std::sin(wheel.rollingAngle) * inverseRadius;
+        const float left = -std::sin(wheel.rollingAngle) * inverseRadius;
 
-        result[i] = WheelKinematics{forward, left, -wheel.position.y * forward + wheel.position.x * left};
+        result[i] = WheelKinematics{forward, left, wheel.position.y * forward + wheel.position.x * left};
     }
 
     return result; 
