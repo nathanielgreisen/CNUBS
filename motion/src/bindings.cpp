@@ -54,6 +54,6 @@ PYBIND11_MODULE(motion, m) {
     m.def("tangentHeading", &tangentHeading);
     m.def("lockHeading", &lockHeading);
 
-    m.def("prepareSamples", prepareSamples, py::arg("sample_period_ms"))
-    m.def("getSample", getSample, py::arg("index"));
+    // m.def("prepareSamples", prepareSamples, py::arg("sample_period_ms"))
+    // m.def("getSample", getSample, py::arg("index"));
 }

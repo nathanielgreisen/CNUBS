@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt
 from errno import EROFS
 import textwrap, json
 import psutil, sys, os
-from motion import Trajectory
+# from motion import Trajectory
 
 class ExportTrajectoryMenu:
     def __init__(self, parent):
@@ -18,7 +18,7 @@ class ExportTrajectoryMenu:
         self.trajectoryNameInput = None
         self.exportFormatInput = None
         self.progressLabel = None
-        self.totalSamples = Trajectory().prepareSamples(10) # 10 milliseconds between sample
+        self.totalSamples = None#Trajectory().prepareSamples(10) # 10 milliseconds between sample
     
     # This section is filled with placeholders, but it will contain the actual
     # motion functions to get the 3 pieces of data needed per sample
@@ -27,7 +27,7 @@ class ExportTrajectoryMenu:
     # nominal_voltage // This is what the robot's voltage for all 8 motors should be at the sample, contains 8 values
     # feedback_gain   // This is an 8x6 gain matrix, 6 gain values for each motor. This is TVLQR, which will not be implemented for a while, so all data will be fake
     def getSample(self, index):
-        sample = Trajectory().getSample(index)
+        sample = None #Trajectory().getSample(index)
         if sample is not None:
             feedback_gain = [[0, 0, 0, 0, 0, 0] for _ in range(8)]
             return sample.nominal_state, sample.nominal_voltage, feedback_gain

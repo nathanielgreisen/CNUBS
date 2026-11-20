@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
 from PySide6 import QtCore
-from motion import Point, evaluateSinglePoint, evaluateSplineDerivative, tangentHeading, TangentHeadingSetting, lockHeading, LockHeadingSetting
+from motion import Point, PreparedSpline, evaluateSinglePoint, evaluateSplineDerivative, tangentHeading, TangentHeadingSetting, lockHeading, LockHeadingSetting
 from editor.HeadingEditor import HeadingEditor
 
 # these are the points that will show when the program first starts
@@ -283,9 +283,9 @@ def initUSlider(left_layout):
 
 def generatePoint(input_grid: QGridLayout, u_value):
     points, knots = read_spline_inputs(input_grid)
-    degree = 4
+    spline = PreparedSpline(points, knots) # idk why we are doing this now
     
-    point = evaluateSinglePoint(points, knots, u_value, degree)
+    point = evaluateSinglePoint(spline, u_value)
     return point
 
 def read_spline_inputs(input_grid):
@@ -298,7 +298,8 @@ def read_spline_inputs(input_grid):
 
 def tangentAtU(input_grid, u, offset_degrees=0.0):
     points, knots = read_spline_inputs(input_grid)
-    derivative = evaluateSplineDerivative(points, knots, u)
+    spline = PreparedSpline(points, knots)
+    derivative = evaluateSplineDerivative(spline, u)
     try:
         return tangentHeading(
             TangentHeadingSetting(offset_degrees),

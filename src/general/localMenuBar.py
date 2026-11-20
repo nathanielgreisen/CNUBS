@@ -87,9 +87,22 @@ def initViewMenu(menuBar):
 def initTrajectoryMenu(menuBar, window):
     trajectoryMenu = menuBar.addMenu("Trajectory")
     exportTrajectoryAction = trajectoryMenu.addAction("Export Trajectory")
+    activeMenu = None
+
+    def openExportMenu(checked=False):
+        nonlocal activeMenu
+        if activeMenu is not None:
+            activeMenu.exportMenu.close()
+            activeMenu.exportMenu.deleteLater()
+        activeMenu = createTrajectoryMenuwindow(window)
+
+    exportTrajectoryAction.triggered.connect(openExportMenu)
+    
+def createTrajectoryMenuwindow(window):
     exportMenu = ExportTrajectoryMenu(window)
     exportMenu.setupLayout()
-    exportTrajectoryAction.triggered.connect(lambda checked=False: exportMenu.show())
+    exportMenu.show()
+    return exportMenu
     
 def initHelpMenu(menuBar):
     helpMenu = menuBar.addMenu("Help")
