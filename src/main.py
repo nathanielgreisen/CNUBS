@@ -11,6 +11,8 @@ from general.resourcePaths import resource_path
 from general.localMenuBar import initMenuBar
 from general.styles import apply_styles
 
+# this is a test line
+
 # Creates and runs the application
 def main():
     app = QApplication(sys.argv)
