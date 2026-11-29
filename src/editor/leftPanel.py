@@ -1,7 +1,8 @@
 from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
 from PySide6 import QtCore
-from motion import Point, PreparedSpline, evaluateSinglePoint, evaluateSplineDerivative, tangentHeading, TangentHeadingSetting, lockHeading, LockHeadingSetting
+from motion import ConstantHeadingSetting, LinearHeadingSetting, Point, PreparedSpline, evaluateSinglePoint, evaluateSplineDerivative, tangentHeading, TangentHeadingSetting, lockHeading, LockHeadingSetting
 from editor.HeadingEditor import HeadingEditor
+from general import globals
 
 # these are the points that will show when the program first starts
 CURRENT_POINTS = [
@@ -42,6 +43,29 @@ def initLeftPanel(layout, field_image):
     headingEditor = HeadingEditor(tangent_at_u, lock_at_u) # create the heading editor
     left_layout.addWidget(headingEditor) # add the heading editor to the left layout
     
+    def update_active_path():
+        globals.active_path = None# clear old val
+        
+        # we dont want more than one segment yet
+        if len(headingEditor.segments) != 1:
+            return
+        
+        segment = headingEditor.segments[0]
+        start = headingEditor.starting_heading(0)
+        
+        if segment["type"] == "Constant":
+            heading = ConstantHeadingSetting(start)
+        elif segment["type"] == "Linear":
+            end = headingEditor.ending_heading(0)
+            if end is None:
+                return
+            heading = LinearHeadingSetting(start, end)
+        else:
+            return
+        
+        points, knots = read_spline_inputs(input_grid)
+        globals.active_path = (PreparedSpline(points, knots), heading) # set the active path to current path w/ heading
+    
     # show result
     result = QLabel(f"Result: 0.00, 0.00") # default display
     left_layout.addWidget(result)
@@ -55,6 +79,7 @@ def initLeftPanel(layout, field_image):
         field_image.updateU(point.x, point.y, heading)
         result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
     def refresh():
+        update_active_path()
         drawPath(input_grid, field_image)
         headingEditor.refresh_settings()
         refresh_u()
@@ -97,6 +122,7 @@ def initLeftPanel(layout, field_image):
 
     headingEditor.table.currentCellChanged.connect(refresh_lock_target)
     headingEditor.segmentsChanged.connect(refresh_lock_target)
+    headingEditor.segmentsChanged.connect(update_active_path)
     field_image.lockTargetDragged.connect(move_lock_target)
     refresh_lock_target()
     

@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt
 from errno import EROFS
 import textwrap, json
 import psutil, sys, os
-# from motion import Trajectory
+from motion import prepareSamples, getSample
 
 class ExportTrajectoryMenu:
     def __init__(self, parent):
@@ -14,11 +14,13 @@ class ExportTrajectoryMenu:
         self.exportMenu.setMaximumSize(parent.width(), parent.height())
         self.exportMenu.setWindowModality(Qt.WindowModality.WindowModal)
         self.resultText = None
+        self.resultBox = None
         self.trajectoryVersionInput = None
         self.trajectoryNameInput = None
+        self.exampleNumInput = None
         self.exportFormatInput = None
         self.progressLabel = None
-        self.totalSamples = None#Trajectory().prepareSamples(10) # 10 milliseconds between sample
+        self.totalSamples = prepareSamples(10) # 10 milliseconds between sample
     
     # This section is filled with placeholders, but it will contain the actual
     # motion functions to get the 3 pieces of data needed per sample
@@ -27,10 +29,12 @@ class ExportTrajectoryMenu:
     # nominal_voltage // This is what the robot's voltage for all 8 motors should be at the sample, contains 8 values
     # feedback_gain   // This is an 8x6 gain matrix, 6 gain values for each motor. This is TVLQR, which will not be implemented for a while, so all data will be fake
     def getSample(self, index):
-        sample = None #Trajectory().getSample(index)
+        sample = getSample(index)
         if sample is not None:
+            finalNominalState = [round(num, 2) for num in sample.nominal_state]
+            finalNominalVoltage = [round(num, 2) for num in sample.nominal_voltage]
             feedback_gain = [[0, 0, 0, 0, 0, 0] for _ in range(8)]
-            return sample.nominal_state, sample.nominal_voltage, feedback_gain
+            return finalNominalState, finalNominalVoltage, feedback_gain
         # uh oh
         # hopefully this is clear that something went wrong
         return [404, 404, 404, 404, 404, 404], [404, 404, 404, 404, 404, 404, 404, 404], [[404, 404, 404, 404, 404, 404] for _ in range(8)]
@@ -126,7 +130,7 @@ class ExportTrajectoryMenu:
     
     def refreshResult(self):
         # ERROR CHECKING, none of this should ever happen but idk man people love to break sstuff
-        if self.resultText is None:
+        if self.resultText is None or self.resultBox is None:
             return
         if self.trajectoryNameInput is None:
             self.resultText.setText("Error: Trajectory name input is not initialized.")
@@ -137,16 +141,17 @@ class ExportTrajectoryMenu:
         if self.exportFormatInput is None:
             self.resultText.setText("Error: Export format input is not initialized.")
             return
-        if self.sampleInput is None:
-            self.resultText.setText("Error: Sample input is not initialized.")
+        if self.exampleNumInput is None:
+            self.resultText.setText("Error: Example number input is not initialized.")
             return
-        if self.totalSamples is not type(int):
+        if not isinstance(self.totalSamples, int):
             self.resultText.setText(f"Error with TOPP-RA: {self.totalSamples}")
             return
 
         self.resultText.setText("Loading export result...")
-        finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(3,self.totalSamples), self.totalSamples, self.trajectoryNameInput.text(), self.trajectoryVersionInput.value())
+        finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(self.exampleNumInput.value(),self.totalSamples), self.totalSamples, self.trajectoryNameInput.text(), self.trajectoryVersionInput.value())
         self.resultText.setText(finalResult)
+        self.resultBox.setTitle(f"Result Preview - only shows {min(self.exampleNumInput.value(), self.totalSamples)} samples")
         self.progressLabel.setText("Click Export to begin.") if self.progressLabel is not None else None
 
     # returns the formatted data from [index,end_index)
@@ -203,7 +208,7 @@ class ExportTrajectoryMenu:
                     trailingComma = "\n    ]\n}"
                 titleRow = f"{{\n    \"trajectory_name\": {json.dumps(trajectoryNameInput)},\n    \"trajectory_version\": {trajectoryVersionInput},\n    \"num_samples\": {totalSamples},"
                 trajectoryTitle = "    \"trajectory\": ["
-                currentFormattedSample[i] = f"""    {{
+                currentFormattedSample[i] = f"""        {{
             "current_index": {i+index},
             "nominal_state": [{nominal_state[0]}, {nominal_state[1]}, {nominal_state[2]}, {nominal_state[3]}, {nominal_state[4]}, {nominal_state[5]}],
             "nominal_voltage": [{nominal_voltage[0]}, {nominal_voltage[1]}, {nominal_voltage[2]}, {nominal_voltage[3]}, {nominal_voltage[4]}, {nominal_voltage[5]}, {nominal_voltage[6]}, {nominal_voltage[7]}],
@@ -261,22 +266,21 @@ class ExportTrajectoryMenu:
         layout.addWidget(self.trajectoryVersionInput, 1, 1)
         
         # create sample and export format rows
-        sampleLabel = QLabel("Sample Label")
+        exampleNumLabel = QLabel("Example Samples Count")
         exportFormatLabel = QLabel("Export Format")
-        self.sampleInput = QSpinBox()
-        self.sampleInput.setRange(0, 10000)
-        self.sampleInput.setValue(3001) # default value for 30 second autonomous
-        self.sampleInput.setReadOnly(True)
+        self.exampleNumInput = QSpinBox()
+        self.exampleNumInput.setRange(1, 10000)
+        self.exampleNumInput.setValue(3)
         self.exportFormatInput = QComboBox()
         self.exportFormatInput.addItems(["C++ SD-Card (Recommended)", "C++ Raw", "JSON"])
         
         # create help buttons for sample and export format
-        sampleLabelHelp = self.createHelpButton("sampleLabel")
+        exampleNumLabelHelp = self.createHelpButton("exampleNumLabel")
         exportFormatLabelHelp = self.createHelpButton("exportFormat")
         sampleRow = QHBoxLayout()
         sampleRow.setSpacing(6)
-        sampleRow.addWidget(sampleLabel)
-        sampleRow.addWidget(sampleLabelHelp)
+        sampleRow.addWidget(exampleNumLabel)
+        sampleRow.addWidget(exampleNumLabelHelp)
         sampleRow.addStretch()
         layout.addLayout(sampleRow, 2, 0)
 
@@ -289,18 +293,18 @@ class ExportTrajectoryMenu:
         layout.addLayout(exportFormatRow, 2, 1)
         
         # add inputs to layout
-        layout.addWidget(self.sampleInput, 3, 0)
+        layout.addWidget(self.exampleNumInput, 3, 0)
         layout.addWidget(self.exportFormatInput, 3, 1)
         layout.setRowStretch(4, 1)
         
         # create result box
-        resultBox = QGroupBox("Result Preview - only the first 3 samples are shown")
+        self.resultBox = QGroupBox("Result Preview - only shows 3 samples")
         self.resultText = QTextEdit("Loading export result..")
         self.resultText.setReadOnly(True)
         resultLayout = QHBoxLayout()
         resultLayout.addWidget(self.resultText, 0)
-        resultBox.setLayout(resultLayout)
-        layout.addWidget(resultBox, 4, 0, 1, 2)
+        self.resultBox.setLayout(resultLayout)
+        layout.addWidget(self.resultBox, 4, 0, 1, 2)
         
         # create cancel and export buttons
         buttonsLayout = QHBoxLayout()
@@ -319,7 +323,7 @@ class ExportTrajectoryMenu:
         exportButton.clicked.connect(self.handleExport)
         self.trajectoryNameInput.textChanged.connect(self.refreshResult)
         self.trajectoryVersionInput.valueChanged.connect(self.refreshResult)
-        self.sampleInput.valueChanged.connect(self.refreshResult)
+        self.exampleNumInput.valueChanged.connect(self.refreshResult)
         self.exportFormatInput.currentIndexChanged.connect(self.refreshResult)
         self.refreshResult()
 
@@ -345,14 +349,13 @@ class ExportTrajectoryMenu:
                     the version should be incremented by 1. This way, people can easily identify
                     which version of the trajectory they are using.
                 """)
-            case "sampleLabel":
+            case "exampleNumLabel":
                 finalButton.setAccessibleName("About Sample Label")
                 finalButton.setToolTip("""
-                    This is the number of samples to be taken from the trajectory. The more samples,
-                    the more accurate the trajectory will be, but it will also be a higher file size.
-                    The default time resolution is 1 sample every 10 milliseconds, so for a 30 second
-                    autonomous, the number of samples would be 3001 (including the first sample at t=0).
-                    For a 60 second autonomous, the number of samples would be 6001.
+                    This is the total number of samples that are shown in the result preview below.
+                    It is NOT the total number of samples that are exported, that is a final, set
+                    number that is determined by TOPP-RA. This is simply for simplified viewing
+                    of the result preview, and has no effect on the actual export.
                 """)
             case "exportFormat":
                 finalButton.setAccessibleName("About Export Format")

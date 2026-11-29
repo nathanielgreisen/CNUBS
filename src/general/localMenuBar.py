@@ -1,8 +1,3 @@
-from PySide6.QtWidgets import QMenuBar
-from PySide6.QtGui import QAction, QDesktopServices
-from PySide6.QtCore import QUrl
-from general.ExportTrajectoryMenu import ExportTrajectoryMenu
-
 # this might be the most fun part of the program
 # This will be ideal setup for the menu bar, the stuff below may not be implemented yet,
 # I'll add [Y] or [N] to signify if the feature is FULLY implemented or not and then a short comment explaining it
@@ -43,6 +38,14 @@ from general.ExportTrajectoryMenu import ExportTrajectoryMenu
 #   License [Y]          // An actual license needs to be made first
 #   Documentation [Y]    // Ill probably make this a github wiki page or something, idk yet
 #   View GitHub [Y]      // Opens the github repo
+
+from PySide6.QtWidgets import QMenuBar, QMessageBox
+from PySide6.QtGui import QAction, QDesktopServices
+from PySide6.QtCore import QUrl
+from general.ExportTrajectoryMenu import ExportTrajectoryMenu
+from general import globals
+from motion import setActivePath
+
 def initMenuBar(layout, field_image):
     menuBar = QMenuBar(layout.parentWidget())
     layout.setMenuBar(menuBar)
@@ -92,10 +95,31 @@ def initTrajectoryMenu(menuBar, window):
     # this deletes any old menus if they existed before creating a new one
     def openExportMenu(checked=False):
         nonlocal activeMenu
+        
+        path = globals.active_path
+        if path is None:
+            QMessageBox.warning(
+                window,
+                "Export Trajectory", # title i think
+                "Right now, export requires a path with only one Constant or Linear heading segment."
+            )
+            return
+        
         if activeMenu is not None:
             activeMenu.exportMenu.close()
             activeMenu.exportMenu.deleteLater()
-        activeMenu = createTrajectoryMenuwindow(window)
+            activeMenu = None
+        
+        try:
+            setActivePath(*path)
+            activeMenu = createTrajectoryMenuWindow(window)
+        except RuntimeError as e:
+            QMessageBox.warning(
+                window,
+                "Export Trajectory",
+                f"Couldnt prepare sample: {str(e)}"
+            )
+            return
 
     exportTrajectoryAction.triggered.connect(openExportMenu)
     
@@ -113,7 +137,7 @@ def createSnappingGrid(viewMenu, field_image):
     showHideSnappingGridAction.setCheckable(True)
     showHideSnappingGridAction.toggled.connect(field_image.setSnappingGridVisible)
 
-def createTrajectoryMenuwindow(window):
+def createTrajectoryMenuWindow(window):
     exportMenu = ExportTrajectoryMenu(window)
     exportMenu.setupLayout()
     exportMenu.show()
