@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- 
+
 ## 1.1.0
 
 - Added a menu bar, though most sections are not fully implemented.
