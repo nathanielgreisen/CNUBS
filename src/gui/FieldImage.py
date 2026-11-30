@@ -7,13 +7,14 @@ from math import cos, sin
 # it resizes the image yuhhh
 class FieldImage(QWidget):
     pointDragged = Signal(int, float, float)
+    lockTargetDragged = Signal(float, float)
     def __init__(self, pixmap):
         super().__init__() 
         self.original_pixmap = pixmap # this is original image to resize
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored) # this allows image to resize in window
         self.setMinimumSize(100,100) # minimum size of the image
         self.setMaximumSize(720,720) # maximum size of the image
-        self.control_points = [(-400,0),(-200,200),(0,0),(200,-200),(400,0)] # default control points
+        self.control_points = [(-1200,0),(-600,600),(0,0),(600,-600),(1200,0)] # default control points
         self.path_points = [] # current path points
         self.u_point = None # current point at the u value
         self.currentControlPoint = None # This is the last touched control point
@@ -21,12 +22,51 @@ class FieldImage(QWidget):
         self.u_heading = None # this is the heading at any given u point
         
         self.drag_row: int | None = None # this is the row of the control point being dragged
+        self.lock_target = None # this is the lock target being dragged
+        self.dragging_lock_target = False # this is whether a lock target is being dragged
         self.drag_offset = QPointF() # offset from the mouse to the center of the control point
+        self.snapping_grid_visible = False # this is whether the snapping grid is visible or not
+    
+    def drawSnappingGrid(self, painter, field):
+        spacing = self.snapping
+        if spacing is None or not self.snapping_grid_visible:
+            return
+        
+        half_size = 600
+        steps = int(half_size / spacing)
+        
+        painter.save()
+        painter.setPen(QPen(QColor("#8D8D8D"), 1))
+        
+        for step in range(-steps, steps + 1):
+            coord = step * spacing
+            painter.drawLine(
+                self.to_pixel(field, coord, -half_size),
+                self.to_pixel(field, coord, half_size)
+            )
+            painter.drawLine(
+                self.to_pixel(field, -half_size, coord),
+                self.to_pixel(field, half_size, coord)
+            )
+        painter.restore()
+    
+    
+    def setSnappingGridVisible(self, visible):
+        self.snapping_grid_visible = visible
+        self.update() # update image
     
     # if the left mouse button is pressed, check if a control point is at same coordinate
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             field = self.field_rect()
+            if self.lock_target is not None:
+                center = self.to_pixel(field, *self.lock_target)
+                offset = event.position() - center
+                if offset.x() ** 2 + offset.y() ** 2 <= 8 ** 2:
+                    self.dragging_lock_target = True
+                    self.drag_offset = offset
+                    event.accept()
+                    return
             for row in reversed(range(len(self.control_points))): # reverse because we want topmost control point to be dragged
                 center = self.to_pixel(field, *self.control_points[row])
                 offset = event.position() - center
@@ -44,28 +84,34 @@ class FieldImage(QWidget):
         
     # if the mouse is moved while dragging a control point, emit new coordinates
     def mouseMoveEvent(self, event):
-        if self.drag_row is None:
+        if self.drag_row is None and not self.dragging_lock_target:
             super().mouseMoveEvent(event)
             return
         
         field = self.field_rect()
         pos = event.position() - self.drag_offset
-        x = (pos.x() - field.left()) / field.width() * 1200 - 600
-        y = 600 - (pos.y() - field.top()) / field.height() * 1200
+        x = (pos.x() - field.left()) / field.width() * 3600 - 1800
+        y = 1800 - (pos.y() - field.top()) / field.height() * 3600
         
         snapVal = self.snapping # round to nearest snapping value if snapping is enabled
         if snapVal is not None:
             x = round(x / snapVal) * snapVal
             y = round(y / snapVal) * snapVal
-        self.pointDragged.emit(self.drag_row, x, y)
+        if self.dragging_lock_target: # drag lock target
+            self.lockTargetDragged.emit(x, y)
+        else: # drag control point
+            self.pointDragged.emit(self.drag_row, x, y)
         event.accept()
         
-    # if holding control point and let go, release control point
+    # if holding control point or lock target and let go, release point
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and self.drag_row is not None:
-            self.drag_row = None
-            event.accept()
-            return
+        if event.button() == Qt.MouseButton.LeftButton:
+            if self.dragging_lock_target or self.drag_row is not None:
+                self.dragging_lock_target = False
+                self.drag_row = None
+                event.accept()
+                return
+
         super().mouseReleaseEvent(event)
         
     def setSnapping(self, index):
@@ -73,17 +119,18 @@ class FieldImage(QWidget):
             case 0:
                 self.snapping = None
             case 1: # full tile
-                self.snapping = 200.0
+                self.snapping = 600.0
             case 2: # half tile
-                self.snapping = 100.0
+                self.snapping = 300.0
             case 3: # 1/4 tile
-                self.snapping = 50.0
+                self.snapping = 150.0
             case 4: # 1/8 tile
-                self.snapping = 25.0
+                self.snapping = 75.0
             case 5: # 1/16 tile, might remove if its too small ngl
-                self.snapping = 12.5
+                self.snapping = 37.5
             case _: # i dont think this should ever happen hopefully?
                 self.snapping = None
+        self.update() # update image
         
     # gets field area
     def field_rect(self):
@@ -93,8 +140,8 @@ class FieldImage(QWidget):
         
     # for converting field coordinates to pixel coordinates
     def to_pixel(self, field, x, y):
-        px = field.left() + (x+600)/1200 * field.width()
-        py = field.top() + (600-y)/1200 * field.height()
+        px = field.left() + (x+1800)/3600 * field.width()
+        py = field.top() + (1800-y)/3600 * field.height()
         return QPointF(px, py)
     
     # draws control points over image
@@ -104,6 +151,7 @@ class FieldImage(QWidget):
             # creates the drawing area
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             painter.drawPixmap(field, self.original_pixmap, self.original_pixmap.rect())
+            self.drawSnappingGrid(painter, field) # draws the snapping grid if it is enabled
             
             # prepares to draw control points
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -154,6 +202,7 @@ class FieldImage(QWidget):
                 center = self.to_pixel(field, *self.u_point)
                 color = QColor("#FF4081")
 
+                # draws the heading arrow if u_heading is not None
                 if self.u_heading is not None:
                     direction = QPointF(cos(self.u_heading), - sin(self.u_heading))
                     side = QPointF(-direction.y(), direction.x())
@@ -168,12 +217,27 @@ class FieldImage(QWidget):
                 painter.setPen(QPen(QColor("#FFFFFF"), 2))
                 painter.setBrush(color)
                 painter.drawEllipse(center, 5, 5)
+            
+            # draws the lock target if it is not None
+            if self.lock_target is not None:
+                center = self.to_pixel(field, *self.lock_target)
+                painter.setPen(QPen(QColor("#FFFFFF"), 2))
+                painter.setBrush(QColor("#00ACC1"))
+                painter.drawEllipse(center, 6, 6)
                 
     # updating the current u value and redrawing image
     def updateU(self, x, y, heading = None):
         self.u_point = (x,y)
         self.u_heading = heading
         self.update()
+        
+    def set_lock_target(self, target):
+        if target is None:
+            self.dragging_lock_target = False
+
+        if self.lock_target != target:
+            self.lock_target = target
+            self.update()
     
     # gets the new control points and updates image
     def updatePath(self, points, samples):

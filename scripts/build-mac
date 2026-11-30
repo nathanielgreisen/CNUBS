@@ -1,0 +1,66 @@
+#!/bin/bash
+# THIS SCRIPT IS AI GENERATED, SO TAKE INFORMATION WITH A GRAIN OF SALT.
+
+# This was built specifically around one of the developer's macOS computers,
+# so it may not work on your device.
+
+# We decided to use AI to generate this script because this file was not
+# necessary to be hand-written, as we needed to focus our time elsewhere.
+# Again, use at your own risk.
+set -euo pipefail
+
+if [[ "$(uname -s)" != Darwin ]]; then
+    echo 'build-mac must run on macOS.' >&2
+    exit 1
+fi
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+python_bin="${PYTHON:-python3.14}"
+if ! command -v "$python_bin" >/dev/null || ! "$python_bin" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 14))'; then
+    echo 'Install Python 3.14 or set PYTHON to a Python 3.14 executable.' >&2
+    exit 1
+fi
+if ! command -v cmake >/dev/null; then
+    echo 'Install CMake 3.20 or newer and add it to PATH.' >&2
+    exit 1
+fi
+
+version="$(tr -d '\r\n' < VERSION)"
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo 'VERSION must contain a number like 1.0.0.' >&2
+    exit 1
+fi
+
+mkdir -p build dist
+work_dir="$(mktemp -d "$repo_root/build/package-mac.XXXXXX")"
+trap 'rm -rf "$work_dir"' EXIT
+
+"$python_bin" -m venv "$work_dir/venv"
+build_python="$work_dir/venv/bin/python"
+"$build_python" -m pip install -r requirements-build.txt
+arch="$("$build_python" -c 'import platform; print(platform.machine())')"
+native_dir="$work_dir/pybind"
+
+cmake -S motion -B "$native_dir" -DCMAKE_BUILD_TYPE=Release \
+    "-DPython_EXECUTABLE=$build_python" "-DCMAKE_OSX_ARCHITECTURES=$arch"
+cmake --build "$native_dir" --config Release --target motion
+"$build_python" -c 'import sys; sys.path.insert(0, sys.argv[1]); import motion' "$native_dir"
+
+app_name="CNUBS Development Build"
+"$build_python" -m PyInstaller --noconfirm --onedir --windowed --name "$app_name" \
+    --osx-bundle-identifier com.github.nathanielgreisen.cnubs.dev \
+    --icon "$repo_root/packaging/CNUBS.icns" --paths "$native_dir" \
+    --add-data "$repo_root/resources:resources" \
+    --specpath "$work_dir" --workpath "$work_dir/pyinstaller" \
+    --distpath "$work_dir/app" "$repo_root/src/main.py"
+
+mkdir "$work_dir/dmg"
+ditto "$work_dir/app/$app_name.app" "$work_dir/dmg/$app_name.app"
+ln -s /Applications "$work_dir/dmg/Applications"
+dmg_name="CNUBS-${version}-dev-macos-${arch}.dmg"
+hdiutil create -volname "$app_name" -fs HFS+ -format UDZO \
+    -srcfolder "$work_dir/dmg" "$work_dir/$dmg_name"
+mv -f "$work_dir/$dmg_name" "dist/$dmg_name"
+printf 'Built %s\n' "$repo_root/dist/$dmg_name"

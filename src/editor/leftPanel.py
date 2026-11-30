@@ -1,19 +1,20 @@
 from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
 from PySide6 import QtCore
-from motion import Point, evaluateSinglePoint
-from HeadingEditor import HeadingEditor
+from motion import ConstantHeadingSetting, LinearHeadingSetting, Point, PreparedSpline, evaluateSinglePoint, evaluateSplineDerivative, tangentHeading, TangentHeadingSetting, lockHeading, LockHeadingSetting
+from editor.HeadingEditor import HeadingEditor
+from general import globals
 
 # these are the points that will show when the program first starts
 CURRENT_POINTS = [
-    Point(-400.0, 0.0),
-    Point(-200.0, 200.0),
+    Point(-1200.0, 0.0),
+    Point(-600.0, 600.0),
     Point(0.0, 0.0),
-    Point(200.0, -200.0),
-    Point(400.0, 0.0)
+    Point(600.0, -600.0),
+    Point(1200.0, 0.0)
 ]
 
 # Initialize the left panel, which will contain the control points
-def initLeftPanel(layout, field_image):
+def initLeftPanel(field_image):
     # create panel
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
@@ -27,8 +28,43 @@ def initLeftPanel(layout, field_image):
     
     u_slider, u_label, u_play = initUSlider(left_layout) # create the u slider and label
     
-    headingEditor = HeadingEditor() # create the heading editor
+    def tangent_at_u(u, offset_degrees=0.0):
+        return tangentAtU(input_grid, u, offset_degrees)
+    
+    def lock_at_u(u, target_x, target_y):
+        position = generatePoint(input_grid, u)
+        target = Point(target_x, target_y)
+
+        try:
+            return lockHeading(LockHeadingSetting(target), position)
+        except ValueError:
+            return None
+
+    headingEditor = HeadingEditor(tangent_at_u, lock_at_u) # create the heading editor
     left_layout.addWidget(headingEditor) # add the heading editor to the left layout
+    
+    def update_active_path():
+        globals.active_path = None# clear old val
+        
+        # we dont want more than one segment yet
+        if len(headingEditor.segments) != 1:
+            return
+        
+        segment = headingEditor.segments[0]
+        start = headingEditor.starting_heading(0)
+        
+        if segment["type"] == "Constant":
+            heading = ConstantHeadingSetting(start)
+        elif segment["type"] == "Linear":
+            end = headingEditor.ending_heading(0)
+            if end is None:
+                return
+            heading = LinearHeadingSetting(start, end)
+        else:
+            return
+        
+        points, knots = read_spline_inputs(input_grid)
+        globals.active_path = (PreparedSpline(points, knots), heading) # set the active path to current path w/ heading
     
     # show result
     result = QLabel(f"Result: 0.00, 0.00") # default display
@@ -43,7 +79,9 @@ def initLeftPanel(layout, field_image):
         field_image.updateU(point.x, point.y, heading)
         result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
     def refresh():
+        update_active_path()
         drawPath(input_grid, field_image)
+        headingEditor.refresh_settings()
         refresh_u()
         
     def set_point_from_drag(row: int, x: float, y: float):
@@ -60,6 +98,33 @@ def initLeftPanel(layout, field_image):
             y_box.setValue(y)
             
         refresh()
+    
+    def refresh_lock_target():
+        field_image.set_lock_target(headingEditor.selected_lock_target())
+
+    def move_lock_target(x, y):
+        if headingEditor.selected_lock_target() is None:
+            return
+
+        row = headingEditor.table.currentRow()
+        start_u = headingEditor.segments[row - 1]["end_u"]
+        end_u = headingEditor.segments[row]["end_u"]
+        u = u_slider.value() / 1000
+
+        inside_lock = start_u <= u < end_u
+        at_path_end = u == end_u == 1.0
+
+        if not (inside_lock or at_path_end):
+            with QtCore.QSignalBlocker(u_slider):
+                u_slider.setValue(round(start_u * 1000))
+
+        headingEditor.move_lock_target(x, y)
+
+    headingEditor.table.currentCellChanged.connect(refresh_lock_target)
+    headingEditor.segmentsChanged.connect(refresh_lock_target)
+    headingEditor.segmentsChanged.connect(update_active_path)
+    field_image.lockTargetDragged.connect(move_lock_target)
+    refresh_lock_target()
     
     # handle all of the connections
     handleConnections(headingEditor, u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown)
@@ -84,6 +149,7 @@ def initSnappingDropDown(left_layout):
 def handleConnections(headingEditor, u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown):
     animation = createAnimations(u_slider, u_play) # create u animation
     headingEditor.segmentsChanged.connect(refresh_u) # refresh u when the heading segments change
+    headingEditor.segmentsChanged.connect(headingEditor.refresh_settings) # refresh the heading editor when the segments change
     u_play.clicked.connect(lambda: handle_u_play(u_play, u_slider, animation)) # play and pause u slider button
     field_image.pointDragged.connect(set_point_from_drag) # update the control point when it is dragged
     u_slider.valueChanged.connect(refresh_u) # refresh u when the slider is moved
@@ -186,7 +252,7 @@ def addPoint(input_grid, refresh, field_image):
     # add the two new spin boxes for the new point
     for i in range(2):
         field = QDoubleSpinBox()
-        field.setRange(-600.0, 600.0)
+        field.setRange(-1800.0, 1800.0)
         field.setDecimals(2)
         field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         field.setValue(0.0)
@@ -211,7 +277,7 @@ def initPointGrid(left_layout):
     for i in range(5):
         for j in range(2):
             field = QDoubleSpinBox()
-            field.setRange(-600.0, 600.0)
+            field.setRange(-1800.0, 1800.0)
             field.setDecimals(2)
             field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
             field.setValue(CURRENT_POINTS[i].x if j == 0 else CURRENT_POINTS[i].y)
@@ -242,14 +308,32 @@ def initUSlider(left_layout):
     return u_slider, u_label, u_play
 
 def generatePoint(input_grid: QGridLayout, u_value):
+    points, knots = read_spline_inputs(input_grid)
+    spline = PreparedSpline(points, knots) # idk why we are doing this now
+    
+    point = evaluateSinglePoint(spline, u_value)
+    return point
+
+def read_spline_inputs(input_grid):
     points = readControlPoints(input_grid)
     degree = 4
     spans = len(points) - degree
     interiorKnots = [i / spans for i in range(1,spans)]
-    test_knots = [0.0] * 5 + interiorKnots + [1.0] * 5
-    
-    point = evaluateSinglePoint(points, test_knots, u_value, degree)
-    return point
+    knots = [0.0] * 5 + interiorKnots + [1.0] * 5
+    return points, knots
+
+def tangentAtU(input_grid, u, offset_degrees=0.0):
+    points, knots = read_spline_inputs(input_grid)
+    spline = PreparedSpline(points, knots)
+    derivative = evaluateSplineDerivative(spline, u)
+    try:
+        return tangentHeading(
+            TangentHeadingSetting(offset_degrees),
+            derivative.x,
+            derivative.y
+        )
+    except ValueError:
+        return None
 
 def drawPath(input_grid: QGridLayout, field_image):
     samples = [ # creating the samples to draw the path

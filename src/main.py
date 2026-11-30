@@ -6,12 +6,17 @@ if not getattr(sys, "frozen", False):
 
 from PySide6.QtWidgets import QApplication, QWidget
 from PySide6.QtGui import QIcon
-from layoutManger import initLayout
-from resourcePaths import resource_path
+from general.layoutManger import initLayout
+from general.resourcePaths import resource_path
+from general.localMenuBar import initMenuBar
+from general.styles import apply_styles
+
+# this is a test line
 
 # Creates and runs the application
 def main():
     app = QApplication(sys.argv)
+    apply_styles(app) # apply some styles so it look good YAYYAYAYYAY
 
     window = QWidget()
     window.setWindowTitle("CNUBS Path Editor")
@@ -20,7 +25,8 @@ def main():
     app.setWindowIcon(icon)
     window.resize(1280, 720) # default size, this might change
     
-    initLayout(window) # create the page
+    layout, field_image = initLayout(window) # create the page
+    initMenuBar(layout, field_image) # create the menu bar
 
     window.show()
     sys.exit(app.exec())

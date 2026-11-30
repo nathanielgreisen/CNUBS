@@ -1,24 +1,15 @@
 #include "timeParameterization.h"
 #include <cmath>
+#include <utility>
+#include <algorithm>
 
-// returns a vector of the arrival timestamp at each sample (101 samples gives 101 timestamps)
-std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const ForwardPassResult& forwardResult) {
-    if (samples.size() < 2 || forwardResult.squaredSpeeds.size() != samples.size()) {
-        return std::nullopt;
-    }
-
-    // check squared speed validity
-    for (double squaredSpeed : forwardResult.squaredSpeeds) {
-        if (!std::isfinite(squaredSpeed) || squaredSpeed < 0.0) {
-            return std::nullopt;
-        }
-    }
-
+// returns a vector of the arrival timestamp at each sample (201 samples gives 201 timestamps)
+static std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConstraintSample>& samples, const std::vector<double>& squaredSpeeds) {
     // begin trajectory at time 0
     std::vector<double> timestamps(samples.size(), 0.0);
     
-    for(int currentIndex = 0; currentIndex + 1 < samples.size(); currentIndex++) {
-        const int nextIndex = currentIndex + 1;
+    for(std::size_t currentIndex = 0; currentIndex + 1 < samples.size(); currentIndex++) {
+        const std::size_t nextIndex = currentIndex + 1;
         const double deltaU = static_cast<double>(samples[nextIndex].u) - static_cast<double>(samples[currentIndex].u);
 
         if (!std::isfinite(deltaU) || deltaU <= 0.0) {
@@ -26,18 +17,18 @@ std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConst
         }
 
         // convert squared speeds back to parameter speeds
-        const double currentSpeed = std::sqrt(forwardResult.squaredSpeeds[currentIndex]);
-        const double nextSpeed = std::sqrt(forwardResult.squaredSpeeds[nextIndex]);
+        const double currentSpeed = std::sqrt(squaredSpeeds[currentIndex]);
+        const double nextSpeed = std::sqrt(squaredSpeeds[nextIndex]);
         const double speedSum = currentSpeed + nextSpeed;
 
         // check converted speed validity
-        if (!std::isfinite(speedSum) || speedSum <= 0.0) {
+        if (speedSum <= 0.0) {
             return std::nullopt;
         }
 
-        // time calculation
-        const double duration = 2.0 * deltaU / speedSum;
-        const double nextTime = timestamps[currentIndex] + duration;
+        // Parameter speeds are per second; calculated durations are milliseconds.
+        const double durationMs = 2000.0 * deltaU / speedSum;
+        const double nextTime = timestamps[currentIndex] + durationMs;
 
         if (!std::isfinite(nextTime) || nextTime <= timestamps[currentIndex]) {
             return std::nullopt;
@@ -47,4 +38,75 @@ std::optional<std::vector<double>> computeTimestamps(const std::vector<PathConst
     }
 
     return timestamps;
+}
+
+// calculates and packages timestamps from the passes' speed profile
+std::optional<ParameterTimeLaw> ParameterTimeLaw::create(const std::vector<PathConstraintSample>& samples, std::vector<double> squaredSpeeds) {
+    auto arrivalTimes = computeTimestamps(samples, squaredSpeeds);
+    
+    // check validity
+    if (!arrivalTimes) {
+        return std::nullopt;
+    }
+
+    // creates time object and stores timestamps
+    ParameterTimeLaw result;
+    result.parameters.reserve(samples.size());
+
+    for (const PathConstraintSample& sample : samples) {
+        result.parameters.push_back(sample.u);
+    }
+
+    result.squaredSpeeds = std::move(squaredSpeeds);
+    result.timestamps = std::move(*arrivalTimes);
+
+    return result;
+}
+
+double ParameterTimeLaw::duration() const {
+    return timestamps.back();
+}
+
+// finds u(t) -- gives parameter position, speed, and acceleration at a given time
+std::optional<ParameterState> ParameterTimeLaw::evaluate(double timeMs) const {
+    const std::size_t sampleCount = parameters.size();
+
+    // check time validity 
+    if (!std::isfinite(timeMs) || timeMs < timestamps.front() || timeMs > timestamps.back()) {
+        return std::nullopt;
+    }
+
+    // find the segment containing the requested time
+    const auto nextTimestamp = std::upper_bound(timestamps.begin(), timestamps.end(), timeMs);
+    const std::size_t segmentIndex = std::min(static_cast<std::size_t>(nextTimestamp - timestamps.begin() - 1), sampleCount - 2);
+
+    // finds motion values at found interval
+    const double squaredSpeed = squaredSpeeds[segmentIndex];
+    const double nextSquaredSpeed = squaredSpeeds[segmentIndex + 1];
+    const double deltaU = parameters[segmentIndex + 1] - parameters[segmentIndex];
+    const double acceleration = (nextSquaredSpeed - squaredSpeed) / (2.0 * deltaU);
+    const double startingSpeed = std::sqrt(squaredSpeed);
+    const double elapsedTime = timeMs - timestamps[segmentIndex];
+
+    // stores parameter position, speed, and acceleration within the segment
+    ParameterState state{
+        static_cast<double>(parameters[segmentIndex]) + startingSpeed * elapsedTime / 1000.0 + 0.5 * acceleration * elapsedTime * elapsedTime / 1000000.0, 
+        startingSpeed + acceleration * elapsedTime / 1000.0,
+        acceleration
+    };
+
+    // account for tolerances at the endpoint
+    if (timeMs == timestamps.back()) {
+        const double endingSquaredSpeed = squaredSpeeds.back();
+
+        state.u = parameters.back();
+        state.speed = std::sqrt(endingSquaredSpeed);
+    }
+
+    // check validity
+    if (!std::isfinite(state.u) || state.u < 0.0 || state.u > 1.0 || !std::isfinite(state.speed) || state.speed < 0.0 || !std::isfinite(state.acceleration)) {
+        return std::nullopt;
+    }
+
+    return state;
 }

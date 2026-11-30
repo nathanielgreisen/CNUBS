@@ -1,20 +1,20 @@
 from PySide6 import QtCore
 from PySide6.QtWidgets import QGridLayout, QSplitter
 
-from leftPanel import initLeftPanel
-from rightPanel import initRightPanel
+from editor.leftPanel import initLeftPanel
+from gui.rightPanel import initRightPanel
 
 # create both panels
 def initLayout(window):
     layout = QGridLayout(window) # main layout, everything fits on this grid
         
     # init the two main panels, each have their own file
-    right_panel, field_image = initRightPanel(layout)
-    left_panel = initLeftPanel(layout, field_image) # field_image is passed to left panel bc it needs to update
+    right_panel, field_image = initRightPanel()
+    left_panel = initLeftPanel(field_image) # field_image is passed to left panel bc it needs to update
 
     dividePanels(layout, left_panel, right_panel)
     
-    return layout
+    return layout, field_image
 
 # divides the two panels and adds a splitter to move them smoothly
 def dividePanels(layout, left_panel, right_panel):

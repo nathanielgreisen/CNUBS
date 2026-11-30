@@ -2,8 +2,19 @@
 #include <pybind11/stl.h>
 #include "CNUBS/CNUBS.h"
 #include "CNUBS/heading.h"
+#include "TOPP-RA/trajectory.h"
 
 namespace py = pybind11;
+
+namespace {
+    template<typename Heading> void bindSetActivePath(py::module_& m) {
+        m.def("setActivePath", [](const PreparedSpline& spline, const Heading& heading) {
+            setActivePath(spline, heading);
+        },
+        py::arg("spline"),
+        py::arg("heading"));
+    }
+} 
 
 PYBIND11_MODULE(motion, m) {
     // Point struct from CNUBS.h
@@ -12,10 +23,24 @@ PYBIND11_MODULE(motion, m) {
         .def_readwrite("x", &Point::x)
         .def_readwrite("y", &Point::y);
 
+    // PreparedSpline struct from CNUBS.h
+    py::class_<PreparedSpline>(m, "PreparedSpline")
+        .def(py::init<const std::vector<Point>&, const std::vector<float>&>(), 
+          py::arg("control_points"), py::arg("knots"));
+
     // evaluateSinglePoint() from CNUBS.h
-    m.def("evaluateSinglePoint", &evaluateSinglePoint, 
-      py::arg("control_points"), py::arg("knots"),
-      py::arg("u"), py::arg("degree") = 4);
+    m.def("evaluateSinglePoint", 
+    [](const PreparedSpline& spline, float u) {
+        return evaluateSpline(spline, u, 0).values[0];
+      }, 
+      py::arg("spline"), py::arg("u"));
+
+    // slight rework of evaluateSpline() to return a vector of Point objects instead of a SplineResult struct
+    m.def("evaluateSplineDerivative",
+    [](const PreparedSpline& spline, float u) {
+        return evaluateSpline(spline, u, 1).values[1];
+       },
+       py::arg("spline"), py::arg("u"));
 
     // ConstantHeadingSetting struct from heading.h
     py::class_<ConstantHeadingSetting>(m, "ConstantHeadingSetting")
@@ -33,8 +58,27 @@ PYBIND11_MODULE(motion, m) {
     py::class_<LockHeadingSetting>(m, "LockHeadingSetting")
         .def(py::init<Point>());
 
+    // Heading functions from heading.h
     m.def("constantHeading", &constantHeading);
     m.def("linearHeading", &linearHeading);
     m.def("tangentHeading", &tangentHeading);
     m.def("lockHeading", &lockHeading);
+
+    bindSetActivePath<ConstantHeadingSetting>(m);
+    bindSetActivePath<LinearHeadingSetting>(m);
+    bindSetActivePath<TangentHeadingSetting>(m);
+    bindSetActivePath<LockHeadingSetting>(m);
+
+    py::class_<TrajectoryReferenceSample>(m, "TrajectoryReferenceSample")
+       .def_readonly("time_ms", &TrajectoryReferenceSample::time_ms)
+       .def_readonly("nominal_state", &TrajectoryReferenceSample::nominal_state)
+       .def_readonly("nominal_voltage", &TrajectoryReferenceSample::nominal_voltage);
+
+    m.def("prepareSamples", [](std::uint32_t samplePeriodMs) {
+        return std::get<std::size_t>(prepareSamples(samplePeriodMs));
+    },
+    py::arg("sample_period_ms")
+    );
+
+    m.def("getSample", &getSample, py::arg("index"));
 }
