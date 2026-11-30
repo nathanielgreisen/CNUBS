@@ -94,7 +94,7 @@ class HeadingEditor(QWidget):
             (self.target_x_input, "X"),
             (self.target_y_input, "Y"),
         ):
-            spin_box.setRange(-600.0, 600.0)
+            spin_box.setRange(-1800.0, 1800.0)
             spin_box.setDecimals(2)
             settings_layout.addWidget(spin_box)
             spin_box.hide()

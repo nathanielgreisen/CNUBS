@@ -14,7 +14,7 @@ class FieldImage(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored) # this allows image to resize in window
         self.setMinimumSize(100,100) # minimum size of the image
         self.setMaximumSize(720,720) # maximum size of the image
-        self.control_points = [(-400,0),(-200,200),(0,0),(200,-200),(400,0)] # default control points
+        self.control_points = [(-1200,0),(-600,600),(0,0),(600,-600),(1200,0)] # default control points
         self.path_points = [] # current path points
         self.u_point = None # current point at the u value
         self.currentControlPoint = None # This is the last touched control point
@@ -90,8 +90,8 @@ class FieldImage(QWidget):
         
         field = self.field_rect()
         pos = event.position() - self.drag_offset
-        x = (pos.x() - field.left()) / field.width() * 1200 - 600
-        y = 600 - (pos.y() - field.top()) / field.height() * 1200
+        x = (pos.x() - field.left()) / field.width() * 3600 - 1800
+        y = 1800 - (pos.y() - field.top()) / field.height() * 3600
         
         snapVal = self.snapping # round to nearest snapping value if snapping is enabled
         if snapVal is not None:
@@ -119,15 +119,15 @@ class FieldImage(QWidget):
             case 0:
                 self.snapping = None
             case 1: # full tile
-                self.snapping = 200.0
+                self.snapping = 600.0
             case 2: # half tile
-                self.snapping = 100.0
+                self.snapping = 300.0
             case 3: # 1/4 tile
-                self.snapping = 50.0
+                self.snapping = 150.0
             case 4: # 1/8 tile
-                self.snapping = 25.0
+                self.snapping = 75.0
             case 5: # 1/16 tile, might remove if its too small ngl
-                self.snapping = 12.5
+                self.snapping = 37.5
             case _: # i dont think this should ever happen hopefully?
                 self.snapping = None
         self.update() # update image
@@ -140,8 +140,8 @@ class FieldImage(QWidget):
         
     # for converting field coordinates to pixel coordinates
     def to_pixel(self, field, x, y):
-        px = field.left() + (x+600)/1200 * field.width()
-        py = field.top() + (600-y)/1200 * field.height()
+        px = field.left() + (x+1800)/3600 * field.width()
+        py = field.top() + (1800-y)/3600 * field.height()
         return QPointF(px, py)
     
     # draws control points over image

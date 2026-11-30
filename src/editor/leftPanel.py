@@ -6,11 +6,11 @@ from general import globals
 
 # these are the points that will show when the program first starts
 CURRENT_POINTS = [
-    Point(-400.0, 0.0),
-    Point(-200.0, 200.0),
+    Point(-1200.0, 0.0),
+    Point(-600.0, 600.0),
     Point(0.0, 0.0),
-    Point(200.0, -200.0),
-    Point(400.0, 0.0)
+    Point(600.0, -600.0),
+    Point(1200.0, 0.0)
 ]
 
 # Initialize the left panel, which will contain the control points
@@ -252,7 +252,7 @@ def addPoint(input_grid, refresh, field_image):
     # add the two new spin boxes for the new point
     for i in range(2):
         field = QDoubleSpinBox()
-        field.setRange(-600.0, 600.0)
+        field.setRange(-1800.0, 1800.0)
         field.setDecimals(2)
         field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         field.setValue(0.0)
@@ -277,7 +277,7 @@ def initPointGrid(left_layout):
     for i in range(5):
         for j in range(2):
             field = QDoubleSpinBox()
-            field.setRange(-600.0, 600.0)
+            field.setRange(-1800.0, 1800.0)
             field.setDecimals(2)
             field.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
             field.setValue(CURRENT_POINTS[i].x if j == 0 else CURRENT_POINTS[i].y)
