@@ -5,6 +5,7 @@ cmake-build-*/
 bin/
 lib/
 out/
+dist/
 
 # IDE files
 .idea/

@@ -6,21 +6,19 @@
 // TODO: Allow switching heading modes within a spline
 
 // All angles are computed and used in radians
-
-float calculateHeading(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 
-    const HeadingSettings& settings, float u, const Point& coordinate) {
-    return std::visit([u, &coordinate, &controlPoints, &knots](const auto& value) -> float {
+float calculateHeading(const EvaluatedSpline& sample, const HeadingSettings& settings) {
+    return std::visit([&sample](const auto& value) -> float {
         using T = std::decay_t<decltype(value)>;
 
         if constexpr (std::is_same_v<T, ConstantHeadingSetting>) {
             return constantHeading(value);
         } else if constexpr (std::is_same_v<T, TangentHeadingSetting>) {
-            Point derivative = evaluatePositionDerivatives(controlPoints, knots, u, 1);
+            const Point& derivative = sample.values[1];
             return tangentHeading(value, derivative.x, derivative.y);
         } else if constexpr (std::is_same_v<T, LinearHeadingSetting>) {
-            return linearHeading(value, u);
+            return linearHeading(value, sample.u);
         } else if constexpr (std::is_same_v<T, LockHeadingSetting>) {
-            return lockHeading(value, coordinate);
+            return lockHeading(value, sample.values[0]);
         } 
     }, settings);
 }
@@ -73,8 +71,7 @@ static HeadingDerivatives directionHeadingDerivatives(const Point& direction, co
         - 2.0 * dotFirst * crossFirst / (normSquared * normSquared))};
 }
 
-HeadingDerivatives evaluateHeadingDerivatives(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 
-    const HeadingSettings& settings, float u, const Point& coordinate) {
+HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, const HeadingSettings& settings) {
     return std::visit([&](const auto& value) -> HeadingDerivatives {
         using T = std::decay_t<decltype(value)>;
 
@@ -83,22 +80,25 @@ HeadingDerivatives evaluateHeadingDerivatives(const std::vector<Point>& controlP
         } else if constexpr (std::is_same_v<T, LinearHeadingSetting>) {
             return {value.finalAngle - value.initialAngle, 0.0f};
         } else if constexpr (std::is_same_v<T, TangentHeadingSetting>) {
-            const Point first = evaluatePositionDerivatives(controlPoints, knots, u, 1);
-            const Point second = evaluatePositionDerivatives(controlPoints, knots, u, 2);
-            const Point third = evaluatePositionDerivatives(controlPoints, knots, u, 3);
+            const Point& first = sample.values[1];
+            const Point& second = sample.values[2];
+            const Point& third = sample.values[3];
 
             return directionHeadingDerivatives(first, second, third);
         } else if constexpr (std::is_same_v<T, LockHeadingSetting>) {
-            const Point first = evaluatePositionDerivatives(controlPoints, knots, u, 1);
-            const Point second = evaluatePositionDerivatives(controlPoints, knots, u, 2);
+            const Point& first = sample.values[1];
+            const Point& second = sample.values[2];
             
             const Point direction{
-                value.target.x - coordinate.x,
-                value.target.y - coordinate.y
+                value.target.x - sample.values[0].x,
+                value.target.y - sample.values[0].y
             };
 
             return directionHeadingDerivatives(direction, Point{-first.x, -first.y}, Point{-second.x, -second.y});
         }
-    }, settings
-    );
+    }, settings);
+}
+
+float unwrapHeading(float heading, float previousHeading) {
+    return previousHeading + std::remainder(heading - previousHeading, 2.0f * pi);
 }

@@ -1,0 +1,41 @@
+#pragma once
+#include "driveSettings.h"
+#include <variant>
+#include <array>
+#include <cstdint>
+#include <cstddef>
+
+struct TrajectoryReferenceSample {
+    std::uint32_t time_ms; // milliseconds
+
+    // x, y, heading, velocityX, velocityY, angularVelocity
+    std::array<float, 6> nominal_state; // mm, mm, rad, mm/s, mm/s, rad/s
+
+    std::array<float, 8> nominal_voltage; // volts
+};
+
+// error types
+enum class PlanningError {
+    InvalidVoltageSettings,
+    InvalidDuration,
+    TimeLawEvaluationFailed,
+    NonFiniteOutput,
+    VoltageLimitExceeded,
+    InvalidDriveSettings,
+    InvalidStartingSpeed,
+    InvalidEndingSpeed,
+    BackwardPassFailed,
+    ForwardPassFailed,
+    TimestampCalculationFailed,
+    NoActivePath
+};
+using PrepareSamplesResult = std::variant<std::size_t, PlanningError>;
+
+// combines spline data and heading settings
+void setActivePath(const PreparedSpline& spline, const HeadingSettings& HeadingSettings);
+
+// prepares and saves samples; returns their final count
+PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs);
+
+// retrieve single prepared sample by index
+TrajectoryReferenceSample getSample(std::size_t index);

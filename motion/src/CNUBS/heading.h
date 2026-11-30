@@ -2,13 +2,6 @@
 #include "CNUBS.h"
 #include <variant>
 
-enum class HeadingType {
-    ConstantHeading,
-    TangentHeading,
-    LinearHeading,
-    LockHeading    
-};
-
 struct HeadingDerivatives {
     float first; // radians per u
     float second; // radians per u²
@@ -40,7 +33,7 @@ struct TangentHeadingSetting {
 };
 
 struct LockHeadingSetting {
-    Point target; // Fixed field position in millimeters
+    Point target; // fixed field position in millimeters
 };
 
 using HeadingSettings = std::variant<
@@ -50,11 +43,10 @@ using HeadingSettings = std::variant<
     LockHeadingSetting
 >;
 
-float calculateHeading(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 
-    const HeadingSettings& settings, float u, const Point& coordinate);
+float calculateHeading(const EvaluatedSpline& sample, const HeadingSettings& settings);
 float constantHeading(const ConstantHeadingSetting& settings);
 float tangentHeading(const TangentHeadingSetting& settings, float dxdu, float dydu);
 float linearHeading(const LinearHeadingSetting& settings, float u);
 float lockHeading(const LockHeadingSetting& settings, const Point& coordinate);
-HeadingDerivatives evaluateHeadingDerivatives(const std::vector<Point>& controlPoints, const std::vector<float>& knots, 
-    const HeadingSettings& settings, float u, const Point& coordinate);
+HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, const HeadingSettings& settings);
+float unwrapHeading(float heading, float previousHeading);

@@ -1,10 +1,10 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout
 from PySide6.QtGui import QPixmap
-from FieldImage import FieldImage
-from resourcePaths import resource_path
+from gui.FieldImage import FieldImage
+from general.resourcePaths import resource_path
 
 # Initialize the right panel, which shows the generated path
-def initRightPanel(layout):
+def initRightPanel():
     # Creating panel
     right_panel = QWidget()
     right_layout = QVBoxLayout(right_panel)
