@@ -31,12 +31,13 @@ class ExportTrajectoryMenu:
     def getSample(self, index):
         sample = getSample(index)
         if sample is not None:
+            # i truncated values to 2 decimal places to make it cleaner, but i may change this later
             finalNominalState = [round(num, 2) for num in sample.nominal_state]
             finalNominalVoltage = [round(num, 2) for num in sample.nominal_voltage]
             feedback_gain = [[0, 0, 0, 0, 0, 0] for _ in range(8)]
             return finalNominalState, finalNominalVoltage, feedback_gain
         # uh oh
-        # hopefully this is clear that something went wrong
+        # hopefully this is clear that something went wrong, idk what other numbers to put
         return [404, 404, 404, 404, 404, 404], [404, 404, 404, 404, 404, 404, 404, 404], [[404, 404, 404, 404, 404, 404] for _ in range(8)]
 
     def handleExport(self):

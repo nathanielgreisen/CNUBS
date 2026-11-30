@@ -4,7 +4,7 @@ from gui.FieldImage import FieldImage
 from general.resourcePaths import resource_path
 
 # Initialize the right panel, which shows the generated path
-def initRightPanel(layout):
+def initRightPanel():
     # Creating panel
     right_panel = QWidget()
     right_layout = QVBoxLayout(right_panel)

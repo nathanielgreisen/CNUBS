@@ -1,3 +1,12 @@
+# THIS SCRIPT IS AI GENERATED, SO TAKE INFORMATION WITH A GRAIN OF SALT.
+
+# This was built specifically around one of the developer's Windows
+# computers, so it may not work on your device.
+
+# We decided to use AI to generate this script because this file was not
+# necessary to be hand-written, as we needed to focus our time elsewhere.
+# Again, use at your own risk.
+
 [CmdletBinding()]
 param(
     [string]$Python,

@@ -14,7 +14,7 @@ CURRENT_POINTS = [
 ]
 
 # Initialize the left panel, which will contain the control points
-def initLeftPanel(layout, field_image):
+def initLeftPanel(field_image):
     # create panel
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
