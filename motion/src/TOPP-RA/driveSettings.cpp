@@ -3,7 +3,7 @@
 
 DriveSettings makeDriveSettings() {
     DriveSettings settings{};
-    // TODO: Tune performance limits and feedforward.
+    // TODO: Tune performance limits and feedforward
     // universal drive constraints
     settings.maximumVoltage = 12.0; // volts
     constexpr float maxWheelSpeed = 600.0f * 2.0F * pi / 60.0f; // blue vex motors
@@ -47,9 +47,9 @@ DriveSettings makeDriveSettings() {
 
     // calculate wheel feedforward values
     for (WheelSettings& wheel : settings.wheels) {
-        wheel.kS = 0.0;
+        wheel.kS = 0.0; // TODO: voltage needed to overcome wheel friction (check that implimentation also works for this)
         wheel.kV = settings.maximumVoltage / maxWheelSpeed;
-        wheel.kA = 0.0;
+        wheel.kA = 0.07; // TODO: This is theroetical and needs to be physically measured
     }
     
     return settings;

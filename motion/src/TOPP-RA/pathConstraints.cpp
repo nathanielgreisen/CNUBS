@@ -1,26 +1,46 @@
 #include "pathConstraints.h"
+#include <algorithm>
 
 // constraints for one u value
 static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& settings, const WheelPathCoefficients& coefficients) {
     std::vector<LinearPathConstraint> constraints;
 
-    // three inequalities per wheel plus z >= 0
-    constraints.reserve(settings.wheels.size() * 3 + 1);
+    // five inequalities per wheel plus z >= 0
+    constraints.reserve(settings.wheels.size() * 5 + 1);
+    const double planningVoltage = settings.maximumVoltage * 0.99;
+    constexpr double speedVoltageFraction = 0.75;
 
     // inequality rules 
     for (std::size_t i = 0; i < settings.wheels.size(); i++) {
         const WheelSettings& wheel = settings.wheels[i];
-        const float c = coefficients.speedCoefficient[i];
-        const float cPrime = coefficients.speedCoefficientDerivative[i];
-    
+        const double c = coefficients.speedCoefficient[i];
+        const double cPrime = coefficients.speedCoefficientDerivative[i];
+        const double availableVoltage = planningVoltage - wheel.kS;
+
+        // accounts if friction alone exceeds voltage limit
+        if (availableVoltage < 0.0) {
+            return {{0.0, 0.0, -1.0}};
+        }
+
+        const double speedVoltage = availableVoltage * speedVoltageFraction;
+        const double accelerationVoltage = availableVoltage - speedVoltage;
+        const double voltageLimitedSpeed = speedVoltage / wheel.kV;
+        const double maximumSpeed = std::min(static_cast<double>(wheel.maxSpeed), voltageLimitedSpeed);
+
         // speed magnitude limit
-        constraints.push_back({0.0f, c * c, wheel.maxSpeed * wheel.maxSpeed});
+        constraints.push_back({0.0, c * c, maximumSpeed * maximumSpeed});
 
         // upper acceleration limit
         constraints.push_back({c, cPrime, wheel.maxAcceleration});
 
         // lower acceleration limit
         constraints.push_back({-c, -cPrime, -wheel.minAcceleration});
+
+        // upper acceleration-voltage limit
+        constraints.push_back({wheel.kA * c, wheel.kA * cPrime, accelerationVoltage});
+
+        // lower acceleration-voltage limit
+        constraints.push_back({-wheel.kA * c, -wheel.kA * cPrime, accelerationVoltage});
     }
 
     // squared parameter speed cannot be negative
