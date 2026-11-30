@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1
+## 1.1.0
 
 - Added a menu bar, though most sections are not fully implemented.
     - The only implemented parts are the Help section, and the Export Trajectory Page.
