@@ -13,7 +13,7 @@ DriveSettings makeDriveSettings() {
     constexpr Point frontLeft{143.8275f, -136.525f};
     constexpr Point backRight{-141.7955f, 145.669f};
     constexpr Point backLeft{-141.7955f, -145.669f};
-    constexpr float radius = 32.2f;//69.85f / 2.0f;
+    constexpr float radius = 69.85f / 2.0f;
     constexpr float diagonal = pi / 4.0f;
 
     // Each row: position, rolling angle, radius, max speed, max wheel angular acceleration, min wheel angular acceleration
@@ -48,8 +48,7 @@ DriveSettings makeDriveSettings() {
     // calculate wheel feedforward values
     for (WheelSettings& wheel : settings.wheels) {
         wheel.kS = 2.42; // TODO: voltage needed to overcome wheel friction (check that implimentation also works for this)
-        wheel.kV = 0.171; //volts per wheel rad/s, between clean fits (~0.12) and (12 - kS) / free speed (~0.145) 
-        // wheel.kV = settings.maximumVoltage / maxWheelSpeed;
+        wheel.kV = wheel.kV = settings.maximumVoltage / maxWheelSpeed;
         wheel.kA = 0.059; // TODO: This is theroetical and needs to be physically measured
     }
     

@@ -1,30 +1,20 @@
 #include "pathConstraints.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 
 // constraints for one u value
-// form of each rule: accelerationCoefficient * u'' + squaredSpeedCoefficient * (u')^2 <= upperBound
-//
-// Full motor voltage model per wheel: V = kS*sign(c) + kV*c*u' + kA*(c*u'' + c'*u'^2), |V| <= Vmax.
-// The kV term depends on u' = sqrt(x), which is not linear in x = u'^2 (and the true limit is not
-// convex in (u'', x)), so it is bounded with one line per sample:
-//   driving side: sqrt(x) <= s0/2 + x/(2*s0), a tangent at the estimated path speed s0
-//   braking side: sqrt(x) >= x / sMax, a chord that holds while the speed limit holds
-// Both lines are conservative, so every plan stays inside the real voltage limit. The tangent is
-// tightest at s0, so planTimeLaw re-plans with s0 taken from the previous plan's speeds.
-//
-// pathSpeedEstimate < 0 means no estimate yet: fall back to a fixed speed/acceleration voltage split.
 static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& settings, const WheelPathCoefficients& coefficients, double pathSpeedEstimate) {
     constexpr double coefficientEpsilon = 1e-9;
-    constexpr double minimumTangentFraction = 0.02; // tangent point never below 2% of max wheel speed
-    constexpr double speedVoltageFraction = 0.75;   // only used for the first (split) pass
-
+    constexpr double minimumTangentFraction = 0.02;
+    const bool useVoltageModel = pathSpeedEstimate >= 0.0;
     std::vector<LinearPathConstraint> constraints;
+
+    // five inequalities per wheel plus z >= 0
     constraints.reserve(settings.wheels.size() * 5 + 1);
     const double planningVoltage = settings.maximumVoltage * 0.99;
-    const bool useVoltageModel = pathSpeedEstimate >= 0.0;
+    constexpr double speedVoltageFraction = 0.75;
 
+    // inequality rules 
     for (std::size_t i = 0; i < settings.wheels.size(); i++) {
         const WheelSettings& wheel = settings.wheels[i];
         const double c = coefficients.speedCoefficient[i];
@@ -36,9 +26,12 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
             return {{0.0, 0.0, -1.0}};
         }
 
+        // finds the maximum allowed wheel speed 
         double maximumSpeed = static_cast<double>(wheel.maxSpeed);
+
         if (!useVoltageModel) {
-            maximumSpeed = std::min(maximumSpeed, availableVoltage * speedVoltageFraction / wheel.kV);
+            const double voltageLimitedSpeed = availableVoltage * speedVoltageFraction / wheel.kV;
+            maximumSpeed = std::min(maximumSpeed, voltageLimitedSpeed);
         }
 
         // speed magnitude limit
@@ -50,51 +43,53 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
         // lower acceleration limit
         constraints.push_back({-c, -cPrime, -wheel.minAcceleration});
 
-        const double absC = std::abs(c);
-
-        // first pass: fixed voltage split (previous behavior)
+        // acceleration-voltage limits when there is no previous speed estimate 
         if (!useVoltageModel) {
             const double accelerationVoltage = availableVoltage * (1.0 - speedVoltageFraction);
-            constraints.push_back({ wheel.kA * c,  wheel.kA * cPrime, accelerationVoltage});
+            
+            // upper acceleration-voltage limit
+            constraints.push_back({wheel.kA * c, wheel.kA * cPrime, accelerationVoltage});
+
+            // lower acceleration-voltage limit
             constraints.push_back({-wheel.kA * c, -wheel.kA * cPrime, accelerationVoltage});
+        
             continue;
         }
 
-        // wheel is not moving along the path here: no kV term, only kS and kA
+        // acceleration-voltage limits when wheel's planned speed is essentially zero
+        const double absC = std::abs(c);
+
         if (absC < coefficientEpsilon) {
-            constraints.push_back({ wheel.kA * c,  wheel.kA * cPrime, availableVoltage});
+            // upper acceleration-voltage limit
+            constraints.push_back({wheel.kA * c, wheel.kA * cPrime, availableVoltage});
+           
+            // lower acceleration-voltage limit
             constraints.push_back({-wheel.kA * c, -wheel.kA * cPrime, availableVoltage});
+
             continue;
         }
 
+        // driving and breaking voltage constraints
         const double sigma = (c > 0.0) ? 1.0 : -1.0;
-        const double maxPathSpeed = maximumSpeed / absC; // largest u' this wheel allows
+        const double maxPathSpeed = maximumSpeed / absC;
         const double s0 = std::clamp(pathSpeedEstimate, minimumTangentFraction * maxPathSpeed, maxPathSpeed);
 
-        // driving side: kS + kV*|c|*s + kA*sigma*(c*u'' + c'*x) <= V, using s <= s0/2 + x/(2*s0)
-        constraints.push_back({
-            wheel.kA * absC,
-            wheel.kA * sigma * cPrime + wheel.kV * absC / (2.0 * s0),
-            availableVoltage - wheel.kV * absC * s0 / 2.0
-        });
+        // driving constraint
+        constraints.push_back({wheel.kA * absC, wheel.kA * sigma * cPrime + wheel.kV * absC / (2.0 * s0), availableVoltage - wheel.kV * absC * s0 / 2.0});
 
-        // braking side: -kA*sigma*(c*u'' + c'*x) - kV*|c|*s <= V, using s >= x / maxPathSpeed
-        // help from kS is ignored here to stay conservative near direction changes
-        constraints.push_back({
-            -wheel.kA * absC,
-            -wheel.kA * sigma * cPrime - wheel.kV * absC / maxPathSpeed,
-            planningVoltage
-        });
+        // braking contraint
+        constraints.push_back({-wheel.kA * absC, -wheel.kA * sigma * cPrime - wheel.kV * absC / maxPathSpeed, planningVoltage});
     }
 
     // squared parameter speed cannot be negative
-    constraints.push_back({0.0, -1.0, 0.0});
+    constraints.push_back({0.0f, -1.0f, 0.0f});
 
     return constraints;
 }
 
 // constraints for each sampled u value along spline
-std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics, const PreparedSpline& spline, const HeadingSettings& headingSettings, int sampleCount, const std::vector<double>* pathSpeedEstimates) {
+std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics, const PreparedSpline& spline, 
+    const HeadingSettings& headingSettings, int sampleCount, const std::vector<double>* pathSpeedEstimates) { 
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
 
@@ -104,8 +99,8 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
         const EvaluatedPathing sample = evaluatePathing(spline, u, headingSettings);
         const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
 
-        // estimated path speed at this sample from the previous plan, or -1 for the first pass
-        double speedEstimate = -1.0;
+        // using previous planned speed if available to edit the voltage split
+        double speedEstimate = -1.0; // no estimate
         if (pathSpeedEstimates != nullptr && static_cast<std::size_t>(i) < pathSpeedEstimates->size()) {
             speedEstimate = (*pathSpeedEstimates)[i];
         }

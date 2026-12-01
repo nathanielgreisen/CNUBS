@@ -1,12 +1,12 @@
 #include "trajectory.h"
 #include "timeParameterization.h"
 #include "passes.h"
-#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <vector>
 #include <utility>
 #include <limits>
+#include <algorithm>
 
 namespace {
     using TimeLawResult = std::variant<ParameterTimeLaw, PlanningError>;
@@ -35,14 +35,9 @@ namespace {
             const double wheelAcceleration = c * parameterState.acceleration + cPrime * squaredParameterSpeed;
 
             // determine the direction of friction compensation
-            // a moving wheel uses its direction of motion
-            // a (nearly) stopped wheel uses the direction it is about to move, but only when it is
-            // actually about to move: the robot is starting up (path accelerating) or the wheel is
-            // reversing mid-path (path still moving). when the robot is braking to a stop, friction
-            // already helps, so no kS is applied
-            constexpr double speedEpsilon = 1e-3;          // wheel rad/s
-            constexpr double accelerationEpsilon = 1e-3;   // wheel rad/s^2
-            constexpr double parameterSpeedEpsilon = 1e-6; // path parameter per second
+            constexpr double speedEpsilon = 1e-3;
+            constexpr double accelerationEpsilon = 1e-3;
+            constexpr double parameterSpeedEpsilon = 1e-6;
             double direction = 0.0;
 
             if (wheelSpeed > speedEpsilon) {
@@ -166,16 +161,14 @@ namespace {
         return table; 
     }
 
-    // one TOPP-RA plan plus the squared path speeds it reached at each constraint sample
+    // holds the time law and the squared parameter speeds
     struct PlanPass {
         ParameterTimeLaw timeLaw;
         std::vector<double> squaredSpeeds;
     };
     using PlanPassResult = std::variant<PlanPass, PlanningError>;
 
-    // runs one backward + forward TOPP-RA pass
-    // pathSpeedEstimates == nullptr uses the fixed voltage split, otherwise the full voltage model
-    // with tangents placed at the estimated path speeds
+    // runs TOPP-RA and the calcuated time law
     PlanPassResult planPass(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
         // wheel constraints along the spline
@@ -201,67 +194,74 @@ namespace {
             return PlanningError::ForwardPassFailed;
         }
 
-        std::vector<double> squaredSpeeds = *forwardResult;
-
         // arrival time at every sample
+        std::vector<double> squaredSpeeds = *forwardResult;
         auto plannedTimeLaw = ParameterTimeLaw::create(constraintSamples, std::move(*forwardResult));
         if (!plannedTimeLaw) {
             return PlanningError::TimestampCalculationFailed;
-        }
-
-        return PlanPass{std::move(*plannedTimeLaw), std::move(squaredSpeeds)};
-    }
-
-    // runs TOPP-RA and the calcuated time law
-    // pass 1 uses a fixed speed/acceleration voltage split (always safe, but conservative)
-    // later passes use the full motor voltage model, linearized around the previous pass's speeds,
-    // until the duration stops improving. every pass is conservative, so any of them is safe to run.
-    TimeLawResult planTimeLaw(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
-        constexpr int maximumRefinements = 8;
-        constexpr double convergenceFraction = 0.002; // stop when a pass improves duration by < 0.2%
-
-        auto firstPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, nullptr);
-        if (const auto* error = std::get_if<PlanningError>(&firstPass)) {
-            return *error;
-        }
-
-        PlanPass best = std::move(std::get<PlanPass>(firstPass));
-
-        for (int refinement = 0; refinement < maximumRefinements; refinement++) {
-            // path speed estimates from the best plan so far
-            std::vector<double> speedEstimates(best.squaredSpeeds.size());
-            for (std::size_t i = 0; i < speedEstimates.size(); i++) {
-                speedEstimates[i] = std::sqrt(std::max(0.0, best.squaredSpeeds[i]));
-            }
-
-            auto nextPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
-
-            // a failed refinement keeps the last good plan
-            if (std::holds_alternative<PlanningError>(nextPass)) {
-                break;
-            }
-
-            PlanPass& candidate = std::get<PlanPass>(nextPass);
-            const double previousDuration = best.timeLaw.duration();
-            const double candidateDuration = candidate.timeLaw.duration();
-
-            // keep only improvements
-            if (candidateDuration >= previousDuration) {
-                break;
-            }
-
-            best = std::move(candidate);
-
-            if (previousDuration - candidateDuration < convergenceFraction * previousDuration) {
-                break;
-            }
         }
 
         // TODO: check drive limits (TOPP-RA passes) inside each segment
         // right now we are only checking limits at the segment endpoints
         // in theory invalidities could also happen inside an interval
 
+        return PlanPass{std::move(*plannedTimeLaw), std::move(squaredSpeeds)};
+    }
+
+    // helper method that determines when to run TOPP-RA for improving timing 
+    TimeLawResult planTimeLaw(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
+        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
+        constexpr int maximumRefinements = 8;
+        constexpr double convergenceFraction = 0.002;
+
+        // runs the first complete planning round 
+        auto firstPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, nullptr);
+
+        // check first pass errors
+        if (const auto* error = std::get_if<PlanningError>(&firstPass)) {
+            return *error;
+        }
+
+        // stores the best run (beings with the firstPass until another round is found that is better)
+        PlanPass best = std::move(std::get<PlanPass>(firstPass));
+
+        // runs up to eight attempts to improve the current best plan
+        for (int refinement = 0; refinement < maximumRefinements; refinement++) {
+            std::vector<double> speedEstimates(best.squaredSpeeds.size());
+
+            // converts saved squared parameter speed into a parameter speed
+            for (std::size_t i = 0; i < speedEstimates.size(); i++) {
+                speedEstimates[i] = std::sqrt(std::max(0.0, best.squaredSpeeds[i]));
+            }
+
+            // runs next pass based on the updated speed estimates 
+            auto nextPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
+
+            // check next pass errors
+            if (std::holds_alternative<PlanningError>(nextPass)) {
+                break;
+            }
+
+            // accesses new plan and saves both plans durations for comparision 
+            PlanPass& candidate = std::get<PlanPass>(nextPass);
+            const double previousDuration = best.timeLaw.duration();
+            const double candidateDuration = candidate.timeLaw.duration();
+
+            // determines if the new plan takes same or longer than the best plan so far
+            if (candidateDuration >= previousDuration) {
+                break;
+            }
+
+            // updates best with the fastest candidate
+            best = std::move(candidate);
+            
+            // stops refinement when the latest improvement is smaller 0.2% of the previous duration
+            if (previousDuration - candidateDuration < convergenceFraction * previousDuration) {
+                break;
+            }
+        }
+
+        // returns the best plan
         return std::move(best.timeLaw);
     }
 
