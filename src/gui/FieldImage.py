@@ -32,7 +32,7 @@ class FieldImage(QWidget):
         if spacing is None or not self.snapping_grid_visible:
             return
         
-        half_size = 600
+        half_size = 1800
         steps = int(half_size / spacing)
         
         painter.save()

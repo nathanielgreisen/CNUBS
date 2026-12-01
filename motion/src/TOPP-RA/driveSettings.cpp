@@ -6,7 +6,7 @@ DriveSettings makeDriveSettings() {
     // TODO: Tune performance limits and feedforward
     // universal drive constraints
     settings.maximumVoltage = 12.0; // volts
-    constexpr float maxWheelSpeed = 600.0f * 2.0F * pi / 60.0f; // blue vex motors
+    constexpr float maxWheelSpeed = 600.0f * 2.0f * pi / 60.0f; // blue vex motors
 
     // Measured wheel geometry in millimeters; +X = forward, +Y = right.
     constexpr Point frontRight{143.825f, 136.525f};
@@ -21,28 +21,28 @@ DriveSettings makeDriveSettings() {
     // robot +X = forward, +Y = right
     settings.wheels = {{
         // front right top
-        {frontRight, -diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
 
         // front right bottom
-        {frontRight, -diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
 
         // front left top
-        {frontLeft, diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
 
         // front left bottom
-        {frontLeft, diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
 
         // back right top
-        {backRight, diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
 
         // back right bottom
-        {backRight, diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
 
         // back left top
-        {backLeft, -diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
+        {backLeft, -diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
 
         // back left bottom
-        {backLeft, -diagonal, radius, maxWheelSpeed, 90.0f, -30.0f}
+        {backLeft, -diagonal, radius, maxWheelSpeed, 80.0f, -80.0f}
     }};
 
     // calculate wheel feedforward values

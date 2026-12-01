@@ -2,6 +2,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QGridLayout, QLabel, QLineEd
 from PySide6.QtCore import Qt
 from errno import EROFS
 import textwrap, json
+import struct
 import psutil, sys, os
 from motion import prepareSamples, getSample
 
@@ -50,7 +51,7 @@ class ExportTrajectoryMenu:
         # create the output
         file_path = ""
         self.progressLabel.setText("Exporting...")
-        sd_card_export = self.exportFormatInput.currentText() == "C++ SD-Card (Recommended)"
+        sd_card_export = self.exportFormatInput.currentText() == "Binary SD-Card (Recommended)"
         if sd_card_export:
             try:
                 sd_card_path = self.find_sd_card_path()
@@ -60,7 +61,7 @@ class ExportTrajectoryMenu:
             if sd_card_path is None:
                 self.progressLabel.setText("Error: No SD card found.")
                 return
-            file_path = os.path.join(sd_card_path, "trajectory.cpp")
+            file_path = os.path.join(sd_card_path, "trajectory.bin")
             
         # create the file dialog for the user to select where to save the file
         elif self.exportFormatInput.currentText() == "C++ Raw":
@@ -80,14 +81,24 @@ class ExportTrajectoryMenu:
         
         if file_path:
             try:
-                with open(file_path, "w") as file:
-                    file.write(self.formatData(
-                        self.exportFormatInput.currentText(),
-                        0,
-                        self.totalSamples,
-                        self.trajectoryNameInput.text(),
-                        self.trajectoryVersionInput.value()
-                    ))
+                if sd_card_export:
+                    record = struct.Struct("<62f") # 62 little-endian 32-bit floats
+                    with open(file_path, "wb") as file:
+                        file.write(struct.pack("<4sI", b"TRJ1", self.totalSamples))
+
+                        for i in range(self.totalSamples):
+                            state, voltage, gain = self.getSample(i)
+                            gains = [value for row in gain for value in row]
+                            file.write(record.pack(*state, *voltage, *gains))
+                else:
+                    with open(file_path, "w", encoding="utf-8") as file:
+                        file.write(self.formatData(
+                            self.exportFormatInput.currentText(),
+                            0,
+                            self.totalSamples,
+                            self.trajectoryNameInput.text(),
+                            self.trajectoryVersionInput.value()
+                        ))
                 self.progressLabel.setText(f"Exported to {file_path}")
                 self.exportMenu.close()
             except OSError as e:
@@ -154,6 +165,37 @@ class ExportTrajectoryMenu:
         self.resultBox.setTitle(f"Result Preview - only shows {min(self.exampleNumInput.value(), self.totalSamples)} samples")
         self.progressLabel.setText("Click Export to begin.") if self.progressLabel is not None else None
 
+    # this function formats the data in binary just for the preview
+    def formatBinaryPreview(self, index, end_index):
+        def bits(data): # helper yar
+            return " ".join(f"{byte:08b}" for byte in data)
+        
+        # pack the header
+        header = struct.pack("<4sI", b"TRJ1", self.totalSamples)
+        lines = [
+            f"{bits(header[:4])}   TRJ1",
+            f"{bits(header[4:])}   sample count = {self.totalSamples}",
+        ]
+        
+        for sample_index in range(index, end_index):
+            state, voltage, gain = self.getSample(sample_index) # create fields 
+            fields = [(f"state[{i}]", value) for i, value in enumerate(state)]
+            fields += [(f"voltage[{i}]", value) for i, value in enumerate(voltage)]
+            fields += [
+                (f"gain[{row}][{col}]", value)
+                for row, values in enumerate(gain)
+                for col, value in enumerate(values)
+            ]
+            
+            lines.append("")
+            for label, value in fields:
+                packed = struct.pack("<f", value) # pack the values
+                lines.append( # and append line
+                    f"{bits(packed)}   sample {sample_index}, {label} = {value}"
+                )
+
+        return "\n".join(lines)
+
     # returns the formatted data from [index,end_index)
     def formatData(self, format, index, end_index, trajectoryNameInput, trajectoryVersionInput):
         importLine = "#include \"trajectory.h\""
@@ -165,6 +207,9 @@ class ExportTrajectoryMenu:
         
         if self.totalSamples == 0:
             return "Error: No samples to export"
+        
+        if format == "Binary SD-Card (Recommended)":
+            return self.formatBinaryPreview(index, end_index)
         
         for i in range(cappedSamples):
             if i >= end_index: # make sure we arent getting a sample that doesnt exist
@@ -180,7 +225,7 @@ class ExportTrajectoryMenu:
                 for row in feedback_gain
             ]
             
-            if format == "C++ SD-Card (Recommended)" or format == "C++ Raw": # C++ formats
+            if format == "C++ Raw": # C++ format
                 trailingComma = "," # possibly remove or add trailing comma depending on if this is the last sample or not
                 if i == self.totalSamples - 1:
                     trailingComma = "\n};"
@@ -361,8 +406,10 @@ class ExportTrajectoryMenu:
             case "exportFormat":
                 finalButton.setAccessibleName("About Export Format")
                 finalButton.setToolTip("""
-                    There are three export formats available: C++ SD-Card (Recommended), C++ Raw, and JSON.
-                    The C++ SD-Card format is the recommended format for exporting trajectories to be used on the robot. The C++ Raw format is a raw C++ file that can be used for debugging or other purposes. The JSON format is a human-readable format that can be used for debugging or other purposes.
+                    There are three export formats available: Binary SD-Card (Recommended), C++ Raw, and JSON.
+                    The Binary SD-Card format is the recommended format for exporting trajectories to be used on the robot. 
+                    The C++ Raw format is a raw C++ file that can be used for debugging or other purposes. 
+                    The JSON format is a human-readable format that can be used for debugging or other purposes.
                 """)
         finalButton.setToolTip(textwrap.dedent(finalButton.toolTip()).strip())
         return finalButton
