@@ -1,5 +1,6 @@
 #include "trajectory.h"
 #include "timeParameterization.h"
+#include "TVLQR/robotModel.h"
 #include "passes.h"
 #include <cmath>
 #include <optional>
@@ -20,18 +21,16 @@ namespace {
     std::optional<ActivePath> activePath;
 
     // returns an array of all 8 motor voltages at one instant
-    std::variant<std::array<double, 8>, PlanningError> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const ParameterState& parameterState) {
+    std::variant<std::array<double, 8>, PlanningError> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const DrivePathVoltageCoefficients& voltageCoefficients, const ParameterState& parameterState) {
         const double squaredParameterSpeed = parameterState.speed * parameterState.speed;
         std::array<double, 8> voltages{};
 
         for (std::size_t i = 0; i < settings.wheels.size(); i++) {
             const WheelSettings& wheel = settings.wheels[i];
             const double c = coefficients.speedCoefficient[i];
-            const double cPrime = coefficients.speedCoefficientDerivative[i];
 
             // convert parameter motion to wheel angular motion 
             const double wheelSpeed = c * parameterState.speed;
-            const double wheelAcceleration = c * parameterState.acceleration + cPrime * squaredParameterSpeed;
 
             // determine the direction of friction compensation
             double direction = 0.0;
@@ -43,7 +42,8 @@ namespace {
             }
 
             // estimate voltage needed for the planned wheel motion
-            const double voltage = wheel.kS * direction + wheel.kV * wheelSpeed + wheel.kA * wheelAcceleration;
+            const double accelerationVoltage = voltageCoefficients.accelerationCoefficient[i] * parameterState.acceleration + voltageCoefficients.squaredSpeedCoefficient[i] * squaredParameterSpeed;
+            const double voltage = wheel.kS * direction + wheel.kV * wheelSpeed + accelerationVoltage;
 
             // check validity
             if (!std::isfinite(voltage)) {
@@ -61,7 +61,7 @@ namespace {
 
     // returns a complete trajectory at the requested sampling period
     TrajectoryTableResult buildTrajectoryTable(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
+        const PreparedDriveDynamics& dynamics, const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
         const double durationMs = timeLaw.duration();
 
         // check the duration fits with the exported integer type
@@ -86,7 +86,8 @@ namespace {
             const EvaluatedPathing sample = evaluatePathing(spline, static_cast<float>(parameterState->u), headingSettings);
 
             const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
-            const auto voltages = calculateVoltages(settings, coefficients, *parameterState);
+            const DrivePathVoltageCoefficients voltageCoefficients = calculateDrivePathVoltageCoefficients(dynamics, sample);
+            const auto voltages = calculateVoltages(settings, coefficients, voltageCoefficients, *parameterState);
 
             if (const auto* error = std::get_if<PlanningError>(&voltages)) {
                 return *error;
@@ -210,6 +211,14 @@ namespace {
         }
 
         const auto kinematics = prepareDriveKinematics(settings);
+        const RobotModelSettings modelSettings{};
+        const auto dynamics = prepareDriveDynamics(settings, kinematics, modelSettings);
+
+        // check dynamics validity
+        if (!dynamics) {
+            return PlanningError::DriveDynamicsPreparationFailed;
+        }
+
         const auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
 
         // return error type is applicable
@@ -217,7 +226,7 @@ namespace {
             return *error;
         }
 
-        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, std::get<ParameterTimeLaw>(plan), samplePeriodMs);
+        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *dynamics, std::get<ParameterTimeLaw>(plan), samplePeriodMs);
         
         // return error type from the built table is applicable 
         if (const auto* error = std::get_if<PlanningError>(&table)) {
