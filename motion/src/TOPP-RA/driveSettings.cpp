@@ -21,35 +21,36 @@ DriveSettings makeDriveSettings() {
     // robot +X = forward, +Y = right
     settings.wheels = {{
         // front right top
-        {frontRight, -diagonal, radius, maxWheelSpeed, 900.0f, -30.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
 
         // front right bottom
-        {frontRight, -diagonal, radius, maxWheelSpeed, 900.0f, -30.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
 
         // front left top
-        {frontLeft, diagonal, radius, maxWheelSpeed, 900.0f, -30.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
 
         // front left bottom
-        {frontLeft, diagonal, radius, maxWheelSpeed, 900.0f, -30.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
 
         // back right top
-        {backRight, diagonal, radius, maxWheelSpeed, 900.0f, -30.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
 
         // back right bottom
-        {backRight, diagonal, radius, maxWheelSpeed, 900.0f, -30.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
 
         // back left top
-        {backLeft, -diagonal, radius, maxWheelSpeed, 900.0f, -30.0f},
+        {backLeft, -diagonal, radius, maxWheelSpeed, 90.0f, -30.0f},
 
         // back left bottom
-        {backLeft, -diagonal, radius, maxWheelSpeed, 900.0f, -30.0f}
+        {backLeft, -diagonal, radius, maxWheelSpeed, 90.0f, -30.0f}
     }};
 
     // calculate wheel feedforward values
     for (WheelSettings& wheel : settings.wheels) {
-        wheel.kS = 0.05; // TODO: voltage needed to overcome wheel friction (check that implimentation also works for this)
-        wheel.kV = settings.maximumVoltage / maxWheelSpeed;
-        wheel.kA = 0.07; // TODO: This is theroetical and needs to be physically measured
+        wheel.kS = 2.9; // TODO: voltage needed to overcome wheel friction (check that implimentation also works for this)
+        wheel.kV = 0.13; //volts per wheel rad/s, between clean fits (~0.12) and (12 - kS) / free speed (~0.145) 
+        // wheel.kV = settings.maximumVoltage / maxWheelSpeed;
+        wheel.kA = 0.08; // TODO: This is theroetical and needs to be physically measured
     }
     
     return settings;

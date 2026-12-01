@@ -273,7 +273,7 @@ class ExportTrajectoryMenu:
         self.exampleNumInput.setRange(1, 10000)
         self.exampleNumInput.setValue(3)
         self.exportFormatInput = QComboBox()
-        self.exportFormatInput.addItems(["C++ SD-Card (Recommended)", "C++ Raw", "JSON"])
+        self.exportFormatInput.addItems(["Binary SD-Card (Recommended)", "C++ Raw", "JSON"])
         
         # create help buttons for sample and export format
         exampleNumLabelHelp = self.createHelpButton("exampleNumLabel")

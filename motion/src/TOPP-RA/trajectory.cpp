@@ -36,11 +36,28 @@ namespace {
             // determine the direction of friction compensation
             double direction = 0.0;
 
-            if (wheelSpeed > 0.0) {
+            // TODO clean
+            // if (wheelSpeed > 0.0) {
+            //     direction = 1.0;
+            // } else if (wheelSpeed < 0.0) {
+            //     direction = -1.0;
+            // }
+
+            // when the wheel is (nearly) stopped, use the direction it is about to move
+            // so kS is applied at t = 0 and through direction reversals
+            constexpr double speedEpsilon = 1e-3;
+            constexpr double acclerationEpsilon = 1e-3;
+
+            if (wheelSpeed > speedEpsilon) {
                 direction = 1.0;
-            } else if (wheelSpeed < 0.0) {
+            } else if (wheelSpeed < -speedEpsilon) {
+                direction = -1.0;
+            } else if (wheelAcceleration > acclerationEpsilon) {
+                direction = 1.0;
+            } else if (wheelAcceleration < -acclerationEpsilon) {
                 direction = -1.0;
             }
+
 
             // estimate voltage needed for the planned wheel motion
             const double voltage = wheel.kS * direction + wheel.kV * wheelSpeed + wheel.kA * wheelAcceleration;
