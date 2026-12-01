@@ -7,11 +7,8 @@ if not getattr(sys, "frozen", False):
 from PySide6.QtWidgets import QApplication, QWidget
 from PySide6.QtGui import QIcon
 from general.layoutManger import initLayout
-from general.resourcePaths import resource_path
+from general.resourcePaths import resource_path, apply_styles
 from general.localMenuBar import initMenuBar
-from general.styles import apply_styles
-
-# this is a test line
 
 # Creates and runs the application
 def main():

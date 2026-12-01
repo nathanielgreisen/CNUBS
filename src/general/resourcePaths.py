@@ -6,3 +6,7 @@ def resource_path(filename):
     bundle_root = getattr(sys, "_MEIPASS", None)
     base = Path(bundle_root) if bundle_root is not None else Path(__file__).resolve().parents[2]
     return str(base / "resources" / filename)
+
+def apply_styles(app):
+    stylesheet = Path(resource_path("styles.qss"))
+    app.setStyleSheet(stylesheet.read_text(encoding="utf-8"))

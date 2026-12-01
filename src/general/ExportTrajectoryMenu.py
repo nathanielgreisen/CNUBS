@@ -4,6 +4,7 @@ from errno import EROFS
 import textwrap, json
 import struct
 import psutil, sys, os
+import general.globals as globals
 from motion import prepareSamples, getSample
 
 class ExportTrajectoryMenu:
@@ -21,7 +22,7 @@ class ExportTrajectoryMenu:
         self.exampleNumInput = None
         self.exportFormatInput = None
         self.progressLabel = None
-        self.totalSamples = prepareSamples(10) # 10 milliseconds between sample
+        self.totalSamples = prepareSamples(globals.MS_PER_SAMPLE) # 10 milliseconds between sample
     
     # This section is filled with placeholders, but it will contain the actual
     # motion functions to get the 3 pieces of data needed per sample

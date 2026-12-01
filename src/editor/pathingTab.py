@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QComboBox, QTabWidget, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
+from PySide6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QLabel, QGridLayout, QDoubleSpinBox, QPushButton, QHBoxLayout, QSlider
 from PySide6 import QtCore
 from motion import ConstantHeadingSetting, LinearHeadingSetting, Point, PreparedSpline, evaluateSinglePoint, evaluateSplineDerivative, tangentHeading, TangentHeadingSetting, lockHeading, LockHeadingSetting
 from editor.HeadingEditor import HeadingEditor
