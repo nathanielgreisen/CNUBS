@@ -16,33 +16,33 @@ DriveSettings makeDriveSettings() {
     constexpr float radius = 69.85f / 2.0f;
     constexpr float diagonal = pi / 4.0f;
 
-    // Each row: position, rolling angle, radius, max speed, max acceleration, min acceleration.
+    // Each row: position, rolling angle, radius, max speed, max wheel angular acceleration, min wheel angular acceleration.
     // all units in millimeters and radians
     // robot +X = forward, +Y = right
     settings.wheels = {{
         // front right top
-        {frontRight, -diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 90.0f, -40.0f},
 
         // front right bottom
-        {frontRight, -diagonal, radius, maxWheelSpeed, 35.0f, -38.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 90.0f, -40.0f},
 
         // front left top
-        {frontLeft, diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 90.0f, -40.0f},
 
         // front left bottom
-        {frontLeft, diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 90.0f, -40.0f},
 
         // back right top
-        {backRight, diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 90.0f, -40.0f},
 
         // back right bottom
-        {backRight, diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 90.0f, -40.0f},
 
         // back left top
-        {backLeft, -diagonal, radius, maxWheelSpeed, 40.0f, -40.0f},
+        {backLeft, -diagonal, radius, maxWheelSpeed, 90.0f, -40.0f},
 
         // back left bottom
-        {backLeft, -diagonal, radius, maxWheelSpeed, 40.0f, -40.0f}
+        {backLeft, -diagonal, radius, maxWheelSpeed, 90.0f, -40.0f}
     }};
 
     // calculate wheel feedforward values
