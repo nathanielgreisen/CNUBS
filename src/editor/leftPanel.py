@@ -1,15 +1,19 @@
 import editor.pathingTab as path
 import editor.flaggingTab as flag
-from PySide6.QtWidgets import QTabWidget, QMessageBox
+from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 import general.globals as globals
 
 # initialize the left panel
 def initLeftPanel(field_image):
+    leftPanel = QWidget()
+    leftLayout = QVBoxLayout(leftPanel)
+    leftLayout.setContentsMargins(0, 0, 9, 0)
+    
     tabs = QTabWidget()
     
     # Init the tabs
     pathingTab = path.initPathingTab(field_image) # index 0 i think
-    flaggingTab = flag.initFlaggingTab() # index 1
+    flaggingTab = flag.initFlaggingTab(field_image) # index 1
         
     # add the tabs
     tabs.addTab(pathingTab, "Pathing")
@@ -18,7 +22,9 @@ def initLeftPanel(field_image):
     # connections
     tabs.currentChanged.connect(lambda: updateTab(tabs))
     
-    return tabs
+    leftLayout.addWidget(tabs)
+    
+    return leftPanel
 
 # This changes the currently set tab mode
 def updateTab(tabs: QTabWidget):
