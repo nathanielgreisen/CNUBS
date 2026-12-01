@@ -5,7 +5,7 @@ DriveSettings makeDriveSettings() {
     DriveSettings settings{};
     // TODO: Tune performance limits and feedforward
     // universal drive constraints
-    settings.maximumVoltage = 12.0; // volts
+    settings.maximumVoltage = 11.0; // volts
     constexpr float maxWheelSpeed = 600.0f * 2.0f * pi / 60.0f; // blue vex motors
 
     // Measured wheel geometry in millimeters; +X = forward, +Y = right.
@@ -13,7 +13,7 @@ DriveSettings makeDriveSettings() {
     constexpr Point frontLeft{143.8275f, -136.525f};
     constexpr Point backRight{-141.7955f, 145.669f};
     constexpr Point backLeft{-141.7955f, -145.669f};
-    constexpr float radius = 69.85f / 2.0f;
+    constexpr float radius = 32.2f;//69.85f / 2.0f;
     constexpr float diagonal = pi / 4.0f;
 
     // Each row: position, rolling angle, radius, max speed, max wheel angular acceleration, min wheel angular acceleration
@@ -21,36 +21,36 @@ DriveSettings makeDriveSettings() {
     // robot +X = forward, +Y = right
     settings.wheels = {{
         // front right top
-        {frontRight, -diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 60.0f, -90.0f},
 
         // front right bottom
-        {frontRight, -diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
+        {frontRight, -diagonal, radius, maxWheelSpeed, 60.0f, -90.0f},
 
         // front left top
-        {frontLeft, diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 60.0f, -90.0f},
 
         // front left bottom
-        {frontLeft, diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
+        {frontLeft, diagonal, radius, maxWheelSpeed, 60.0f, -90.0f},
 
         // back right top
-        {backRight, diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 60.0f, -90.0f},
 
         // back right bottom
-        {backRight, diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
+        {backRight, diagonal, radius, maxWheelSpeed, 60.0f, -90.0f},
 
         // back left top
-        {backLeft, -diagonal, radius, maxWheelSpeed, 80.0f, -80.0f},
+        {backLeft, -diagonal, radius, maxWheelSpeed, 60.0f, -90.0f},
 
         // back left bottom
-        {backLeft, -diagonal, radius, maxWheelSpeed, 80.0f, -80.0f}
+        {backLeft, -diagonal, radius, maxWheelSpeed, 60.0f, -90.0f}
     }};
 
     // calculate wheel feedforward values
     for (WheelSettings& wheel : settings.wheels) {
-        wheel.kS = 2.9; // TODO: voltage needed to overcome wheel friction (check that implimentation also works for this)
-        wheel.kV = 0.13; //volts per wheel rad/s, between clean fits (~0.12) and (12 - kS) / free speed (~0.145) 
+        wheel.kS = 2.42; // TODO: voltage needed to overcome wheel friction (check that implimentation also works for this)
+        wheel.kV = 0.171; //volts per wheel rad/s, between clean fits (~0.12) and (12 - kS) / free speed (~0.145) 
         // wheel.kV = settings.maximumVoltage / maxWheelSpeed;
-        wheel.kA = 0.08; // TODO: This is theroetical and needs to be physically measured
+        wheel.kA = 0.059; // TODO: This is theroetical and needs to be physically measured
     }
     
     return settings;
