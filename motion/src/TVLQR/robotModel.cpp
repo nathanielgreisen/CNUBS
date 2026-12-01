@@ -1,5 +1,40 @@
 #include "robotModel.h"
 #include <cmath>
+#include <Eigen/QR>
+
+// finds the relationship between all eight motor voltages and the robot's forward, sideways, and turning accelerations
+std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
+    PreparedDriveDynamics result;
+
+    // finds acceleration from voltage for each motor
+    for (std::size_t i = 0; i < kinematics.size(); i++) {
+        const WheelSettings& wheel = driveSettings.wheels[i];
+        const WheelKinematics& coefficients = kinematics[i];
+        const double forceScalePerVolt = modelSettings.motorForcePerVolt[i] * wheel.radius;
+
+        result.accelerationFromVoltage(0, i) = forceScalePerVolt * coefficients.forwardCoefficient / modelSettings.massKg;
+        result.accelerationFromVoltage(1, i) = forceScalePerVolt * coefficients.leftCoefficient / modelSettings.massKg;
+        result.accelerationFromVoltage(2, i) = forceScalePerVolt * coefficients.rotationCoefficient / modelSettings.rotationalInertiaKgMm2;
+    }
+
+    // uses Eigen to solve the matrix math backwards
+    const auto decomposition = result.accelerationFromVoltage.completeOrthogonalDecomposition();
+
+    // check validity
+    if (decomposition.rank() != 3) {
+        return std::nullopt;
+    }  
+
+    // calculates the reverse relationship 
+    result.voltageFromAcceleration = decomposition.solve(Eigen::Matrix3d::Identity());
+
+    // check validity
+    if (!result.voltageFromAcceleration.allFinite()) {
+        return std::nullopt;
+    }
+
+    return result;
+}
 
 // predicts drivetrain acceleration from state and motor voltages (determines how voltage change effect the robot's physical movement)
 RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, 

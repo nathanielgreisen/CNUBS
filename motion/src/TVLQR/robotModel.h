@@ -1,6 +1,8 @@
 #pragma once
 #include "TOPP-RA/driveSettings.h"
 #include <array>
+#include <Eigen/Core>
+#include <optional>
 
 // all units are in kilograms, millimeters, and seconds 
 
@@ -24,5 +26,17 @@ struct RobotModelSettings {
     };
 };
 
+// this stores the relationship between the motors voltages and the driving accelerations
+struct PreparedDriveDynamics {
+    // Rows: forward, left, angular acceleration
+    // Columns: the eight individual motors
+    Eigen::Matrix<double, 3, 8> accelerationFromVoltage;
+    
+    // Rows: the eight individual motors
+    // Columns: forward, left, angular acceleration
+    Eigen::Matrix<double, 8, 3> voltageFromAcceleration;
+};
+
+std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings);
 RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, 
     const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings);
