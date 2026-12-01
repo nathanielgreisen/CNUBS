@@ -53,7 +53,7 @@ DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const Prepare
         path.headingDerivatives.second
     };
 
-    // find voltages based on what??? what is this used for?
+    // convert acceleration to voltage for each motor
     const Eigen::Matrix<double, 8, 1> accelerationVoltages = dynamics.voltageFromAcceleration * first;
     const Eigen::Matrix<double, 8, 1> squaredSpeedVoltages = dynamics.voltageFromAcceleration * second;
 
