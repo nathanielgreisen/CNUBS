@@ -149,13 +149,9 @@ namespace {
 
     // runs TOPP-RA and the calcuated time law
     TimeLawResult planTimeLaw(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
-        // TODO: include the full motor-voltage model in trajectory planning
-        // currently, voltage feasibility is checked only during output sampling, 
-        // but planning may succeed even when sample preparation fails
-
+        const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // wheel constraints along the spline
-        auto constraintSamples = samplePathConstraints(settings, kinematics, spline, headingSettings, constraintSampleCount);
+        auto constraintSamples = samplePathConstraints(settings, kinematics, dynamics, spline, headingSettings, constraintSampleCount);
 
         // stores constraints for each segment
         std::vector<std::vector<LinearPathConstraint>> segmentConstraints;
@@ -219,7 +215,7 @@ namespace {
             return PlanningError::DriveDynamicsPreparationFailed;
         }
 
-        const auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
+        const auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, *dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
 
         // return error type is applicable
         if (const auto* error = std::get_if<PlanningError>(&plan)) {
