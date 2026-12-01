@@ -60,22 +60,22 @@ class ExportTrajectoryMenu:
             if sd_card_path is None:
                 self.progressLabel.setText("Error: No SD card found.")
                 return
-            file_path = os.path.join(sd_card_path, f"{self.trajectoryNameInput.text()}.cpp")
+            file_path = os.path.join(sd_card_path, "trajectory.cpp")
             
         # create the file dialog for the user to select where to save the file
         elif self.exportFormatInput.currentText() == "C++ Raw":
             file_path, selected_filter = QFileDialog.getSaveFileName(
                 self.exportMenu,
                 "Export Trajectory", 
-                f"{self.trajectoryNameInput.text()}.cpp",
-                f"C++ Files (*.cpp);;All Files (*)",
+                "trajectory.cpp",
+                "C++ Files (*.cpp);;All Files (*)",
             )
         else: # JSON
             file_path, selected_filter = QFileDialog.getSaveFileName(
                 self.exportMenu,
                 "Export Trajectory", 
-                f"{self.trajectoryNameInput.text()}.json",
-                f"JSON Files (*.json);;All Files (*)",
+                "trajectory.json",
+                "JSON Files (*.json);;All Files (*)",
             )
         
         if file_path:
@@ -84,7 +84,6 @@ class ExportTrajectoryMenu:
                     file.write(self.formatData(
                         self.exportFormatInput.currentText(),
                         0,
-                        self.totalSamples,
                         self.totalSamples,
                         self.trajectoryNameInput.text(),
                         self.trajectoryVersionInput.value()
@@ -150,20 +149,21 @@ class ExportTrajectoryMenu:
             return
 
         self.resultText.setText("Loading export result...")
-        finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(self.exampleNumInput.value(),self.totalSamples), self.totalSamples, self.trajectoryNameInput.text(), self.trajectoryVersionInput.value())
+        finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(self.exampleNumInput.value(),self.totalSamples), self.trajectoryNameInput.text(), self.trajectoryVersionInput.value())
         self.resultText.setText(finalResult)
         self.resultBox.setTitle(f"Result Preview - only shows {min(self.exampleNumInput.value(), self.totalSamples)} samples")
         self.progressLabel.setText("Click Export to begin.") if self.progressLabel is not None else None
 
     # returns the formatted data from [index,end_index)
-    def formatData(self, format, index, end_index, totalSamples, trajectoryNameInput, trajectoryVersionInput):
+    def formatData(self, format, index, end_index, trajectoryNameInput, trajectoryVersionInput):
+        importLine = "#include \"trajectory.h\""
         titleRow = ""
         trajectoryTitle = ""
         cappedSamples = end_index - index
         trailingComma = ","
         currentFormattedSample = [""] * cappedSamples
         
-        if totalSamples == 0:
+        if self.totalSamples == 0:
             return "Error: No samples to export"
         
         for i in range(cappedSamples):
@@ -182,11 +182,11 @@ class ExportTrajectoryMenu:
             
             if format == "C++ SD-Card (Recommended)" or format == "C++ Raw": # C++ formats
                 trailingComma = "," # possibly remove or add trailing comma depending on if this is the last sample or not
-                if i == totalSamples - 1:
+                if i == self.totalSamples - 1:
                     trailingComma = "\n};"
                 
+                titleRow = importLine + "\n\n" + f"// {trajectoryNameInput} - v{trajectoryVersionInput}\nconst int sampleCount = {self.totalSamples};"
                 trajectoryTitle = "const TrajectorySample trajectory[] = {"
-                titleRow = f"// {trajectoryNameInput} - v{trajectoryVersionInput} - {totalSamples} samples "
                 
                 currentFormattedSample[i] = f"""    // S{i+index}
     {{
@@ -205,9 +205,9 @@ class ExportTrajectoryMenu:
     }}{trailingComma}""" + "\n"
             else: # JSON
                 trailingComma = "," # possibly remove or add trailing comma depending on if this is the last sample or not
-                if i == totalSamples - 1:
+                if i == self.totalSamples - 1:
                     trailingComma = "\n    ]\n}"
-                titleRow = f"{{\n    \"trajectory_name\": {json.dumps(trajectoryNameInput)},\n    \"trajectory_version\": {trajectoryVersionInput},\n    \"num_samples\": {totalSamples},"
+                titleRow = f"{{\n    \"trajectory_name\": {json.dumps(trajectoryNameInput)},\n    \"trajectory_version\": {trajectoryVersionInput},\n    \"num_samples\": {self.totalSamples},"
                 trajectoryTitle = "    \"trajectory\": ["
                 currentFormattedSample[i] = f"""        {{
             "current_index": {i+index},
