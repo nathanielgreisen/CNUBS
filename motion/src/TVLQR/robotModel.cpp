@@ -1,0 +1,55 @@
+#include "robotModel.h"
+#include <cmath>
+
+// predicts drivetrain acceleration from state and motor voltages (determines how voltage change effect the robot's physical movement)
+RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, 
+    const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
+    // translates robot state into robot centric perspective 
+    const double cosHeading = std::cos(state[2]);
+    const double sinHeading = std::sin(state[2]);
+    const double forwardVelocity = cosHeading * state[3] + sinHeading * state[4];
+    const double leftVelocity = -sinHeading * state[3] + cosHeading * state[4];
+    const double angularVelocity = state[5];
+
+    // physical robot forces
+    double forwardForce = 0.0;
+    double leftForce = 0.0;
+    double turningTorque = 0.0;
+
+    // iterates through all eight motors and sums up each of their forces
+    for (std::size_t i = 0; i < kinematics.size(); i++) {
+        const WheelSettings& wheel = driveSettings.wheels[i];
+        const WheelKinematics& coefficients = kinematics[i];
+        const double wheelSpeed = coefficients.forwardCoefficient * forwardVelocity + coefficients.leftCoefficient * leftVelocity + coefficients.rotationCoefficient * angularVelocity;
+        double direction = 0.0;
+
+        // checks wheel direction
+        if (wheelSpeed > 0.0) {
+            direction = 1.0;
+        } else if (wheelSpeed < 0.0) {
+            direction = -1.0;
+        }
+
+        // estimates voltage changes and pushing force 
+        const double availableVoltage = motorVoltages[i] - wheel.kV * wheelSpeed - wheel.kS * direction;
+        const double motorForce = modelSettings.motorForcePerVolt[i] * availableVoltage;
+        const double forceScale = motorForce * wheel.radius;
+
+        // sums each individual force
+        forwardForce += forceScale * coefficients.forwardCoefficient;
+        leftForce += forceScale * coefficients.leftCoefficient;
+        turningTorque += forceScale * coefficients.rotationCoefficient;
+    }
+
+    // translates combined forces into predicted acceleration
+    const double forwardAcceleration = forwardForce / modelSettings.massKg;
+    const double leftAcceleration = leftForce / modelSettings.massKg;
+    const double angularAcceleration = turningTorque / modelSettings.rotationalInertiaKgMm2;
+
+    // returns predicted acceleration that the motor voltages will produce from TOPP-RA
+    return {
+        cosHeading * forwardAcceleration - sinHeading * leftAcceleration,
+        sinHeading * forwardAcceleration + cosHeading * leftAcceleration,
+        angularAcceleration
+    };
+}
