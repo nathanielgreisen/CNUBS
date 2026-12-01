@@ -3,38 +3,18 @@ project(CNUBSMotion LANGUAGES CXX)
 
 option(CNUBS_BUILD_PYTHON "Build the Python motion module" ON)
 
-# Import Eigen (C++'s helper for computing matrix math)
-include(FetchContent)
-
-set(EIGEN_BUILD_DOC OFF)
-set(EIGEN_BUILD_TESTING OFF)
-set(EIGEN_BUILD_BLAS OFF)
-set(EIGEN_BUILD_LAPACK OFF)
-
-FetchContent_Declare(
-    Eigen
-    GIT_REPOSITORY https://gitlab.com/libeigen/eigen.git
-    GIT_TAG 5.0.1
-    GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(Eigen)
-
 add_library(cnubs_motion STATIC
     src/CNUBS/CNUBS.cpp
     src/CNUBS/heading.cpp
     src/CNUBS/pathing.cpp
-
     src/TOPP-RA/driveSettings.cpp
     src/TOPP-RA/pathConstraints.cpp
     src/TOPP-RA/passes.cpp
     src/TOPP-RA/timeParameterization.cpp
     src/TOPP-RA/trajectory.cpp
-
-    src/TVLQR/robotModel.cpp
 )
 add_library(cnubs::motion ALIAS cnubs_motion)
 target_compile_features(cnubs_motion PUBLIC cxx_std_20)
-target_link_libraries(cnubs_motion PUBLIC Eigen3::Eigen)
 target_include_directories(cnubs_motion PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 if(CNUBS_BUILD_PYTHON)
