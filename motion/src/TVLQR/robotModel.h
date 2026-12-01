@@ -37,6 +37,13 @@ struct PreparedDriveDynamics {
     Eigen::Matrix<double, 8, 3> voltageFromAcceleration;
 };
 
+// holds the calculated coefficients for voltages for each motor 
+struct DrivePathVoltageCoefficients {
+    std::array<double, 8> accelerationCoefficient;
+    std::array<double, 8> squaredSpeedCoefficient;
+};
+
 std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings);
+DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const PreparedDriveDynamics& dynamics, const EvaluatedPathing& path);
 RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, 
     const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings);

@@ -36,6 +36,39 @@ std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& d
     return result;
 }
 
+// finds voltage coefficients describing how much voltage each motor needs to reach the planned acceleration at a specific point
+DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const PreparedDriveDynamics& dynamics, const EvaluatedPathing& path) {
+    const double cosHeading = std::cos(path.heading);
+    const double sinHeading = std::sin(path.heading);
+
+    // calcuate the path derivatives
+    const Eigen::Vector3d first {
+        cosHeading * path.firstDerivative.x + sinHeading * path.firstDerivative.y,
+        -sinHeading * path.firstDerivative.x + cosHeading * path.firstDerivative.y,
+        path.headingDerivatives.first 
+    };
+    const Eigen::Vector3d second{
+        cosHeading * path.secondDerivative.x + sinHeading * path.secondDerivative.y,
+        -sinHeading * path.secondDerivative.x + cosHeading * path.secondDerivative.y,
+        path.headingDerivatives.second
+    };
+
+    // find voltages based on what??? what is this used for?
+    const Eigen::Matrix<double, 8, 1> accelerationVoltages = dynamics.voltageFromAcceleration * first;
+    const Eigen::Matrix<double, 8, 1> squaredSpeedVoltages = dynamics.voltageFromAcceleration * second;
+
+    DrivePathVoltageCoefficients result;
+
+    // copies calcuated coefficients into DrivePathVoltageCoefficients struct
+    for (std::size_t i = 0; i < result.accelerationCoefficient.size(); i++) {
+        result.accelerationCoefficient[i] = accelerationVoltages[i];
+        result.squaredSpeedCoefficient[i] = squaredSpeedVoltages[i];
+    }
+
+    // returns DrivePathVoltageCoefficients struct with calcuated coefficients 
+    return result;
+}
+
 // predicts drivetrain acceleration from state and motor voltages (determines how voltage change effect the robot's physical movement)
 RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, 
     const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
