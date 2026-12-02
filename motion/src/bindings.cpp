@@ -1,5 +1,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <stdexcept>
+#include <string>
 #include "CNUBS/CNUBS.h"
 #include "CNUBS/heading.h"
 #include "TOPP-RA/trajectory.h"
@@ -75,7 +77,13 @@ PYBIND11_MODULE(motion, m) {
        .def_readonly("nominal_voltage", &TrajectoryReferenceSample::nominal_voltage);
 
     m.def("prepareSamples", [](std::uint32_t samplePeriodMs) {
-        return std::get<std::size_t>(prepareSamples(samplePeriodMs));
+        const auto result = prepareSamples(samplePeriodMs);
+        if (const auto* error = std::get_if<PlanningError>(&result)) {
+            if (*error == PlanningError::InvalidSamplePeriod) throw std::runtime_error("Sample period must be greater than zero.");
+            if (*error == PlanningError::SmoothTimingFailed) throw std::runtime_error("Could not create a smooth trajectory within the configured motion limits.");
+            throw std::runtime_error("Trajectory planning failed (error " + std::to_string(static_cast<int>(*error)) + ").");
+        }
+        return std::get<std::size_t>(result);
     },
     py::arg("sample_period_ms")
     );
