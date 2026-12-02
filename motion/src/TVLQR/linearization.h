@@ -7,8 +7,8 @@ using InputMatrix = Eigen::Matrix<double, 6, 8>;
 
 // combined model for a single point on the trajectory
 struct ContinuousLinearModel {
-    StateMatrix A = StateMatrix::Zero();
-    InputMatrix B = InputMatrix::Zero();
+    StateMatrix A = StateMatrix::Zero(); // robot state changes
+    InputMatrix B = InputMatrix::Zero(); // motor voltage changes 
 };
 
 struct PreparedLinearization {
@@ -18,3 +18,4 @@ struct PreparedLinearization {
 };
 
 PreparedLinearization prepareLinearization(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const PreparedDriveDynamics& dynamics);
+ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const PreparedDriveDynamics& dynamics, const PreparedLinearization& prepared);

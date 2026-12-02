@@ -31,6 +31,7 @@ add_library(cnubs_motion STATIC
     src/TOPP-RA/trajectory.cpp
 
     src/TVLQR/robotModel.cpp
+    src/TVLQR/linearization.cpp
 )
 add_library(cnubs::motion ALIAS cnubs_motion)
 target_compile_features(cnubs_motion PUBLIC cxx_std_20)
