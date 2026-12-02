@@ -1,6 +1,7 @@
 #pragma once
 #include "robotModel.h"
-#include <Eigen/Core>
+
+// Continuous model (how quickly the error changes)
 
 using StateMatrix = Eigen::Matrix<double, 6, 6>;
 using InputMatrix = Eigen::Matrix<double, 6, 8>;
