@@ -1,5 +1,7 @@
 # Changelog
 
+## 1.2.0
+
 ## 1.1.1
 
 - Changed C++ SD Card option to Binary SD Card in the export menu
