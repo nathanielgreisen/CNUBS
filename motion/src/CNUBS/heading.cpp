@@ -54,7 +54,7 @@ float lockHeading(const LockHeadingSetting& settings, const Point& coordinate) {
 }
 
 // Calculates derivatives of atan2(direction.y, direction.x).
-static HeadingDerivatives directionHeadingDerivatives(const Point& direction, const Point& first, const Point& second) {
+static HeadingDerivatives directionHeadingDerivatives(const Point& direction, const Point& first, const Point& second, const Point& third) {
     const double x = direction.x;
     const double y = direction.y;
     const double dx = first.x;
@@ -66,9 +66,15 @@ static HeadingDerivatives directionHeadingDerivatives(const Point& direction, co
     const double crossFirst = x * dy - y * dx;
     const double crossSecond = x * ddy - y * ddx;
     const double dotFirst = x * dx + y * dy;
+    const double normFirst = 2.0 * dotFirst;
+    const double normSecond = 2.0 * (dx*dx + dy*dy + x*ddx + y*ddy);
+    const double crossThird = dx*ddy - dy*ddx + x*third.y - y*third.x;
+    const double headingThird = crossThird/normSquared - 2.0*crossSecond*normFirst/(normSquared*normSquared)
+        - crossFirst*normSecond/(normSquared*normSquared)
+        + 2.0*crossFirst*normFirst*normFirst/(normSquared*normSquared*normSquared);
 
     return {static_cast<float>(crossFirst / normSquared), static_cast<float>(crossSecond / normSquared 
-        - 2.0 * dotFirst * crossFirst / (normSquared * normSquared))};
+        - 2.0 * dotFirst * crossFirst / (normSquared * normSquared)), static_cast<float>(headingThird)};
 }
 
 HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, const HeadingSettings& settings) {
@@ -84,7 +90,7 @@ HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, con
             const Point& second = sample.values[2];
             const Point& third = sample.values[3];
 
-            return directionHeadingDerivatives(first, second, third);
+            return directionHeadingDerivatives(first, second, third, sample.values[4]);
         } else if constexpr (std::is_same_v<T, LockHeadingSetting>) {
             const Point& first = sample.values[1];
             const Point& second = sample.values[2];
@@ -94,7 +100,8 @@ HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, con
                 value.target.y - sample.values[0].y
             };
 
-            return directionHeadingDerivatives(direction, Point{-first.x, -first.y}, Point{-second.x, -second.y});
+            return directionHeadingDerivatives(direction, Point{-first.x, -first.y}, Point{-second.x, -second.y},
+                Point{-sample.values[3].x, -sample.values[3].y});
         }
     }, settings);
 }

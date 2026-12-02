@@ -1,6 +1,7 @@
 #include "trajectory.h"
 #include "timeParameterization.h"
 #include "passes.h"
+#include "smoothTiming.h"
 #include <cmath>
 #include <optional>
 #include <vector>
@@ -78,6 +79,7 @@ namespace {
     TrajectoryTableResult buildTrajectoryTable(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
         const double durationMs = timeLaw.duration();
+        if (samplePeriodMs == 0) return PlanningError::InvalidSamplePeriod;
 
         // check the duration fits with the exported integer type
         if (durationMs > std::numeric_limits<std::uint32_t>::max()) {
@@ -270,6 +272,7 @@ namespace {
         int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // clear any previously prepared samples
         activeSamples.clear();
+        if (samplePeriodMs == 0) return PlanningError::InvalidSamplePeriod;
         
         // check input validity
         if (!areKinematicSettingsValid(settings)) {
@@ -293,7 +296,9 @@ namespace {
             return *error;
         }
 
-        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, std::get<ParameterTimeLaw>(plan), samplePeriodMs);
+        auto smooth = createSmoothTimeLaw(spline,headingSettings,settings,std::get<ParameterTimeLaw>(plan),samplePeriodMs);
+        if (!smooth) return PlanningError::SmoothTimingFailed;
+        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *smooth, samplePeriodMs);
         
         // return error type from the built table is applicable 
         if (const auto* error = std::get_if<PlanningError>(&table)) {

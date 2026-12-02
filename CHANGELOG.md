@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Smoothed TOPP-RA trajectory timing to connect acceleration across intervals, limit wheel jerk, and start/end at zero acceleration.
+- Rechecked wheel speed, acceleration, jerk, and feedforward voltage after smoothing; kept the existing path and feedforward coefficients.
+- Aligned trajectory endpoints to the export sample period and removed braking voltage from the final stopped sample.
+- Added motion continuity, randomized trajectory, binary export, and robot playback regression checks.
+
 ## 1.1.1
 
 - Changed C++ SD Card option to Binary SD Card in the export menu

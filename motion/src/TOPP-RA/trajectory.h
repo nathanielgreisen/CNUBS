@@ -27,7 +27,9 @@ enum class PlanningError {
     BackwardPassFailed,
     ForwardPassFailed,
     TimestampCalculationFailed,
-    NoActivePath
+    NoActivePath,
+    InvalidSamplePeriod,
+    SmoothTimingFailed
 };
 using PrepareSamplesResult = std::variant<std::size_t, PlanningError>;
 
