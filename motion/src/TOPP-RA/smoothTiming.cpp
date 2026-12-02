@@ -24,7 +24,9 @@ std::optional<ParameterTimeLaw> createSmoothTimeLaw(const PreparedSpline& spline
             if (!std::isfinite(speed) || !std::isfinite(acceleration) || !std::isfinite(jerk)) return false;
             if (wheel.maxSpeed == 0 && std::abs(speed) > 1e-12) return false;
             if (wheel.maxSpeed > 0) scale = std::max(scale,std::abs(speed)/(.98*wheel.maxSpeed));
-            const double accelerationLimit = acceleration >= 0 ? wheel.maxAcceleration : -wheel.minAcceleration;
+            // speeding up (acceleration in the direction of travel) vs slowing down
+            const bool speedingUp = acceleration * speed >= 0.0;
+            const double accelerationLimit = speedingUp ? wheel.maxAcceleration : -wheel.minAcceleration;
             if (accelerationLimit == 0 && std::abs(acceleration) > 1e-12) return false;
             if (accelerationLimit > 0) scale = std::max(scale,std::sqrt(std::abs(acceleration)/(.98*accelerationLimit)));
             scale = std::max(scale,std::cbrt(std::abs(jerk)/(.95*wheel.maxJerk)));

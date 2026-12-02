@@ -139,57 +139,49 @@ std::optional<ParameterTimeLaw> ParameterTimeLaw::stretchedTo(double durationMs)
     return result;
 }
 
-// Exact quadrature: on each intersection the source position is quadratic and
-// the kernel is quadratic, so three Gauss points integrate every term exactly.
-// Integrating locally avoids cancellation of large fifth-power hinge terms.
+// Single moving average (box kernel) of width W over [t - W, t].
+// Acceleration becomes trapezoidal with constant-jerk ramps: a step dA in the original
+// acceleration turns into a ramp with jerk exactly dA / W (the 3-box B-spline gives 2.25x that).
+// Before the start the path is at u=0; after the end it is at u=1.
 ParameterState ParameterTimeLaw::evaluateSmoothed(double timeMs) const {
-    const double h = smoothingWindowMs / 3000.0; // three box widths in seconds
-    const double center = timeMs / 1000.0 - 1.5 * h;
-    const double originalEnd = timestamps.back() / 1000.0;
-    const double cuts[]{center-1.5*h, center-.5*h, center+.5*h, center+1.5*h};
-    constexpr double nodes[]{-.774596669241483377, 0, .774596669241483377};
-    constexpr double weights[]{5.0/9.0, 8.0/9.0, 5.0/9.0};
-    ParameterState result{0,0,0,0};
-    auto integrate = [&](double lo, double hi, std::size_t segment, bool afterEnd) {
-        if (hi <= lo) return;
-        const double mid = .5 * (lo+hi), half = .5 * (hi-lo);
-        for (int j = 0; j < 3; ++j) {
-            const double sourceTime = mid + half * nodes[j];
-            const double z = (center-sourceTime)/h, az = std::abs(z);
-            const double kernel = az <= .5 ? (.75-z*z)/h : .5*(1.5-az)*(1.5-az)/h;
-            const double kernelDerivative = az <= .5 ? -2*z/(h*h) : -std::copysign((1.5-az)/(h*h),z);
-            double position = parameters.back(), speed = 0, acceleration = 0;
-            if (!afterEnd) {
-                const double dt = sourceTime - timestamps[segment]/1000.0;
-                acceleration = segmentAccelerations[segment];
-                speed = segmentSpeeds[segment] + acceleration*dt;
-                position = parameters[segment] + segmentSpeeds[segment]*dt + .5*acceleration*dt*dt;
-            }
-            const double weight = half*weights[j];
-            result.u += weight*kernel*position;
-            result.speed += weight*kernel*speed;
-            result.acceleration += weight*kernel*acceleration;
-            result.jerk += weight*kernelDerivative*acceleration;
-        }
+    const double W = smoothingWindowMs / 1000.0;
+    const double T = timestamps.back() / 1000.0;
+    // source state (u, du/dt, d2u/dt2) at time s (seconds), right-continuous acceleration
+    auto source = [&](double s) -> ParameterState {
+        if (s <= 0.0) return {parameters.front(), 0.0, 0.0, 0.0};
+        if (s >= T) return {parameters.back(), 0.0, 0.0, 0.0};
+        auto next = std::upper_bound(timestamps.begin(), timestamps.end(), s * 1000.0);
+        std::size_t i = std::min(static_cast<std::size_t>(next - timestamps.begin() - 1), segmentSpeeds.size() - 1);
+        const double dt = s - timestamps[i] / 1000.0;
+        const double a = segmentAccelerations[i];
+        return {parameters[i] + segmentSpeeds[i] * dt + 0.5 * a * dt * dt, segmentSpeeds[i] + a * dt, a, 0.0};
     };
-    // The normalized path stays at u=0 before it starts and u=1 after it ends.
-    for (int piece = 0; piece < 3; ++piece) {
-        const double lo = std::max(0.0,cuts[piece]);
-        const double hi = std::min(originalEnd,cuts[piece+1]);
-        if (hi > lo) {
-            auto next = std::upper_bound(timestamps.begin(),timestamps.end(),lo*1000.0);
-            std::size_t i = std::min(std::size_t(next-timestamps.begin()-1),segmentSpeeds.size()-1);
-            while (i < segmentSpeeds.size() && timestamps[i]/1000.0 < hi) {
-                integrate(std::max(lo,timestamps[i]/1000.0),std::min(hi,timestamps[i+1]/1000.0),i,false);
-                ++i;
+    // exact integral of u(s) over [lo, hi]
+    auto integral = [&](double lo, double hi) {
+        double total = 0.0;
+        if (lo < 0.0) { total += 0.0; lo = 0.0; }
+        if (hi > T) { total += parameters.back() * (hi - std::max(lo, T)); hi = T; }
+        if (hi <= lo) return total;
+        auto next = std::upper_bound(timestamps.begin(), timestamps.end(), lo * 1000.0);
+        std::size_t i = std::min(static_cast<std::size_t>(next - timestamps.begin() - 1), segmentSpeeds.size() - 1);
+        while (i < segmentSpeeds.size() && timestamps[i] / 1000.0 < hi) {
+            const double t0 = timestamps[i] / 1000.0;
+            const double a0 = std::max(lo, t0) - t0, b0 = std::min(hi, timestamps[i + 1] / 1000.0) - t0;
+            if (b0 > a0) {
+                const double v = segmentSpeeds[i], acc = segmentAccelerations[i];
+                auto F = [&](double x) { return parameters[i] * x + 0.5 * v * x * x + acc * x * x * x / 6.0; };
+                total += F(b0) - F(a0);
             }
+            ++i;
         }
-        integrate(std::max(originalEnd,cuts[piece]),cuts[piece+1],0,true);
-    }
-    // Public trajectories cover [0,1]. Reject smoothing of other domains rather
-    // than silently inventing their constant extension.
-    result.u = std::clamp(result.u,parameters.front(),parameters.back());
-    result.speed = std::max(0.0,result.speed);
+        return total;
+    };
+    const double t = timeMs / 1000.0;
+    const ParameterState now = source(t), before = source(t - W);
+    ParameterState result{integral(t - W, t) / W, (now.u - before.u) / W, (now.speed - before.speed) / W,
+                          (now.acceleration - before.acceleration) / W};
+    result.u = std::clamp(result.u, parameters.front(), parameters.back());
+    result.speed = std::max(0.0, result.speed);
     return result;
 }
 
@@ -217,8 +209,7 @@ std::vector<double> ParameterTimeLaw::criticalTimes() const {
         for (double t : timestamps) result.push_back(std::clamp(t*timeScale,0.0,duration()));
         return result;
     }
-    const double h = smoothingWindowMs/3.0;
-    for (double t : timestamps) for (double offset : {0.0,h,2*h,3*h}) {
+    for (double t : timestamps) for (double offset : {0.0,smoothingWindowMs}) {
         result.push_back(std::clamp((t+offset)*timeScale,0.0,duration()));
     }
     return result;

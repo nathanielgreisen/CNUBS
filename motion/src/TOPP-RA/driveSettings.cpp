@@ -1,4 +1,5 @@
 #include "driveSettings.h"
+#include <algorithm>
 #include <cmath>
 
 DriveSettings makeDriveSettings() {
@@ -52,7 +53,18 @@ DriveSettings makeDriveSettings() {
         wheel.kV = settings.maximumVoltage / maxWheelSpeed;
         wheel.kA = 0.059; // TODO: This is theroetical and needs to be physically measured
     }
-    
+
+    // Smoothing window and jerk limit from the robot's wobble frequency (ct_analyze.py prints it
+    // as WOBBLE from the field test suite). A moving average one wobble period long cancels that
+    // wobble, and the jerk limit is the largest acceleration change spread over the window.
+    // 4.0 Hz reproduces the previous hand-picked 250 ms / 600 rad/s^3 until it is measured.
+    constexpr double wobbleHz = 4.0; // TODO: measure per robot configuration (lift down / lift up)
+    constexpr double minimumWindowMs = 150.0; // keep the average spanning several planner nodes
+    settings.smoothingWindowMs = std::max(minimumWindowMs, 1000.0 / wobbleHz);
+    for (WheelSettings& wheel : settings.wheels) {
+        wheel.maxJerk = (wheel.maxAcceleration - wheel.minAcceleration) / (settings.smoothingWindowMs / 1000.0);
+    }
+
     return settings;
 }
 

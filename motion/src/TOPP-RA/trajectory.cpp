@@ -26,6 +26,13 @@ namespace {
         const double squaredParameterSpeed = parameterState.speed * parameterState.speed;
         std::array<double, 8> voltages{};
 
+        // largest wheel speed coefficient right now, to tell a single wheel reversing
+        // (its own coefficient near zero) from the whole robot starting or stopping
+        double largestCoefficient = 0.0;
+        for (std::size_t i = 0; i < settings.wheels.size(); i++) {
+            largestCoefficient = std::max(largestCoefficient, std::abs(static_cast<double>(coefficients.speedCoefficient[i])));
+        }
+
         for (std::size_t i = 0; i < settings.wheels.size(); i++) {
             const WheelSettings& wheel = settings.wheels[i];
             const double c = coefficients.speedCoefficient[i];
@@ -47,7 +54,8 @@ namespace {
                 direction = -1.0;
             } else {
                 const bool startingUp = parameterState.acceleration > 0.0;
-                const bool reversingMidPath = parameterState.speed > parameterSpeedEpsilon;
+                const bool wheelCrossingZero = std::abs(c) < 0.05 * largestCoefficient;
+                const bool reversingMidPath = wheelCrossingZero && parameterState.speed > parameterSpeedEpsilon;
 
                 if (startingUp || reversingMidPath) {
                     if (wheelAcceleration > accelerationEpsilon) {

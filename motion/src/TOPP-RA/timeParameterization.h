@@ -17,8 +17,9 @@ class ParameterTimeLaw {
         static std::optional<ParameterTimeLaw> create(const std::vector<PathConstraintSample>& samples, std::vector<double> squaredSpeeds);
         std::optional<ParameterState> evaluate(double timeMs) const;
         double duration() const;
-        // Rest-to-rest smoothing with a positive quadratic B-spline kernel.
-        // The window is the full support, in milliseconds. Geometry is unchanged.
+        // Rest-to-rest smoothing with a single moving average (box kernel) over the
+        // window, in milliseconds. Acceleration becomes trapezoidal (constant-jerk ramps),
+        // and a window of one wobble period cancels that wobble. Geometry is unchanged.
         std::optional<ParameterTimeLaw> smoothed(double windowMs) const;
         std::optional<ParameterTimeLaw> stretchedTo(double durationMs) const;
         std::vector<double> criticalTimes() const;

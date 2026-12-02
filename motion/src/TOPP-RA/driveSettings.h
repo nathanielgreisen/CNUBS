@@ -16,7 +16,7 @@ struct WheelSettings {
     double kS = 0.0;        // volts
     double kV = 0.0;        // volts per radian per second
     double kA = 0.0;        // volts per radian per second²
-    double maxJerk = 600.0; // wheel rad/s³; initial setting for robot testing
+    double maxJerk = 600.0; // wheel rad/s³ (set from the smoothing window in makeDriveSettings)
 }; 
 
 struct DriveSettings {
@@ -24,7 +24,7 @@ struct DriveSettings {
     std::array<WheelSettings, 8> wheels;
 
     double maximumVoltage = 0.0;
-    double smoothingWindowMs = 250.0; // full support of the time-profile smoothing kernel
+    double smoothingWindowMs = 250.0; // moving-average window for the timing (set from the wobble frequency in makeDriveSettings)
 };
 
 struct WheelKinematics {
