@@ -1,11 +1,13 @@
 #include "trajectory.h"
 #include "timeParameterization.h"
 #include "passes.h"
+#include "smoothTiming.h"
 #include <cmath>
 #include <optional>
 #include <vector>
 #include <utility>
 #include <limits>
+#include <algorithm>
 
 namespace {
     using TimeLawResult = std::variant<ParameterTimeLaw, PlanningError>;
@@ -24,6 +26,13 @@ namespace {
         const double squaredParameterSpeed = parameterState.speed * parameterState.speed;
         std::array<double, 8> voltages{};
 
+        // largest wheel speed coefficient right now, to tell a single wheel reversing
+        // (its own coefficient near zero) from the whole robot starting or stopping
+        double largestCoefficient = 0.0;
+        for (std::size_t i = 0; i < settings.wheels.size(); i++) {
+            largestCoefficient = std::max(largestCoefficient, std::abs(static_cast<double>(coefficients.speedCoefficient[i])));
+        }
+
         for (std::size_t i = 0; i < settings.wheels.size(); i++) {
             const WheelSettings& wheel = settings.wheels[i];
             const double c = coefficients.speedCoefficient[i];
@@ -34,12 +43,27 @@ namespace {
             const double wheelAcceleration = c * parameterState.acceleration + cPrime * squaredParameterSpeed;
 
             // determine the direction of friction compensation
+            constexpr double speedEpsilon = 1e-3;
+            constexpr double accelerationEpsilon = 1e-3;
+            constexpr double parameterSpeedEpsilon = 1e-6;
             double direction = 0.0;
 
-            if (wheelSpeed > 0.0) {
+            if (wheelSpeed > speedEpsilon) {
                 direction = 1.0;
-            } else if (wheelSpeed < 0.0) {
+            } else if (wheelSpeed < -speedEpsilon) {
                 direction = -1.0;
+            } else {
+                const bool startingUp = parameterState.acceleration > 0.0;
+                const bool wheelCrossingZero = std::abs(c) < 0.05 * largestCoefficient;
+                const bool reversingMidPath = wheelCrossingZero && parameterState.speed > parameterSpeedEpsilon;
+
+                if (startingUp || reversingMidPath) {
+                    if (wheelAcceleration > accelerationEpsilon) {
+                        direction = 1.0;
+                    } else if (wheelAcceleration < -accelerationEpsilon) {
+                        direction = -1.0;
+                    }
+                }
             }
 
             // estimate voltage needed for the planned wheel motion
@@ -63,6 +87,7 @@ namespace {
     TrajectoryTableResult buildTrajectoryTable(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
         const double durationMs = timeLaw.duration();
+        if (samplePeriodMs == 0) return PlanningError::InvalidSamplePeriod;
 
         // check the duration fits with the exported integer type
         if (durationMs > std::numeric_limits<std::uint32_t>::max()) {
@@ -146,15 +171,18 @@ namespace {
         return table; 
     }
 
-    // runs TOPP-RA and the calcuated time law
-    TimeLawResult planTimeLaw(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
-        // TODO: include the full motor-voltage model in trajectory planning
-        // currently, voltage feasibility is checked only during output sampling, 
-        // but planning may succeed even when sample preparation fails
+    // holds the time law and the squared parameter speeds
+    struct PlanPass {
+        ParameterTimeLaw timeLaw;
+        std::vector<double> squaredSpeeds;
+    };
+    using PlanPassResult = std::variant<PlanPass, PlanningError>;
 
+    // runs TOPP-RA and the calcuated time law
+    PlanPassResult planPass(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
+        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
         // wheel constraints along the spline
-        auto constraintSamples = samplePathConstraints(settings, kinematics, spline, headingSettings, constraintSampleCount);
+        auto constraintSamples = samplePathConstraints(settings, kinematics, spline, headingSettings, constraintSampleCount, pathSpeedEstimates);
 
         // stores constraints for each segment
         std::vector<std::vector<LinearPathConstraint>> segmentConstraints;
@@ -177,6 +205,7 @@ namespace {
         }
 
         // arrival time at every sample
+        std::vector<double> squaredSpeeds = *forwardResult;
         auto plannedTimeLaw = ParameterTimeLaw::create(constraintSamples, std::move(*forwardResult));
         if (!plannedTimeLaw) {
             return PlanningError::TimestampCalculationFailed;
@@ -186,7 +215,64 @@ namespace {
         // right now we are only checking limits at the segment endpoints
         // in theory invalidities could also happen inside an interval
 
-        return std::move(*plannedTimeLaw);
+        return PlanPass{std::move(*plannedTimeLaw), std::move(squaredSpeeds)};
+    }
+
+    // helper method that determines when to run TOPP-RA for improving timing 
+    TimeLawResult planTimeLaw(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
+        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
+        constexpr int maximumRefinements = 8;
+        constexpr double convergenceFraction = 0.002;
+
+        // runs the first complete planning round 
+        auto firstPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, nullptr);
+
+        // check first pass errors
+        if (const auto* error = std::get_if<PlanningError>(&firstPass)) {
+            return *error;
+        }
+
+        // stores the best run (beings with the firstPass until another round is found that is better)
+        PlanPass best = std::move(std::get<PlanPass>(firstPass));
+
+        // runs up to eight attempts to improve the current best plan
+        for (int refinement = 0; refinement < maximumRefinements; refinement++) {
+            std::vector<double> speedEstimates(best.squaredSpeeds.size());
+
+            // converts saved squared parameter speed into a parameter speed
+            for (std::size_t i = 0; i < speedEstimates.size(); i++) {
+                speedEstimates[i] = std::sqrt(std::max(0.0, best.squaredSpeeds[i]));
+            }
+
+            // runs next pass based on the updated speed estimates 
+            auto nextPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
+
+            // check next pass errors
+            if (std::holds_alternative<PlanningError>(nextPass)) {
+                break;
+            }
+
+            // accesses new plan and saves both plans durations for comparision 
+            PlanPass& candidate = std::get<PlanPass>(nextPass);
+            const double previousDuration = best.timeLaw.duration();
+            const double candidateDuration = candidate.timeLaw.duration();
+
+            // determines if the new plan takes same or longer than the best plan so far
+            if (candidateDuration >= previousDuration) {
+                break;
+            }
+
+            // updates best with the fastest candidate
+            best = std::move(candidate);
+            
+            // stops refinement when the latest improvement is smaller 0.2% of the previous duration
+            if (previousDuration - candidateDuration < convergenceFraction * previousDuration) {
+                break;
+            }
+        }
+
+        // returns the best plan
+        return std::move(best.timeLaw);
     }
 
     // prepares the samples
@@ -194,6 +280,7 @@ namespace {
         int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // clear any previously prepared samples
         activeSamples.clear();
+        if (samplePeriodMs == 0) return PlanningError::InvalidSamplePeriod;
         
         // check input validity
         if (!areKinematicSettingsValid(settings)) {
@@ -217,7 +304,9 @@ namespace {
             return *error;
         }
 
-        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, std::get<ParameterTimeLaw>(plan), samplePeriodMs);
+        auto smooth = createSmoothTimeLaw(spline,headingSettings,settings,std::get<ParameterTimeLaw>(plan),samplePeriodMs);
+        if (!smooth) return PlanningError::SmoothTimingFailed;
+        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *smooth, samplePeriodMs);
         
         // return error type from the built table is applicable 
         if (const auto* error = std::get_if<PlanningError>(&table)) {

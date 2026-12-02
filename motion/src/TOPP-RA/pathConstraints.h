@@ -14,5 +14,6 @@ struct PathConstraintSample {
     std::vector<LinearPathConstraint> constraints;
 };
 
-std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics, const PreparedSpline& spline, const HeadingSettings& headingSettings, int sampleCount = 201);
+std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics, const PreparedSpline& spline, 
+    const HeadingSettings& headingSettings, int sampleCount = 201, const std::vector<double>* pathSpeedEstimates = nullptr);
 std::vector<LinearPathConstraint> calculateSegmentConstraints(const PathConstraintSample& current, const PathConstraintSample& next);

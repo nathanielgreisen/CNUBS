@@ -139,6 +139,7 @@ def createSnappingGrid(viewMenu, field_image):
 
 def createTrajectoryMenuWindow(window):
     exportMenu = ExportTrajectoryMenu(window)
+    if exportMenu is None: return None
     exportMenu.setupLayout()
     exportMenu.show()
     return exportMenu

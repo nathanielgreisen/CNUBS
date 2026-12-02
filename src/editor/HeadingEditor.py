@@ -531,7 +531,7 @@ class HeadingEditor(QWidget):
 
         if heading_type == "Lock":
             segment["settings"].setdefault("target_x", 0.0)
-            segment["settings"].setdefault("target_y", 200.0)
+            segment["settings"].setdefault("target_y", 600.0)
 
         segment["type"] = heading_type
         self.refresh_table()
