@@ -13,6 +13,7 @@ CURRENT_POINTS = [
     Point(1200.0, 0.0)
 ]
 
+# TODO: Refactor this page and turn it into a class
 # Initialize the left panel, which will contain the control points
 def initPathingTab():
     # create panel

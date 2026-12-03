@@ -18,7 +18,7 @@ class HeadingEditor(QWidget):
         self.segments = [{ # basic settings and the default segment
             "end_u": 1.0,
             "type": "Constant",
-            "settings": {"start_angle": 90.0, "end_angle": 90.0},
+            "settings": {"start_angle": 0.0, "end_angle": 0.0},
             }
         ]
         

@@ -1,5 +1,5 @@
 import editor.pathingTab as path
-import editor.flaggingTab as flag
+import editor.FlaggingTab as flag
 from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 import general.globals as globals
 
@@ -13,7 +13,7 @@ def initLeftPanel():
     
     # Init the tabs
     pathingTab = path.initPathingTab() # index 0 i think
-    flaggingTab = flag.initFlaggingTab() # index 1
+    flaggingTab = flag.FlaggingTab(leftPanel) # index 1
         
     # add the tabs
     tabs.addTab(pathingTab, "Pathing")
