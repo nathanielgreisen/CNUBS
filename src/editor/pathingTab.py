@@ -14,7 +14,7 @@ CURRENT_POINTS = [
 ]
 
 # Initialize the left panel, which will contain the control points
-def initPathingTab(field_image):
+def initPathingTab():
     # create panel
     left_panel = QWidget()
     left_layout = QVBoxLayout(left_panel)
@@ -76,11 +76,11 @@ def initPathingTab(field_image):
         u_label.setText(f"u: {u:.2f}")
         point = generatePoint(input_grid, u)
         heading = headingEditor.heading_at_u(u)
-        field_image.updateU(point.x, point.y, heading)
+        globals.get_field_image().updateU(point.x, point.y, heading)
         result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
     def refresh():
         update_active_path()
-        drawPath(input_grid, field_image)
+        drawPath(input_grid)
         headingEditor.refresh_settings()
         refresh_u()
         
@@ -100,7 +100,7 @@ def initPathingTab(field_image):
         refresh()
     
     def refresh_lock_target():
-        field_image.set_lock_target(headingEditor.selected_lock_target())
+        globals.get_field_image().set_lock_target(headingEditor.selected_lock_target())
 
     def move_lock_target(x, y):
         if headingEditor.selected_lock_target() is None:
@@ -123,11 +123,11 @@ def initPathingTab(field_image):
     headingEditor.table.currentCellChanged.connect(refresh_lock_target)
     headingEditor.segmentsChanged.connect(refresh_lock_target)
     headingEditor.segmentsChanged.connect(update_active_path)
-    field_image.lockTargetDragged.connect(move_lock_target)
+    globals.get_field_image().lockTargetDragged.connect(move_lock_target)
     refresh_lock_target()
     
     # handle all of the connections
-    handleConnections(headingEditor, u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown)
+    handleConnections(headingEditor, u_play, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown)
 
     left_layout.addStretch()
     return left_panel
@@ -146,17 +146,18 @@ def initSnappingDropDown(left_layout):
     return snapping_dropdown
 
 # HOLY COOKED i severely need to make this look better
-def handleConnections(headingEditor, u_play, field_image, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown):
+def handleConnections(headingEditor, u_play, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown):
     animation = createAnimations(u_slider, u_play) # create u animation
     headingEditor.segmentsChanged.connect(refresh_u) # refresh u when the heading segments change
     headingEditor.segmentsChanged.connect(headingEditor.refresh_settings) # refresh the heading editor when the segments change
     u_play.clicked.connect(lambda: handle_u_play(u_play, u_slider, animation)) # play and pause u slider button
-    field_image.pointDragged.connect(set_point_from_drag) # update the control point when it is dragged
+    globals.get_field_image().pointDragged.connect(set_point_from_drag) # update the control point when it is dragged
+    addPtBtn.clicked.connect(lambda: addPoint(input_grid, refresh, globals.get_field_image())) # add point button
+    removePtBtn.clicked.connect(lambda: removePoint(input_grid, refresh, globals.get_field_image())) # remove point button
+    snappingDropDown.currentIndexChanged.connect(lambda: globals.get_field_image().setSnapping(snappingDropDown.currentIndex())) # set snapping
     u_slider.valueChanged.connect(refresh_u) # refresh u when the slider is moved
     for field in fields: field.valueChanged.connect(refresh) # refresh path when controlpoint move
-    addPtBtn.clicked.connect(lambda: addPoint(input_grid, refresh, field_image)) # add point button
-    removePtBtn.clicked.connect(lambda: removePoint(input_grid, refresh, field_image)) # remove point button
-    snappingDropDown.currentIndexChanged.connect(lambda: field_image.setSnapping(snappingDropDown.currentIndex())) # set snapping
+    
     refresh() # generate the path on startup
 
 # Creates the animation for u slider
@@ -335,12 +336,12 @@ def tangentAtU(input_grid, u, offset_degrees=0.0):
     except ValueError:
         return None
 
-def drawPath(input_grid: QGridLayout, field_image):
+def drawPath(input_grid: QGridLayout):
     samples = [ # creating the samples to draw the path
         generatePoint(input_grid, i / 200.0) # was 100 but i changed to 200 to make it smoother
         for i in range(201)
     ]
-    field_image.updatePath(readControlPoints(input_grid),samples)
+    globals.get_field_image().updatePath(readControlPoints(input_grid),samples)
     
 def readControlPoints(grid):
     points = [Point(
