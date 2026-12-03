@@ -89,17 +89,10 @@ RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, 
         const WheelSettings& wheel = driveSettings.wheels[i];
         const WheelKinematics& coefficients = kinematics[i];
         const double wheelSpeed = coefficients.forwardCoefficient * forwardVelocity + coefficients.leftCoefficient * leftVelocity + coefficients.rotationCoefficient * angularVelocity;
-        double direction = 0.0;
-
-        // checks wheel direction
-        if (wheelSpeed > 0.0) {
-            direction = 1.0;
-        } else if (wheelSpeed < 0.0) {
-            direction = -1.0;
-        }
 
         // estimates voltage changes and pushing force 
-        const double availableVoltage = motorVoltages[i] - wheel.kV * wheelSpeed - wheel.kS * direction;
+        const double frictionCompensation = evaluateWheelFriction(wheel, wheelSpeed).voltage;
+        const double availableVoltage = motorVoltages[i] - wheel.kV * wheelSpeed - frictionCompensation;
         const double motorForce = modelSettings.motorForcePerVolt[i] * availableVoltage;
         const double forceScale = motorForce * wheel.radius;
 

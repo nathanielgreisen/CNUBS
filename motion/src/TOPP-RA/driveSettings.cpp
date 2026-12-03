@@ -56,6 +56,17 @@ DriveSettings makeDriveSettings() {
     return settings;
 }
 
+// calculates the effect of wheel friction for one wheel 
+WheelFrictionResponse evaluateWheelFriction(const WheelSettings& wheel, double wheelSpeed) {
+    constexpr double transitionSpeed = 1.0; // wheel rad/s TODO: This is not tuned!
+    const double blend = std::tanh(wheelSpeed / transitionSpeed);
+
+    return {
+        wheel.kS * blend,                                    // how much voltage to compensate for
+        (wheel.kS / transitionSpeed) * (1.0 - blend * blend) // how quickly the voltage compensation changes as wheel speed changes
+    };
+}
+
 // checks validity of drive constraints
 bool areKinematicSettingsValid(const DriveSettings& settings) {
     for (const WheelSettings& wheel : settings.wheels) {

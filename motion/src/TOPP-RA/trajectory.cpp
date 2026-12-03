@@ -29,38 +29,12 @@ namespace {
         for (std::size_t i = 0; i < settings.wheels.size(); i++) {
             const WheelSettings& wheel = settings.wheels[i];
             const double c = coefficients.speedCoefficient[i];
-            const double cPrime = coefficients.speedCoefficientDerivative[i];
-
-            // convert parameter motion to wheel angular motion 
             const double wheelSpeed = c * parameterState.speed;
-            const double wheelAcceleration = c * parameterState.acceleration + cPrime * squaredParameterSpeed;
-
-            // determine the direction of friction compensation
-            constexpr double speedEpsilon = 1e-3;
-            constexpr double accelerationEpsilon = 1e-3;
-            constexpr double parameterSpeedEpsilon = 1e-6;
-            double direction = 0.0;
-
-            if (wheelSpeed > speedEpsilon) {
-                direction = 1.0;
-            } else if (wheelSpeed < -speedEpsilon) {
-                direction = -1.0;
-            } else {
-                const bool startingUp = parameterState.acceleration > 0.0;
-                const bool reversingMidPath = parameterState.speed > parameterSpeedEpsilon;
-
-                if (startingUp || reversingMidPath) {
-                    if (wheelAcceleration > accelerationEpsilon) {
-                        direction = 1.0;
-                    } else if (wheelAcceleration < -accelerationEpsilon) {
-                        direction = -1.0;
-                    }
-                }
-            }
 
             // estimate voltage needed for the planned wheel motion
             const double accelerationVoltage = voltageCoefficients.accelerationCoefficient[i] * parameterState.acceleration + voltageCoefficients.squaredSpeedCoefficient[i] * squaredParameterSpeed;
-            const double voltage = wheel.kS * direction + wheel.kV * wheelSpeed + accelerationVoltage;
+            const double frictionCompensation = evaluateWheelFriction(wheel, wheelSpeed).voltage;
+            const double voltage = wheel.kV * wheelSpeed + frictionCompensation + accelerationVoltage; 
 
             // check validity
             if (!std::isfinite(voltage)) {
