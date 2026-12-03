@@ -1,5 +1,6 @@
 #include "TVLQR.h"
 #include <Eigen/Cholesky>
+#include <cmath>
 
 // calculates the gain for how strongly each motor should respond the the different types of errors 
 std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel& model, const StateMatrix& nextCostToGo, const StateMatrix& stateCost, const VoltageCostMatrix& voltageCost) {
@@ -35,4 +36,36 @@ std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel&
     
     // returns the final 8x6 gain matrix
     return result;
+}
+
+// returns one complete 8x6 gain matrix per interval
+std::optional<std::vector<FeedbackGainMatrix>> calculateTVLQRGains(std::span<const TVLQRInterval> intervals, const TVLQRWeights& weights) {
+    std::vector<FeedbackGainMatrix> gains(intervals.size());
+    StateMatrix nextCostToGo = weights.endingError;
+
+    // loops backwards to find how error at one point effects the correction for the rest of the trajectory
+    for (std::size_t remaining = intervals.size(); remaining > 0; remaining--) {
+        const std::size_t i = remaining - 1;
+        const TVLQRInterval& interval = intervals[i];
+        const double dt = interval.durationSeconds;
+
+        // check validity
+        if (!std::isfinite(dt) || dt <= 0.0) {
+            return std::nullopt;
+        }
+
+        // determines how much the current interval effects the total cost
+        const StateMatrix stateCost = weights.stateError * dt;
+        const VoltageCostMatrix voltageCost = weights.voltageCorrection * dt;
+        const auto step = calculateRiccatiStep(interval.model, nextCostToGo, stateCost, voltageCost);
+
+        if (!step) {
+            return std::nullopt;
+        }
+
+        gains[i] = step->gain;
+        nextCostToGo = step->costToGo;
+    }
+
+    return gains;
 }
