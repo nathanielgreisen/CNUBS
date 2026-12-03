@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QSizePolicy, QWidget, QVBoxLayout, QLabel, QPushButton, QDoubleSpinBox, QToolButton
+from PySide6.QtWidgets import QFormLayout, QGroupBox, QHBoxLayout, QScrollArea, QSizePolicy, QWidget, QVBoxLayout, QLabel, QPushButton, QDoubleSpinBox, QToolButton,QComboBox
 from PySide6.QtCore import Qt
 
 class FlaggingTab(QWidget):
@@ -8,6 +8,23 @@ class FlaggingTab(QWidget):
         self.usedUValues = []
         self.scrollLayout = None
         self.createLayout()
+        self.flagTypes = ["Type 1", "Type 2", "Type 3"]
+        
+    def createFlagSettings(self):
+        flagBox = QGroupBox()
+        flagBox.setVisible(False)
+        flagSettingsLayout = QFormLayout()
+        flagBox.setLayout(flagSettingsLayout)
+        
+        flagComboBox = QComboBox()
+        flagComboBox.addItems(self.flagTypes)
+        
+        flagSettingsLayout.addRow(flagComboBox, QDoubleSpinBox())
+        
+        flagSettingsAddFlagButton = QPushButton("Add Flag")
+        flagSettingsLayout.addRow(flagSettingsAddFlagButton)
+        
+        return flagBox
         
     def createFlag(self, u_value):
         if u_value in self.usedUValues: # prevent multiple flags at the same u value
@@ -15,6 +32,7 @@ class FlaggingTab(QWidget):
         
         self.usedUValues.append(u_value)
         flag = QToolButton()
+        flag.setCheckable(True)
         flag.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         flagLayout = QHBoxLayout()
         flag.setLayout(flagLayout)
@@ -29,8 +47,12 @@ class FlaggingTab(QWidget):
         flagLayout.setContentsMargins(10, 6, 10, 6)
         flag.setMinimumHeight(flagLayout.sizeHint().height())
         
+        flagSettings = self.createFlagSettings()
+        flag.toggled.connect(flagSettings.setVisible)
+        
         if self.scrollLayout is not None: 
             self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, flag)
+            self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, flagSettings)
         
     def createLayout(self):
         layout = QVBoxLayout() # create main layout
