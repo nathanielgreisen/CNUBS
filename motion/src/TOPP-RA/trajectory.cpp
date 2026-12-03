@@ -270,8 +270,11 @@ namespace {
         int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // clear any previously prepared samples
         activeSamples.clear();
-        
+
         // check input validity
+        if (samplePeriodMs == 0) {
+            return PlanningError::InvalidSamplePeriod;
+        }
         if (!areKinematicSettingsValid(settings)) {
             return PlanningError::InvalidDriveSettings;
         }

@@ -1,9 +1,10 @@
 #include "pathConstraints.h"
+#include "TVLQR/robotModel.h"
 #include <algorithm>
 #include <cmath>
 
 // constraints for one u value
-static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& settings, const WheelPathCoefficients& coefficients, double pathSpeedEstimate) {
+static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const DrivePathVoltageCoefficients& voltageCoefficients, double pathSpeedEstimate) {
     constexpr double coefficientEpsilon = 1e-9;
     constexpr double minimumTangentFraction = 0.02;
     const bool useVoltageModel = pathSpeedEstimate >= 0.0;
@@ -19,6 +20,8 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
         const WheelSettings& wheel = settings.wheels[i];
         const double c = coefficients.speedCoefficient[i];
         const double cPrime = coefficients.speedCoefficientDerivative[i];
+        const double voltageA = voltageCoefficients.accelerationCoefficient[i];
+        const double voltageB = voltageCoefficients.squaredSpeedCoefficient[i];
         const double availableVoltage = planningVoltage - wheel.kS;
 
         // accounts if friction alone exceeds voltage limit
@@ -48,10 +51,10 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
             const double accelerationVoltage = availableVoltage * (1.0 - speedVoltageFraction);
             
             // upper acceleration-voltage limit
-            constraints.push_back({wheel.kA * c, wheel.kA * cPrime, accelerationVoltage});
+            constraints.push_back({voltageA, voltageB, accelerationVoltage});
 
             // lower acceleration-voltage limit
-            constraints.push_back({-wheel.kA * c, -wheel.kA * cPrime, accelerationVoltage});
+            constraints.push_back({-voltageA, -voltageB, accelerationVoltage});
         
             continue;
         }
@@ -88,7 +91,7 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
 }
 
 // constraints for each sampled u value along spline
-std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics, const PreparedSpline& spline, 
+std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics, const PreparedDriveDynamics& dynamics, const PreparedSpline& spline, 
     const HeadingSettings& headingSettings, int sampleCount, const std::vector<double>* pathSpeedEstimates) { 
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
@@ -98,6 +101,7 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
         const float u = static_cast<float>(i) / static_cast<float>(sampleCount - 1);
         const EvaluatedPathing sample = evaluatePathing(spline, u, headingSettings);
         const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
+        const DrivePathVoltageCoefficients voltageCoefficients = calculateDrivePathVoltageCoefficients(dynamics, sample);
 
         // using previous planned speed if available to edit the voltage split
         double speedEstimate = -1.0; // no estimate
@@ -105,7 +109,7 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
             speedEstimate = (*pathSpeedEstimates)[i];
         }
 
-        samples.push_back({u, calculatePathConstraints(settings, coefficients, speedEstimate)});
+        samples.push_back({u, calculatePathConstraints(settings, coefficients, voltageCoefficients, speedEstimate)});
     }
 
     return samples;
