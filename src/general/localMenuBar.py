@@ -144,7 +144,7 @@ def createTrajectoryMenuWindow(window):
     exportMenu.show()
     return exportMenu
 
-# Creates the button and coonects it to a url
+# Creates the button and connects it to a url
 def createActionWithLink(menuSection, name, url):
     action = menuSection.addAction(name)
     action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(url)))
