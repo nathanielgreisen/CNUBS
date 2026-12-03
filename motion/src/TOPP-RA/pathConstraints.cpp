@@ -37,18 +37,11 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
         // speed magnitude limit
         constraints.push_back({0.0, c * c, maximumSpeed * maximumSpeed});
 
-        // acceleration limits along the wheel's direction of travel (u' >= 0, so the wheel
-        // turns in the direction of sign(c)): maxAcceleration for speeding up,
-        // minAcceleration for slowing down, whichever way the wheel happens to spin
-        if (c > 0.0 || c < 0.0) {
-            const double sigma = (c > 0.0) ? 1.0 : -1.0;
-            constraints.push_back({sigma * c, sigma * cPrime, wheel.maxAcceleration});
-            constraints.push_back({-sigma * c, -sigma * cPrime, -wheel.minAcceleration});
-        } else {
-            const double limit = std::min(static_cast<double>(wheel.maxAcceleration), -static_cast<double>(wheel.minAcceleration));
-            constraints.push_back({c, cPrime, limit});
-            constraints.push_back({-c, -cPrime, limit});
-        }
+        // upper acceleration limit
+        constraints.push_back({c, cPrime, wheel.maxAcceleration});
+
+        // lower acceleration limit
+        constraints.push_back({-c, -cPrime, -wheel.minAcceleration});
 
         // acceleration-voltage limits when there is no previous speed estimate 
         if (!useVoltageModel) {

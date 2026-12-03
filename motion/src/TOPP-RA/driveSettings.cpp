@@ -1,5 +1,4 @@
 #include "driveSettings.h"
-#include <algorithm>
 #include <cmath>
 
 DriveSettings makeDriveSettings() {
@@ -7,7 +6,7 @@ DriveSettings makeDriveSettings() {
     // TODO: Tune performance limits and feedforward
     // universal drive constraints
     settings.maximumVoltage = 11.0; // volts
-    constexpr float maxWheelSpeed = 600.0f * 2.0f * pi / 60.0f; // blue vex motors 
+    constexpr float maxWheelSpeed = 600.0f * 2.0f * pi / 60.0f; // blue vex motors
 
     // Measured wheel geometry in millimeters; +X = forward, +Y = right.
     constexpr Point frontRight{143.825f, 136.525f};
@@ -49,30 +48,16 @@ DriveSettings makeDriveSettings() {
     // calculate wheel feedforward values
     for (WheelSettings& wheel : settings.wheels) {
         wheel.kS = 2.42; // TODO: voltage needed to overcome wheel friction (check that implimentation also works for this)
-        // wheel.kV = 0.171; //volts per wheel rad/s, between clean fits (~0.12) and (12 - kS) / free speed (~0.145) 
         wheel.kV = settings.maximumVoltage / maxWheelSpeed;
         wheel.kA = 0.059; // TODO: This is theroetical and needs to be physically measured
     }
-
-    // Smoothing window and jerk limit from the robot's wobble frequency (ct_analyze.py prints it
-    // as WOBBLE from the field test suite). A moving average one wobble period long cancels that
-    // wobble, and the jerk limit is the largest acceleration change spread over the window.
-    // 4.0 Hz reproduces the previous hand-picked 250 ms / 600 rad/s^3 until it is measured.
-    constexpr double wobbleHz = 4.0; // TODO: measure per robot configuration (lift down / lift up)
-    constexpr double minimumWindowMs = 150.0; // keep the average spanning several planner nodes
-    settings.smoothingWindowMs = std::max(minimumWindowMs, 1000.0 / wobbleHz);
-    for (WheelSettings& wheel : settings.wheels) {
-        wheel.maxJerk = (wheel.maxAcceleration - wheel.minAcceleration) / (settings.smoothingWindowMs / 1000.0);
-    }
-
+    
     return settings;
 }
 
 // checks validity of drive constraints
 bool areKinematicSettingsValid(const DriveSettings& settings) {
-    if (!std::isfinite(settings.smoothingWindowMs) || settings.smoothingWindowMs <= 0) return false;
     for (const WheelSettings& wheel : settings.wheels) {
-        if (!std::isfinite(wheel.maxJerk) || wheel.maxJerk <= 0) return false;
         // check nonfinite values
         if (!std::isfinite(wheel.position.x) || !std::isfinite(wheel.position.y) || !std::isfinite(wheel.rollingAngle) || !std::isfinite(wheel.radius) ||
             !std::isfinite(wheel.maxSpeed) || !std::isfinite(wheel.maxAcceleration) || !std::isfinite(wheel.minAcceleration)) {
@@ -160,15 +145,6 @@ WheelPathCoefficients calculateWheelPathCoefficients(const std::array<WheelKinem
 
     result.speedCoefficient = calculateWheelSpeeds(kinematics, forward, left, headingDerivatives.first);
     result.speedCoefficientDerivative = calculateWheelSpeeds(kinematics, forwardDerivative, leftDerivative, headingDerivatives.second);
-    const Point& third = sample.thirdDerivative;
-    const float rotatedSecondForward = cosHeading*second.x + sinHeading*second.y;
-    const float rotatedSecondLeft = -sinHeading*second.x + cosHeading*second.y;
-    const float headingSpeed = headingDerivatives.first;
-    const float forwardSecond = cosHeading*third.x + sinHeading*third.y
-        + 2*headingSpeed*rotatedSecondLeft + headingDerivatives.second*left - headingSpeed*headingSpeed*forward;
-    const float leftSecond = -sinHeading*third.x + cosHeading*third.y
-        - 2*headingSpeed*rotatedSecondForward - headingDerivatives.second*forward - headingSpeed*headingSpeed*left;
-    result.speedCoefficientSecondDerivative = calculateWheelSpeeds(kinematics, forwardSecond, leftSecond, headingDerivatives.third);
 
     return result;      
 }

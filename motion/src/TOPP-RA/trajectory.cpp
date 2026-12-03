@@ -1,7 +1,6 @@
 #include "trajectory.h"
 #include "timeParameterization.h"
 #include "passes.h"
-#include "smoothTiming.h"
 #include <cmath>
 #include <optional>
 #include <vector>
@@ -26,13 +25,6 @@ namespace {
         const double squaredParameterSpeed = parameterState.speed * parameterState.speed;
         std::array<double, 8> voltages{};
 
-        // largest wheel speed coefficient right now, to tell a single wheel reversing
-        // (its own coefficient near zero) from the whole robot starting or stopping
-        double largestCoefficient = 0.0;
-        for (std::size_t i = 0; i < settings.wheels.size(); i++) {
-            largestCoefficient = std::max(largestCoefficient, std::abs(static_cast<double>(coefficients.speedCoefficient[i])));
-        }
-
         for (std::size_t i = 0; i < settings.wheels.size(); i++) {
             const WheelSettings& wheel = settings.wheels[i];
             const double c = coefficients.speedCoefficient[i];
@@ -54,8 +46,7 @@ namespace {
                 direction = -1.0;
             } else {
                 const bool startingUp = parameterState.acceleration > 0.0;
-                const bool wheelCrossingZero = std::abs(c) < 0.05 * largestCoefficient;
-                const bool reversingMidPath = wheelCrossingZero && parameterState.speed > parameterSpeedEpsilon;
+                const bool reversingMidPath = parameterState.speed > parameterSpeedEpsilon;
 
                 if (startingUp || reversingMidPath) {
                     if (wheelAcceleration > accelerationEpsilon) {
@@ -87,7 +78,6 @@ namespace {
     TrajectoryTableResult buildTrajectoryTable(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
         const double durationMs = timeLaw.duration();
-        if (samplePeriodMs == 0) return PlanningError::InvalidSamplePeriod;
 
         // check the duration fits with the exported integer type
         if (durationMs > std::numeric_limits<std::uint32_t>::max()) {
@@ -280,7 +270,6 @@ namespace {
         int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // clear any previously prepared samples
         activeSamples.clear();
-        if (samplePeriodMs == 0) return PlanningError::InvalidSamplePeriod;
         
         // check input validity
         if (!areKinematicSettingsValid(settings)) {
@@ -304,9 +293,7 @@ namespace {
             return *error;
         }
 
-        auto smooth = createSmoothTimeLaw(spline,headingSettings,settings,std::get<ParameterTimeLaw>(plan),samplePeriodMs);
-        if (!smooth) return PlanningError::SmoothTimingFailed;
-        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *smooth, samplePeriodMs);
+        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, std::get<ParameterTimeLaw>(plan), samplePeriodMs);
         
         // return error type from the built table is applicable 
         if (const auto* error = std::get_if<PlanningError>(&table)) {
