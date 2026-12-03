@@ -141,7 +141,7 @@ class ExportTrajectoryMenu:
         return None
     
     def refreshResult(self):
-        # ERROR CHECKING, none of this should ever happen but idk man people love to break sstuff
+        # ERROR CHECKING, none of this should ever happen but idk man people love to break stuff
         if self.resultText is None or self.resultBox is None:
             return
         if self.trajectoryNameInput is None:
