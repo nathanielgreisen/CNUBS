@@ -19,4 +19,5 @@ struct PreparedLinearization {
 };
 
 PreparedLinearization prepareLinearization(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const PreparedDriveDynamics& dynamics);
-ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const PreparedDriveDynamics& dynamics, const PreparedLinearization& prepared);
+ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, 
+    const PreparedDriveDynamics& dynamics, const PreparedLinearization& prepared);
