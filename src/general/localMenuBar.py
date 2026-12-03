@@ -46,14 +46,14 @@ from general.ExportTrajectoryMenu import ExportTrajectoryMenu
 from general import globals
 from motion import setActivePath
 
-def initMenuBar(layout, field_image):
+def initMenuBar(layout):
     menuBar = QMenuBar(layout.parentWidget())
     layout.setMenuBar(menuBar)
     window = layout.parentWidget()
     
     initFileMenu(menuBar)
     initEditMenu(menuBar)
-    initViewMenu(menuBar, field_image)
+    initViewMenu(menuBar)
     initTrajectoryMenu(menuBar, window)
     initHelpMenu(menuBar)
 
@@ -77,14 +77,14 @@ def initEditMenu(menuBar):
     undoAction = editMenu.addAction("Undo")
     redoAction = editMenu.addAction("Redo")
     
-def initViewMenu(menuBar, field_image):
+def initViewMenu(menuBar):
     viewMenu = menuBar.addMenu("View")
     zoomInAction = viewMenu.addAction("Zoom In")
     zoomOutAction = viewMenu.addAction("Zoom Out")
     fitToWindowAction = viewMenu.addAction("Fit to Window")
     viewMenu.addSeparator()  # divider
     showHideRobotFootprintAction = viewMenu.addAction("Show/Hide Robot Footprint")
-    createSnappingGrid(viewMenu, field_image) # creates the snapping grid menu item
+    createSnappingGrid(viewMenu) # creates the snapping grid menu item
     viewMenu.addSeparator()  # divider
 
 def initTrajectoryMenu(menuBar, window):
@@ -132,10 +132,10 @@ def initHelpMenu(menuBar):
     createActionWithLink(helpMenu, "Documentation", "https://github.com/nathanielgreisen/CNUBS/blob/prod/README.md")
     createActionWithLink(helpMenu, "View GitHub", "https://github.com/nathanielgreisen/CNUBS")
     
-def createSnappingGrid(viewMenu, field_image):
+def createSnappingGrid(viewMenu):
     showHideSnappingGridAction = viewMenu.addAction("Visualize Snapping Grid")
     showHideSnappingGridAction.setCheckable(True)
-    showHideSnappingGridAction.toggled.connect(field_image.setSnappingGridVisible)
+    showHideSnappingGridAction.toggled.connect(globals.get_field_image().setSnappingGridVisible)
 
 def createTrajectoryMenuWindow(window):
     exportMenu = ExportTrajectoryMenu(window)

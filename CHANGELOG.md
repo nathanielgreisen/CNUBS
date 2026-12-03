@@ -2,6 +2,9 @@
 
 ## 1.2.0
 
+- Added FieldImage to globals.py
+    - This improves codebase cleanliness by instead of forcing the original fieldImage variable to be passed around between every file, there is just a single, main reference in globals.py. 
+
 ## 1.1.1
 
 - Changed C++ SD Card option to Binary SD Card in the export menu

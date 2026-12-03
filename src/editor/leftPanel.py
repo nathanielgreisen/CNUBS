@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 import general.globals as globals
 
 # initialize the left panel
-def initLeftPanel(field_image):
+def initLeftPanel():
     leftPanel = QWidget()
     leftLayout = QVBoxLayout(leftPanel)
     leftLayout.setContentsMargins(0, 0, 9, 0)
@@ -12,8 +12,8 @@ def initLeftPanel(field_image):
     tabs = QTabWidget()
     
     # Init the tabs
-    pathingTab = path.initPathingTab(field_image) # index 0 i think
-    flaggingTab = flag.initFlaggingTab(field_image) # index 1
+    pathingTab = path.initPathingTab() # index 0 i think
+    flaggingTab = flag.initFlaggingTab() # index 1
         
     # add the tabs
     tabs.addTab(pathingTab, "Pathing")
@@ -31,4 +31,5 @@ def updateTab(tabs: QTabWidget):
     tabIndex = tabs.currentIndex()
     tabTitle = tabs.tabText(tabIndex)
     globals.currentViewMode = tabTitle
+    globals.get_field_image().update()
     
