@@ -64,10 +64,10 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
 
         if (absC < coefficientEpsilon) {
             // upper acceleration-voltage limit
-            constraints.push_back({wheel.kA * c, wheel.kA * cPrime, availableVoltage});
+            constraints.push_back({voltageA, voltageB, availableVoltage});
            
             // lower acceleration-voltage limit
-            constraints.push_back({-wheel.kA * c, -wheel.kA * cPrime, availableVoltage});
+            constraints.push_back({-voltageA, -voltageB, availableVoltage});
 
             continue;
         }
@@ -78,10 +78,10 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
         const double s0 = std::clamp(pathSpeedEstimate, minimumTangentFraction * maxPathSpeed, maxPathSpeed);
 
         // driving constraint
-        constraints.push_back({wheel.kA * absC, wheel.kA * sigma * cPrime + wheel.kV * absC / (2.0 * s0), availableVoltage - wheel.kV * absC * s0 / 2.0});
+        constraints.push_back({sigma * voltageA, sigma * voltageB + wheel.kV * absC / (2.0 * s0), availableVoltage - wheel.kV * absC * s0 / 2.0});
 
         // braking contraint
-        constraints.push_back({-wheel.kA * absC, -wheel.kA * sigma * cPrime - wheel.kV * absC / maxPathSpeed, planningVoltage});
+        constraints.push_back({-sigma * voltageA, -sigma * voltageB - wheel.kV * absC / maxPathSpeed, planningVoltage});    
     }
 
     // squared parameter speed cannot be negative

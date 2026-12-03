@@ -1,5 +1,6 @@
 #include "trajectory.h"
 #include "timeParameterization.h"
+#include "TVLQR/robotModel.h"
 #include "passes.h"
 #include <cmath>
 #include <optional>
@@ -21,7 +22,7 @@ namespace {
     std::optional<ActivePath> activePath;
 
     // returns an array of all 8 motor voltages at one instant
-    std::variant<std::array<double, 8>, PlanningError> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const ParameterState& parameterState) {
+    std::variant<std::array<double, 8>, PlanningError> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const DrivePathVoltageCoefficients& voltageCoefficients, const ParameterState& parameterState) {
         const double squaredParameterSpeed = parameterState.speed * parameterState.speed;
         std::array<double, 8> voltages{};
 
@@ -58,7 +59,8 @@ namespace {
             }
 
             // estimate voltage needed for the planned wheel motion
-            const double voltage = wheel.kS * direction + wheel.kV * wheelSpeed + wheel.kA * wheelAcceleration;
+            const double accelerationVoltage = voltageCoefficients.accelerationCoefficient[i] * parameterState.acceleration + voltageCoefficients.squaredSpeedCoefficient[i] * squaredParameterSpeed;
+            const double voltage = wheel.kS * direction + wheel.kV * wheelSpeed + accelerationVoltage;
 
             // check validity
             if (!std::isfinite(voltage)) {
@@ -76,7 +78,7 @@ namespace {
 
     // returns a complete trajectory at the requested sampling period
     TrajectoryTableResult buildTrajectoryTable(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
+        const PreparedDriveDynamics& dynamics, const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
         const double durationMs = timeLaw.duration();
 
         // check the duration fits with the exported integer type
@@ -101,7 +103,8 @@ namespace {
             const EvaluatedPathing sample = evaluatePathing(spline, static_cast<float>(parameterState->u), headingSettings);
 
             const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
-            const auto voltages = calculateVoltages(settings, coefficients, *parameterState);
+            const DrivePathVoltageCoefficients voltageCoefficients = calculateDrivePathVoltageCoefficients(dynamics, sample);
+            const auto voltages = calculateVoltages(settings, coefficients, voltageCoefficients, *parameterState);
 
             if (const auto* error = std::get_if<PlanningError>(&voltages)) {
                 return *error;
@@ -170,10 +173,10 @@ namespace {
 
     // runs TOPP-RA and the calcuated time law
     PlanPassResult planPass(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
+        const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
         // wheel constraints along the spline
-        auto constraintSamples = samplePathConstraints(settings, kinematics, spline, headingSettings, constraintSampleCount, pathSpeedEstimates);
-
+        auto constraintSamples = samplePathConstraints(settings, kinematics, dynamics, spline, headingSettings, constraintSampleCount, pathSpeedEstimates);
+        
         // stores constraints for each segment
         std::vector<std::vector<LinearPathConstraint>> segmentConstraints;
         segmentConstraints.reserve(constraintSamples.size() - 1);
@@ -210,12 +213,12 @@ namespace {
 
     // helper method that determines when to run TOPP-RA for improving timing 
     TimeLawResult planTimeLaw(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
+        const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         constexpr int maximumRefinements = 8;
         constexpr double convergenceFraction = 0.002;
 
         // runs the first complete planning round 
-        auto firstPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, nullptr);
+        auto firstPass = planPass(spline, headingSettings, settings, kinematics, dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, nullptr);
 
         // check first pass errors
         if (const auto* error = std::get_if<PlanningError>(&firstPass)) {
@@ -235,7 +238,7 @@ namespace {
             }
 
             // runs next pass based on the updated speed estimates 
-            auto nextPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
+            auto nextPass = planPass(spline, headingSettings, settings, kinematics, dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
 
             // check next pass errors
             if (std::holds_alternative<PlanningError>(nextPass)) {
@@ -289,14 +292,22 @@ namespace {
         }
 
         const auto kinematics = prepareDriveKinematics(settings);
-        const auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
+        const RobotModelSettings modelSettings{};
+        const auto dynamics = prepareDriveDynamics(settings, kinematics, modelSettings);
+
+        // check dynamics validity
+        if (!dynamics) {
+            return PlanningError::DriveDynamicsPreparationFailed;
+        }
+
+        const auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, *dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
 
         // return error type is applicable
         if (const auto* error = std::get_if<PlanningError>(&plan)) {
             return *error;
         }
 
-        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, std::get<ParameterTimeLaw>(plan), samplePeriodMs);
+        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *dynamics, std::get<ParameterTimeLaw>(plan), samplePeriodMs);
         
         // return error type from the built table is applicable 
         if (const auto* error = std::get_if<PlanningError>(&table)) {

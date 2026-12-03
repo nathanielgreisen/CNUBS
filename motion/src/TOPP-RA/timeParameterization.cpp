@@ -101,6 +101,10 @@ std::optional<ParameterState> ParameterTimeLaw::evaluate(double timeMs) const {
 
         state.u = parameters.back();
         state.speed = std::sqrt(endingSquaredSpeed);
+
+        if (endingSquaredSpeed == 0.0) {
+            state.acceleration = 0.0;
+        }
     }
 
     // check validity
