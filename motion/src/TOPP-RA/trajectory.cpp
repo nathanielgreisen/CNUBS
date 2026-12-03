@@ -171,7 +171,7 @@ namespace {
     };
     using PlanPassResult = std::variant<PlanPass, PlanningError>;
 
-    // runs TOPP-RA and the calcuated time law
+    // runs TOPP-RA and the calculated time law
     PlanPassResult planPass(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
         // wheel constraints along the spline
@@ -225,7 +225,7 @@ namespace {
             return *error;
         }
 
-        // stores the best run (beings with the firstPass until another round is found that is better)
+        // stores the best run (begins with the firstPass until another round is found that is better)
         PlanPass best = std::move(std::get<PlanPass>(firstPass));
 
         // runs up to eight attempts to improve the current best plan
@@ -245,7 +245,7 @@ namespace {
                 break;
             }
 
-            // accesses new plan and saves both plans durations for comparision 
+            // accesses new plan and saves both plans durations for comparison 
             PlanPass& candidate = std::get<PlanPass>(nextPass);
             const double previousDuration = best.timeLaw.duration();
             const double candidateDuration = candidate.timeLaw.duration();

@@ -14,7 +14,7 @@ struct RobotAcceleration {
 // TODO: replace these provisional values with measured robot parameters
 struct RobotModelSettings {
     double massKg = 10.0; // kilograms
-    double rotationalInertiaKgMm2 = 100000.0; // killograms · millimeters²
+    double rotationalInertiaKgMm2 = 100000.0; // kilograms · millimeters²
 
     // Force per volt, in kg·mm/(s²·V), for each motor.
     std::array<double, 8> motorForcePerVolt{

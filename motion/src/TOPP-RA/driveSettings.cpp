@@ -45,11 +45,12 @@ DriveSettings makeDriveSettings() {
         {backLeft, -diagonal, radius, maxWheelSpeed, 60.0f, -90.0f}
     }};
 
+    // TODO: kA might not be used anymore --- this needs to be checked
     // calculate wheel feedforward values
     for (WheelSettings& wheel : settings.wheels) {
-        wheel.kS = 2.42; // TODO: voltage needed to overcome wheel friction (check that implimentation also works for this)
+        wheel.kS = 2.42; // TODO: voltage needed to overcome wheel friction (check that implementation also works for this)
         wheel.kV = settings.maximumVoltage / maxWheelSpeed;
-        wheel.kA = 0.059; // TODO: This is theroetical and needs to be physically measured
+        wheel.kA = 0.059; // TODO: This is theoretical and needs to be physically measured
     }
     
     return settings;

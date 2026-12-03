@@ -3,7 +3,7 @@
 
 // calculates matrix to predict error at the next timestamp
 DiscreteLinearModel discretizeRobotModel(const ContinuousLinearModel& continuous, double intervalSeconds) {
-    // creates temporary table that combiens the robot state and the three acceleration inputs
+    // creates temporary table that combines the robot state and the three acceleration inputs
     Eigen::Matrix<double, 9, 9> augmented = Eigen::Matrix<double, 9, 9>::Zero();
 
     // copies the state relationship and connects the three acceleration inputs

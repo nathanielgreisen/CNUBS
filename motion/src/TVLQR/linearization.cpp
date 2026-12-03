@@ -18,7 +18,7 @@ PreparedLinearization prepareLinearization(const DriveSettings& driveSettings, c
     return result;
 }
 
-// TODO: impliment to account for friction
+// TODO: implement to account for friction
 
 // predicts how robot state and motor voltage varieties change the robot's planned motion
 ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const PreparedDriveDynamics& dynamics, const PreparedLinearization& prepared) {
@@ -27,7 +27,7 @@ ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, con
     const double cosHeading = std::cos(heading);
     const double sinHeading = std::sin(heading);
 
-    // builds table that converts robot-centric values into field-centrix values
+    // builds table that converts robot-centric values into field-centric values
     Eigen::Matrix3d bodyToField;
     bodyToField << 
         cosHeading, -sinHeading, 0.0,
@@ -37,7 +37,7 @@ ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, con
     // creates column of voltages 
     const Eigen::Vector3d fieldVelocity{state[3], state[4], state[5]};
 
-    // translates field-centric velocities into robot-centric volocities 
+    // translates field-centric velocities into robot-centric velocities 
     const Eigen::Vector3d bodyVelocity = bodyToField.transpose() * fieldVelocity;
 
     // the relationship between velocity and how quickly position changes is always 1:1
@@ -48,10 +48,10 @@ ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, con
     // describes how each motor's voltage affects field-centric acceleration
     result.B.block<3, 8>(3, 0) = bodyToField * dynamics.accelerationFromVoltage;
 
-    // describes how velcoty changes affect acceleration (while voltage stays constant)
+    // describes how velocity changes affect acceleration (while voltage stays constant)
     result.A.block<3, 3>(3, 3) = bodyToField * prepared.bodyVelocityResponse * bodyToField.transpose();
 
-    // calcuates the predicted acceleration in all three robot directions
+    // calculates the predicted acceleration in all three robot directions
     Eigen::Vector3d bodyAcceleration = prepared.bodyVelocityResponse * bodyVelocity;
 
     for (std::size_t i = 0; i < motorVoltages.size(); i++) {
@@ -59,11 +59,11 @@ ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, con
     }
 
     const Eigen::Vector3d velocityHeadingDerivative{
-        bodyVelocity[1],  // change in forward vecloty
+        bodyVelocity[1],  // change in forward velocity
         -bodyVelocity[0], // change in left velocity
         0.0};             // angular velocity does not change
 
-    // calcuates how acceleration changes based on heading change
+    // calculates how acceleration changes based on heading change
     Eigen::Vector3d headingResponse = prepared.bodyVelocityResponse * velocityHeadingDerivative;
 
     headingResponse[0] -= bodyAcceleration[1];

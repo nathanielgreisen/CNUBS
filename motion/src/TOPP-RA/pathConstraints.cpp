@@ -72,7 +72,7 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
             continue;
         }
 
-        // driving and breaking voltage constraints
+        // driving and braking voltage constraints
         const double sigma = (c > 0.0) ? 1.0 : -1.0;
         const double maxPathSpeed = maximumSpeed / absC;
         const double s0 = std::clamp(pathSpeedEstimate, minimumTangentFraction * maxPathSpeed, maxPathSpeed);
@@ -80,7 +80,7 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
         // driving constraint
         constraints.push_back({sigma * voltageA, sigma * voltageB + wheel.kV * absC / (2.0 * s0), availableVoltage - wheel.kV * absC * s0 / 2.0});
 
-        // braking contraint
+        // braking constraint
         constraints.push_back({-sigma * voltageA, -sigma * voltageB - wheel.kV * absC / maxPathSpeed, planningVoltage});    
     }
 

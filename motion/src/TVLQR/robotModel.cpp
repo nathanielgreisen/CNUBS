@@ -41,7 +41,7 @@ DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const Prepare
     const double cosHeading = std::cos(path.heading);
     const double sinHeading = std::sin(path.heading);
 
-    // calcuate the path derivatives
+    // calculate the path derivatives
     const Eigen::Vector3d first {
         cosHeading * path.firstDerivative.x + sinHeading * path.firstDerivative.y,
         -sinHeading * path.firstDerivative.x + cosHeading * path.firstDerivative.y,
@@ -59,13 +59,13 @@ DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const Prepare
 
     DrivePathVoltageCoefficients result;
 
-    // copies calcuated coefficients into DrivePathVoltageCoefficients struct
+    // copies calculated coefficients into DrivePathVoltageCoefficients struct
     for (std::size_t i = 0; i < result.accelerationCoefficient.size(); i++) {
         result.accelerationCoefficient[i] = accelerationVoltages[i];
         result.squaredSpeedCoefficient[i] = squaredSpeedVoltages[i];
     }
 
-    // returns DrivePathVoltageCoefficients struct with calcuated coefficients 
+    // returns DrivePathVoltageCoefficients struct with calculated coefficients 
     return result;
 }
 
