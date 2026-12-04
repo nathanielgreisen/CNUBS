@@ -1,6 +1,7 @@
 #include "trajectory.h"
 #include "timeParameterization.h"
 #include "TVLQR/robotModel.h"
+#include "TVLQR/TVLQR.h"
 #include "passes.h"
 #include <cmath>
 #include <optional>
@@ -281,14 +282,53 @@ namespace {
             return *error;
         }
 
-        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *dynamics, std::get<ParameterTimeLaw>(plan), samplePeriodMs);
+        const auto& timeLaw = std::get<ParameterTimeLaw>(plan);
+        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *dynamics, timeLaw, samplePeriodMs);
         
         // return error type from the built table is applicable 
         if (const auto* error = std::get_if<PlanningError>(&table)) {
             return *error;
         }
         
-        activeSamples = std::move(std::get<std::vector<TrajectoryReferenceSample>>(table));
+        auto& samples = std::get<std::vector<TrajectoryReferenceSample>>(table);
+        const auto prepared = prepareLinearization(settings, kinematics, *dynamics);
+        std::vector<TVLQRInterval> intervals;
+        intervals.reserve(samples.size() - 1);
+
+        // builds the TVLQR model for TOPP-RA's interval
+        for (std::size_t i = 0; i + 1 < samples.size(); i++) {
+            const auto& sample = samples[i];
+            const double endTimeMs = (i + 2 == samples.size()) ? timeLaw.duration() : static_cast<double>(samples[i + 1].time_ms);
+            const double dt = (endTimeMs - sample.time_ms) / 1000.0;
+
+            // check TVLQR validity
+            if (!std::isfinite(dt) || dt <= 0.0) {
+                return PlanningError::TVLQRPreparationFailed;
+            }
+
+            const auto continuous = linearizeRobotModel(sample.nominal_state, sample.nominal_voltage, settings, kinematics, *dynamics, prepared);
+            intervals.push_back({discretizeRobotModel(continuous, dt), dt});
+        }
+
+        const auto gains = calculateTVLQRGains(intervals, TVLQRWeights{});
+        
+        // check that TVLQR gains exist
+        if (!gains) {
+            return PlanningError::TVLQRGainsDoNotExist;
+        }
+
+        // places the TVLQR gain matrix into the TOPP-RA samples to be returned to the frontend
+        for (std::size_t i = 0; i <gains->size(); i++) {
+            auto& gain = samples[i].feedbackGain.emplace();
+
+            for (int motor = 0; motor < 8; motor++) {
+                for (int state = 0; state < 6; state++) {
+                    gain[motor][state] = (*gains)[i](motor, state);
+                }
+            }
+        }
+        
+        activeSamples = std::move(samples);
         return activeSamples.size();
     }
 } // namespace

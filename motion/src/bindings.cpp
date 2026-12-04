@@ -74,7 +74,8 @@ PYBIND11_MODULE(motion, m) {
     py::class_<TrajectoryReferenceSample>(m, "TrajectoryReferenceSample")
        .def_readonly("time_ms", &TrajectoryReferenceSample::time_ms)
        .def_readonly("nominal_state", &TrajectoryReferenceSample::nominal_state)
-       .def_readonly("nominal_voltage", &TrajectoryReferenceSample::nominal_voltage);
+       .def_readonly("nominal_voltage", &TrajectoryReferenceSample::nominal_voltage)
+       .def_readonly("feedback_gain", &TrajectoryReferenceSample::feedbackGain);
 
     m.def("prepareSamples", [](std::uint32_t samplePeriodMs) {
         const auto result = prepareSamples(samplePeriodMs);

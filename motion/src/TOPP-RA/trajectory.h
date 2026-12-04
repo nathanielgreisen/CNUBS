@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <cstddef>
+#include <optional>
 
 struct TrajectoryReferenceSample {
     std::uint32_t time_ms; // milliseconds
@@ -12,6 +13,8 @@ struct TrajectoryReferenceSample {
     std::array<float, 6> nominal_state; // mm, mm, rad, mm/s, mm/s, rad/s
 
     std::array<float, 8> nominal_voltage; // volts
+
+    std::optional<std::array<std::array<double, 6>, 8>> feedbackGain;    
 };
 
 // error types
@@ -29,7 +32,9 @@ enum class PlanningError {
     TimestampCalculationFailed,
     NoActivePath,
     InvalidSamplePeriod,
-    DriveDynamicsPreparationFailed
+    DriveDynamicsPreparationFailed,
+    TVLQRPreparationFailed,
+    TVLQRGainsDoNotExist
 };
 using PrepareSamplesResult = std::variant<std::size_t, PlanningError>;
 
