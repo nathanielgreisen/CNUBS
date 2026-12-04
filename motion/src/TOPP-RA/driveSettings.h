@@ -9,8 +9,8 @@ struct WheelSettings {
     float rollingAngle;     // radians from forward, positive toward robot right
     float radius;           // millimeters
     float maxSpeed;         // wheel radians per second
-    float maxAcceleration;  // positive bound, wheel radians per second²
-    float minAcceleration;  // negative bound, wheel radians per second²
+    float maxAcceleration;  // non-negative ramp-up limit, wheel rad/s²
+    float minAcceleration;  // non-positive braking limit, wheel rad/s²
 
     // feedforward coefficients based on wheel angular motion
     double kS = 0.0;        // volts

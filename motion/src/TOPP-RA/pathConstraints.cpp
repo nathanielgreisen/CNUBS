@@ -4,7 +4,8 @@
 #include <cmath>
 
 // constraints for one u value
-static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const DrivePathVoltageCoefficients& voltageCoefficients, double pathSpeedEstimate) {
+static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const DrivePathVoltageCoefficients& voltageCoefficients, 
+    double pathSpeedEstimate, const WheelPathCoefficients* previousCoefficients = nullptr, const WheelPathCoefficients* nextCoefficients = nullptr) {
     constexpr double coefficientEpsilon = 1e-9;
     constexpr double minimumTangentFraction = 0.02;
     const bool useVoltageModel = pathSpeedEstimate >= 0.0;
@@ -40,11 +41,30 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
         // speed magnitude limit
         constraints.push_back({0.0, c * c, maximumSpeed * maximumSpeed});
 
-        // upper acceleration limit
-        constraints.push_back({c, cPrime, wheel.maxAcceleration});
+        // determines wheel direction change between two samples
+        const auto reversesDirection = [&](const WheelPathCoefficients* neighbor) {
+            if (neighbor == nullptr) {
+                return false;
+            }
 
-        // lower acceleration limit
-        constraints.push_back({-c, -cPrime, -wheel.minAcceleration});
+            const double neighborC = neighbor->speedCoefficient[i];
+            return (c > 0.0 && neighborC < 0.0) || (c < 0.0 && neighborC > 0.0);
+        };
+
+        // determine acceleration direction
+        if (c != 0.0 && !reversesDirection(previousCoefficients) && !reversesDirection(nextCoefficients)) {
+            const double direction = (c > 0.0) ? 1.0 : -1.0;
+
+            // upper acceleration limit
+            constraints.push_back({direction * c, direction * cPrime, wheel.maxAcceleration});
+
+            // lower acceleration limit
+            constraints.push_back({-direction * c, -direction * cPrime, -wheel.minAcceleration});
+        } else {
+            const double limit = std::min(static_cast<double>(wheel.maxAcceleration), -static_cast<double>(wheel.minAcceleration));
+            constraints.push_back({c, cPrime, limit}); // upper 
+            constraints.push_back({-c, -cPrime, limit}); // lower
+        }
 
         // acceleration-voltage limits when there is no previous speed estimate 
         if (!useVoltageModel) {
@@ -95,13 +115,26 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
     const HeadingSettings& headingSettings, int sampleCount, const std::vector<double>* pathSpeedEstimates) { 
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
+    std::vector<WheelPathCoefficients> wheelCoefficients;
+    std::vector<DrivePathVoltageCoefficients> driveVoltageCoefficients;
+    wheelCoefficients.reserve(sampleCount);
+    driveVoltageCoefficients.reserve(sampleCount);
 
     // assume sampleCount >= 2
     for (int i = 0; i < sampleCount; i++) {
         const float u = static_cast<float>(i) / static_cast<float>(sampleCount - 1);
         const EvaluatedPathing sample = evaluatePathing(spline, u, headingSettings);
-        const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
-        const DrivePathVoltageCoefficients voltageCoefficients = calculateDrivePathVoltageCoefficients(dynamics, sample);
+        
+        // calculates and stores coefficients
+        wheelCoefficients.push_back(calculateWheelPathCoefficients(kinematics, sample));
+        driveVoltageCoefficients.push_back(calculateDrivePathVoltageCoefficients(dynamics, sample));
+    }
+
+    // builds constraints 
+    for(int i = 0; i < sampleCount; i++) {
+        const float u = static_cast<float>(i) / static_cast<float>(sampleCount - 1);
+        const auto* previous = (i > 0) ? &wheelCoefficients[i - 1] : nullptr;
+        const auto* next = (i + 1 < sampleCount) ? &wheelCoefficients[i + 1] : nullptr;
 
         // using previous planned speed if available to edit the voltage split
         double speedEstimate = -1.0; // no estimate
@@ -109,7 +142,7 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
             speedEstimate = (*pathSpeedEstimates)[i];
         }
 
-        samples.push_back({u, calculatePathConstraints(settings, coefficients, voltageCoefficients, speedEstimate)});
+        samples.push_back({u, calculatePathConstraints(settings, wheelCoefficients[i], driveVoltageCoefficients[i], speedEstimate, previous, next)});
     }
 
     return samples;
