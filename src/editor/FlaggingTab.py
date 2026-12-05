@@ -7,15 +7,14 @@ class FlaggingTab(QWidget):
         super().__init__(parent)
         self.scrollLayout = None
         self.createLayout()
-        self.flagTypes = ["Type 1", "Type 2", "Type 3"]
         
     def createFlag(self, uDict, type):
+        flagLabel = self.findChild(QLabel, f"flagLabel_{uDict}")
         
-        # flagComboBox = QToolButton()
-        # flagComboBox.addItems(self.flagTypes)
+        if flagLabel:
+            currentNum = int(flagLabel.text().split()[0])
+            flagLabel.setText(f"{currentNum + 1} Flag(s)")
         
-        # flagSettingsLayout.addRow(flagComboBox, QDoubleSpinBox())
-        a= 1
         
     def createFlagBox(self, uDict):
         flagBox = QGroupBox()
@@ -69,6 +68,7 @@ class FlaggingTab(QWidget):
         uLabel = QLabel(f"u = {u_value}")
         uLabel.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         flagLabel = QLabel("0 Flag(s)")
+        flagLabel.setObjectName(f"flagLabel_{uDict}")
         flagLabel.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         markerLayout.addWidget(uLabel)
         markerLayout.addStretch()
