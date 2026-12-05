@@ -10,5 +10,6 @@
     "terminal.integrated.env.osx": {
         "PYTHONPATH": "${workspaceFolder}/build/pybind"
     },
-    "python.analysis.extraPaths": ["./build/pybind"]
+    "python.analysis.extraPaths": ["./build/pybind"],
+    "cmake.configureArgs": ["-Wno-deprecated"]
 }
