@@ -4,6 +4,8 @@
 
 - Added FieldImage to globals.py
     - This improves codebase cleanliness by instead of forcing the original fieldImage variable to be passed around between every file, there is just a single, main reference in globals.py. 
+- Implemented TVLQR
+    - Feedback gain is now exported alongside the other data which is used for error handling.
 
 ## 1.1.2
 

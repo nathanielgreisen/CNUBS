@@ -6,17 +6,18 @@ class FlaggingTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.scrollLayout = None
-        self.createLayout()
-        self.refresh()
         self.checkedMarkers = []
         self.openMarker = None
-        
+        self.createLayout()
+        self.refresh()
+
     # deletes all markers and flags and re renders them based on globals.flags
     def refresh(self):
         # Clear existing layout
         layout = self.scrollLayout
         if layout is None:
             return
+        self.openMarker = None
         
         while layout.count() > 1:  # Keep the stretch  at the end
             item = layout.takeAt(0)
@@ -32,6 +33,15 @@ class FlaggingTab(QWidget):
         # recreate  markers based on the current flags
         for uDict in sorted(globals.flags):
             self.displayMarker(uDict)
+        globals.get_field_image().updateFlaggedUValues(list(globals.flags))
+
+    # removes a marker and all of its flags and then refreshes
+    def removeMarker(self, uDict):
+        if not globals.flags.get(uDict): # look to see if it already exists
+            return # if it doesn't exist, do nothing because theres nothing to display
+
+        del globals.flags[uDict] # delete the marker and all of its flags
+        self.refresh() # refresh the display to reflect the changes
     
     def createFlag(self, uDict, type, addFlagButton):
         flagLabel = self.findChild(QLabel, f"flagLabel_{uDict}")
@@ -105,13 +115,15 @@ class FlaggingTab(QWidget):
         if globals.flags[uDict]["heading"] is not None:
             flagWidget = QLabel(str(globals.flags[uDict]["heading"]))
             flagSettingsLayout.insertRow(flagSettingsLayout.rowCount() - 2, flagWidget)
-            
-        # update the flagged u values in the field image
-        globals.get_field_image().updateFlaggedUValues(list(globals.flags.keys())) 
-    
+
     def displayMarker(self, uDict):
         if not globals.flags.get(uDict): # look to see if it already exists
             return # if it doesn't exist, do nothing because theres nothing to display
+        # create a row for the marker and the delete button
+        markerRowWidget = QWidget()
+        markerRow = QHBoxLayout(markerRowWidget)
+        markerRow.setContentsMargins(0, 0, 0, 0)
+        markerRow.setSpacing(3)
         
         # create the marker button
         marker = QToolButton()
@@ -134,17 +146,29 @@ class FlaggingTab(QWidget):
         markerLayout.addStretch()
         markerLayout.addWidget(flagLabel)
         
-        # extra margins and minimum height to look better
+        # Give both buttons the same height while keeping the marker labels padded.
         markerLayout.setContentsMargins(10, 6, 10, 6)
-        marker.setMinimumHeight(markerLayout.sizeHint().height())
+        markerHeight = max(marker.sizeHint().height(), markerLayout.sizeHint().height())
+        marker.setFixedHeight(markerHeight)
+
+        markerDeleteButton = QToolButton()
+        markerDeleteButton.setText("X")
+        markerDeleteButton.setStyleSheet("QToolButton { color: #a6362e; }") # red text
+        markerDeleteButton.setFixedSize(markerHeight, markerHeight)
+        markerDeleteButton.setToolTip("Delete marker")
+        markerDeleteButton.setAccessibleName(f"Delete marker at {uLabel.text()}")
+        markerDeleteButton.clicked.connect(lambda: self.removeMarker(uDict))
         
         # create the flag box for the marker
         flag = self.createFlagBox(uDict)
         marker.toggled.connect(flag.setVisible)
         marker.toggled.connect(lambda checked: self.checkMarkers(marker, checked))
         
+        markerRow.addWidget(marker, 1)
+        markerRow.addWidget(markerDeleteButton)
+
         if self.scrollLayout is not None: # subtract 1 because keep stretch at the end yuhhhh
-            self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, marker)
+            self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, markerRowWidget)
             self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, flag)
             
         self.displayFlags(uDict) # Display flags for this marker
@@ -207,4 +231,3 @@ class FlaggingTab(QWidget):
         layout.addWidget(scrollArea)
         
         self.setLayout(layout)
-        
