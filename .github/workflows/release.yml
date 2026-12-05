@@ -38,14 +38,19 @@ jobs:
         run: |
           version="$(tr -d '\r\n' < VERSION)"
           tag="v$version"
-          windows="release-assets/CNUBS-${version}-windows-x64.zip"
-          macos="release-assets/CNUBS-${version}-macos-arm64.dmg"
+          assets=(
+            "release-assets/CNUBS-${version}-windows-x64.zip"
+            "release-assets/CNUBS-${version}-macos-arm64.dmg"
+            "release-assets/CNUBS-${version}-macos-x86_64.dmg"
+          )
           notes="$RUNNER_TEMP/release-notes.md"
 
-          if [[ ! -s "$windows" || ! -s "$macos" ]]; then
-            echo "Expected both release packages for $tag"
-            exit 1
-          fi
+          for asset in "${assets[@]}"; do
+            if [[ ! -s "$asset" ]]; then
+              echo "Missing or empty release package for $tag: $asset"
+              exit 1
+            fi
+          done
 
           awk -v heading="## $version" '
             { sub(/\r$/, "") }
@@ -65,7 +70,7 @@ jobs:
             exit 1
           fi
 
-          gh release create "$tag" "$windows" "$macos" \
+          gh release create "$tag" "${assets[@]}" \
             --target "$GITHUB_SHA" \
             --title "CNUBS $tag" \
             --notes-file "$notes"
