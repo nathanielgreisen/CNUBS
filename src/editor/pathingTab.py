@@ -349,4 +349,5 @@ def readControlPoints(grid):
                 grid.itemAtPosition(row,0).widget().value(), 
                 grid.itemAtPosition(row,1).widget().value()) 
               for row in range(grid.count() // 2)]
+    globals.points = points
     return points

@@ -1,8 +1,9 @@
 from PySide6.QtCore import Qt, QRectF, QPointF, Signal
 from PySide6.QtGui import QColor, QPainter, QPolygonF, QPen
 from PySide6.QtWidgets import QWidget, QSizePolicy
-from math import cos, sin
+from math import cos, sin, hypot
 import general.globals as globals
+from motion import PreparedSpline, evaluateSinglePoint, evaluateSplineDerivative
 
 # The class for the field image
 # it resizes the image yuhhh
@@ -27,7 +28,12 @@ class FieldImage(QWidget):
         self.dragging_lock_target = False # this is whether a lock target is being dragged
         self.drag_offset = QPointF() # offset from the mouse to the center of the control point
         self.snapping_grid_visible = False # this is whether the snapping grid is visible or not
+        self.flagged_u_values = []
     
+    def updateFlaggedUValues(self, flagged_u_values):
+        self.flagged_u_values = flagged_u_values
+        self.update()
+
     def drawSnappingGrid(self, painter, field):
         spacing = self.snapping
         if spacing is None or not self.snapping_grid_visible:
@@ -153,11 +159,9 @@ class FieldImage(QWidget):
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             painter.drawPixmap(field, self.original_pixmap, self.original_pixmap.rect())
             self.drawSnappingGrid(painter, field) # draws the snapping grid if it is enabled
-            
-            # prepares to draw control points
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.setBrush(QColor("#FF9800"))
             
+            # this section draws the path curve
             curve = QPolygonF([ # calculates the curve
                 self.to_pixel(field, x, y)
                 for x,y in self.path_points
@@ -226,7 +230,36 @@ class FieldImage(QWidget):
                     painter.setPen(QPen(QColor("#FFFFFF"), 2))
                     painter.setBrush(QColor("#00ACC1"))
                     painter.drawEllipse(center, 6, 6)
-                
+            else: # Flagging mode
+                # Draws the flagged u values as perpendicular lines to the path
+                if self.flagged_u_values:
+                    # get the control points and create the spline
+                    points = globals.points
+                    knots = [0.0] * 5 + [i / (len(points) - 4) for i in range(1, len(points) - 4)] + [1.0] * 5
+                    spline = PreparedSpline(points, knots)
+                    pen = QPen()
+                    pen.setColor(QColor("#FF9800"))
+                    pen.setWidth(3)
+                    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                    painter.setPen(pen)
+                    
+                    # draw the perpendicular lines for each flagged u value
+                    for u_tick in self.flagged_u_values: 
+                        u = u_tick / 100
+                        finalPoint = evaluateSinglePoint(spline, u)
+                        derivative = evaluateSplineDerivative(spline, u)
+                        # display perpendicular line
+                        
+                        # normalize
+                        tx, ty = derivative.x, -derivative.y
+                        length = hypot(tx, ty)
+                        if length <= 1e-9:
+                            continue
+                        
+                        center = self.to_pixel(field, finalPoint.x, finalPoint.y)
+                        offset = QPointF(-ty / length, tx / length) * 10 # 10 is length of line on each side
+                        painter.drawLine(center - offset, center + offset)
+    
     # updating the current u value and redrawing image
     def updateU(self, x, y, heading = None):
         self.u_point = (x,y)

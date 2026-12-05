@@ -8,6 +8,8 @@ class FlaggingTab(QWidget):
         self.scrollLayout = None
         self.createLayout()
         self.refresh()
+        self.checkedMarkers = []
+        self.openMarker = None
         
     # deletes all markers and flags and re renders them based on globals.flags
     def refresh(self):
@@ -31,9 +33,10 @@ class FlaggingTab(QWidget):
         for uDict in sorted(globals.flags):
             self.displayMarker(uDict)
     
-    def createFlag(self, uDict, type):
+    def createFlag(self, uDict, type, addFlagButton):
         flagLabel = self.findChild(QLabel, f"flagLabel_{uDict}")
         flagSettingsLayout = self.findChild(QFormLayout, f"flagSettingsLayout_{uDict}")
+        addFlagButton.setChecked(False)
         
         if flagLabel and flagSettingsLayout:
             if type == "function":
@@ -75,8 +78,9 @@ class FlaggingTab(QWidget):
         # hide the buttons until they dont want to do that anymore or something
         createFlagButtonBox.setVisible(False)
         addFlagButton.toggled.connect(createFlagButtonBox.setVisible)
-        createFunctionFlagButton.clicked.connect(lambda: self.createFlag(uDict, "function"))
-        createHeadingFlagButton.clicked.connect(lambda: self.createFlag(uDict, "heading"))
+        createFunctionFlagButton.clicked.connect(lambda: self.createFlag(uDict, "function", addFlagButton))
+        createHeadingFlagButton.clicked.connect(lambda: self.createFlag(uDict, "heading", addFlagButton))
+        
         
         flagSettingsLayout.addRow(createFlagButtonBox)        
         return flagBox
@@ -94,13 +98,16 @@ class FlaggingTab(QWidget):
         
         # Display the function flags for this uDict
         for flag in globals.flags[uDict]["functions"]:
-            flagWidget = QLabel("functions test")
+            flagWidget = QLabel(str(flag))
             flagSettingsLayout.insertRow(flagSettingsLayout.rowCount() - 2, flagWidget)
             
         # display heading flag
         if globals.flags[uDict]["heading"] is not None:
-            flagWidget = QLabel("heading test")
+            flagWidget = QLabel(str(globals.flags[uDict]["heading"]))
             flagSettingsLayout.insertRow(flagSettingsLayout.rowCount() - 2, flagWidget)
+            
+        # update the flagged u values in the field image
+        globals.get_field_image().updateFlaggedUValues(list(globals.flags.keys())) 
     
     def displayMarker(self, uDict):
         if not globals.flags.get(uDict): # look to see if it already exists
@@ -134,12 +141,26 @@ class FlaggingTab(QWidget):
         # create the flag box for the marker
         flag = self.createFlagBox(uDict)
         marker.toggled.connect(flag.setVisible)
+        marker.toggled.connect(lambda checked: self.checkMarkers(marker, checked))
         
         if self.scrollLayout is not None: # subtract 1 because keep stretch at the end yuhhhh
             self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, marker)
             self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, flag)
             
         self.displayFlags(uDict) # Display flags for this marker
+    
+    # checks the currently checked markers to ensure that only one is checked at a time, and unchecks all others
+    def checkMarkers(self, marker, checked):
+        if checked:
+            previous = self.openMarker
+            self.openMarker = marker
+            
+            # uncheck the previous marker if it exists and is not the same as the current one
+            if previous is not None and previous is not marker:
+                previous.setChecked(False)
+                
+        elif self.openMarker is marker: # no markers are open anymore
+            self.openMarker = None
     
     # create a new marker with flags
     def createNewMarker(self, u_value):
@@ -153,8 +174,8 @@ class FlaggingTab(QWidget):
             "functions": []
         }
         
-        # display the new marker
-        self.displayMarker(uDict)
+        # display the new marker and reorder it correctly
+        self.refresh() 
         
     # creates the main overall layout
     def createLayout(self):
