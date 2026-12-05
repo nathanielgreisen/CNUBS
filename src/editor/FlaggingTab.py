@@ -7,26 +7,53 @@ class FlaggingTab(QWidget):
         super().__init__(parent)
         self.scrollLayout = None
         self.createLayout()
+        self.refresh()
         
+    # deletes all markers and flags and re renders them based on globals.flags
+    def refresh(self):
+        # Clear existing layout
+        layout = self.scrollLayout
+        if layout is None:
+            return
+        
+        while layout.count() > 1:  # Keep the stretch  at the end
+            item = layout.takeAt(0)
+            if item is None:
+                break
+            
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+        
+        # recreate  markers based on the current flags
+        for uDict in sorted(globals.flags):
+            self.displayMarker(uDict)
+    
     def createFlag(self, uDict, type):
         flagLabel = self.findChild(QLabel, f"flagLabel_{uDict}")
+        flagSettingsLayout = self.findChild(QFormLayout, f"flagSettingsLayout_{uDict}")
         
-        if flagLabel:
+        if flagLabel and flagSettingsLayout:
             currentNum = int(flagLabel.text().split()[0])
             flagLabel.setText(f"{currentNum + 1} Flag(s)")
+            if type == "function":
+                currentID = len(globals.flags[uDict]["functions"]) + 1
+                globals.flags[uDict]["functions"].append({"id": currentID, "function": "temp", "args": {}})
+            if type == "heading":
+                globals.flags[uDict]["heading"] = {"mode": "constant", "angle_deg": 0.0}
         
         
     def createFlagBox(self, uDict):
         flagBox = QGroupBox()
-        flagBox.setObjectName(f"flagBox_{uDict}")
         flagBox.setVisible(False)
         flagSettingsLayout = QFormLayout()
         flagBox.setLayout(flagSettingsLayout)
+        flagSettingsLayout.setObjectName(f"flagSettingsLayout_{uDict}")
         
         addFlagButton = QPushButton("Add Flag")
         flagSettingsLayout.addRow(addFlagButton)
         addFlagButton.setCheckable(True)
-        
         
         createFlagButtonBox = QGroupBox()
         createFlagButtonBoxLayout = QVBoxLayout()
@@ -46,7 +73,46 @@ class FlaggingTab(QWidget):
         
         return flagBox
         
-    def createMarker(self, u_value):
+    def displayFlag(self, uDict):
+        pass
+    
+    def displayMarker(self, uDict):
+        if not globals.flags.get(uDict): # look to see if it already exists
+            return # if it doesn't exist, do nothing because theres nothing to display
+        
+        # create the marker button
+        marker = QToolButton()
+        marker.setObjectName(f"marker_{uDict}")
+        marker.setCheckable(True)
+        marker.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        markerLayout = QHBoxLayout()
+        marker.setLayout(markerLayout)
+        
+        # The label for the marker, showing u value and number of flags
+        uLabel = QLabel(f"u = {uDict/100:.2f}")
+        uLabel.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        
+        flagCount = len(globals.flags[uDict]["functions"]) + int(globals.flags[uDict]["heading"] is not None)
+        flagLabel = QLabel(f"{flagCount} Flag(s)")
+        flagLabel.setObjectName(f"flagLabel_{uDict}")
+        flagLabel.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        markerLayout.addWidget(uLabel)
+        markerLayout.addStretch()
+        markerLayout.addWidget(flagLabel)
+        
+        # extra margins and minimum height to look better
+        markerLayout.setContentsMargins(10, 6, 10, 6)
+        marker.setMinimumHeight(markerLayout.sizeHint().height())
+        
+        # create the flag box for the marker
+        flag = self.createFlagBox(uDict)
+        marker.toggled.connect(flag.setVisible)
+        
+        if self.scrollLayout is not None: 
+            self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, marker)
+            self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, flag)
+        
+    def createNewMarker(self, u_value):
         uDict = round(u_value*100)
         if globals.flags.get(uDict): # look to see if it already exists
             return
@@ -57,32 +123,9 @@ class FlaggingTab(QWidget):
             "functions": []
         }
         
+        # display the new marker
+        self.displayMarker(uDict)
         
-        # createMarker Layout
-        marker = QToolButton()
-        marker.setObjectName(f"marker_{uDict}")
-        marker.setCheckable(True)
-        marker.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        markerLayout = QHBoxLayout()
-        marker.setLayout(markerLayout)
-        uLabel = QLabel(f"u = {u_value}")
-        uLabel.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        flagLabel = QLabel("0 Flag(s)")
-        flagLabel.setObjectName(f"flagLabel_{uDict}")
-        flagLabel.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        markerLayout.addWidget(uLabel)
-        markerLayout.addStretch()
-        markerLayout.addWidget(flagLabel)
-        
-        markerLayout.setContentsMargins(10, 6, 10, 6)
-        marker.setMinimumHeight(markerLayout.sizeHint().height())
-        
-        flag = self.createFlagBox(uDict)
-        marker.toggled.connect(flag.setVisible)
-        
-        if self.scrollLayout is not None: 
-            self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, marker)
-            self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, flag)
         
     def createLayout(self):
         layout = QVBoxLayout() # create main layout
@@ -99,7 +142,7 @@ class FlaggingTab(QWidget):
         flagInput.setSingleStep(0.01) # set single step
         flagButtonBox.addWidget(flagInput) # add flag input to horiz layout
         layout.addLayout(flagButtonBox) # add horiz layout to main layout
-        addFlagButton.clicked.connect(lambda: self.createMarker(flagInput.value()))
+        addFlagButton.clicked.connect(lambda: self.createNewMarker(flagInput.value()))
         
         # Set up scroll area
         scrollArea = QScrollArea()
@@ -109,7 +152,6 @@ class FlaggingTab(QWidget):
         scrollArea.setWidget(scrollWidget)
         scrollWidget.setLayout(self.scrollLayout)
         self.scrollLayout.addStretch()
-        
         
         layout.addWidget(scrollArea)
         
