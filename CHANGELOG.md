@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.2
+- Added Intel Mac build, available as CNUBS-1.1.2-macos-x86_64.dmg. This build is NOT tested fully, but it should still work the same. Report any errors to the issues page. This build will exist in all future changes.
+
 ## 1.1.1
 
 - Changed C++ SD Card option to Binary SD Card in the export menu

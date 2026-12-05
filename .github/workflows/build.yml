@@ -91,7 +91,7 @@ jobs:
               "${asset%.zip}"
           else
             asset="$asset.dmg"
-            lipo -verify_arch "${PACKAGE_PLATFORM#macos-}" dist/CNUBS.app/Contents/MacOS/CNUBS
+            lipo dist/CNUBS.app/Contents/MacOS/CNUBS -verify_arch "${PACKAGE_PLATFORM#macos-}"
             mkdir -p build/dmg
             ditto dist/CNUBS.app build/dmg/CNUBS.app
             ln -s /Applications build/dmg/Applications
