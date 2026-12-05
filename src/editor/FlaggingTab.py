@@ -21,6 +21,7 @@ class FlaggingTab(QWidget):
             if item is None:
                 break
             
+            # delete the 
             widget = item.widget()
             if widget is not None:
                 widget.setParent(None)
@@ -35,14 +36,19 @@ class FlaggingTab(QWidget):
         flagSettingsLayout = self.findChild(QFormLayout, f"flagSettingsLayout_{uDict}")
         
         if flagLabel and flagSettingsLayout:
-            currentNum = int(flagLabel.text().split()[0])
-            flagLabel.setText(f"{currentNum + 1} Flag(s)")
             if type == "function":
                 currentID = len(globals.flags[uDict]["functions"]) + 1
                 globals.flags[uDict]["functions"].append({"id": currentID, "function": "temp", "args": {}})
-            if type == "heading":
+                
+                currentNum = int(flagLabel.text().split()[0])
+                flagLabel.setText(f"{currentNum + 1} Flag(s)")
+            elif type == "heading":
+                if globals.flags[uDict]["heading"] is None:
+                    currentNum = int(flagLabel.text().split()[0])
+                    flagLabel.setText(f"{currentNum + 1} Flag(s)")
                 globals.flags[uDict]["heading"] = {"mode": "constant", "angle_deg": 0.0}
-        
+                
+        self.displayFlags(uDict)
         
     def createFlagBox(self, uDict):
         flagBox = QGroupBox()
@@ -59,22 +65,42 @@ class FlaggingTab(QWidget):
         createFlagButtonBoxLayout = QVBoxLayout()
         createFlagButtonBox.setLayout(createFlagButtonBoxLayout)
         
+        # these variable names are cooked but i literally dont know what else to put
+        # create creating flag buttons
         createFunctionFlagButton = QPushButton("V5 Function")
         createHeadingFlagButton = QPushButton("Heading")
-        createFlagButtonBoxLayout.addWidget(createFunctionFlagButton)
+        createFlagButtonBoxLayout.addWidget(createFunctionFlagButton) # 5 words is crazy
         createFlagButtonBoxLayout.addWidget(createHeadingFlagButton)
         
+        # hide the buttons until they dont want to do that anymore or something
         createFlagButtonBox.setVisible(False)
         addFlagButton.toggled.connect(createFlagButtonBox.setVisible)
         createFunctionFlagButton.clicked.connect(lambda: self.createFlag(uDict, "function"))
         createHeadingFlagButton.clicked.connect(lambda: self.createFlag(uDict, "heading"))
         
-        flagSettingsLayout.addRow(createFlagButtonBox)
-        
+        flagSettingsLayout.addRow(createFlagButtonBox)        
         return flagBox
         
-    def displayFlag(self, uDict):
-        pass
+    def displayFlags(self, uDict):
+        if not globals.flags.get(uDict): # look to see if it already exists
+            return # if it doesn't exist, do nothing because theres nothing to display
+        
+        flagSettingsLayout = self.findChild(QFormLayout, f"flagSettingsLayout_{uDict}")
+        if not flagSettingsLayout:
+            return
+        
+        while flagSettingsLayout.rowCount() > 2:  # Keep the add flag button and create flag button box
+            flagSettingsLayout.removeRow(0)
+        
+        # Display the function flags for this uDict
+        for flag in globals.flags[uDict]["functions"]:
+            flagWidget = QLabel("functions test")
+            flagSettingsLayout.insertRow(flagSettingsLayout.rowCount() - 2, flagWidget)
+            
+        # display heading flag
+        if globals.flags[uDict]["heading"] is not None:
+            flagWidget = QLabel("heading test")
+            flagSettingsLayout.insertRow(flagSettingsLayout.rowCount() - 2, flagWidget)
     
     def displayMarker(self, uDict):
         if not globals.flags.get(uDict): # look to see if it already exists
@@ -92,6 +118,7 @@ class FlaggingTab(QWidget):
         uLabel = QLabel(f"u = {uDict/100:.2f}")
         uLabel.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         
+        # Calculate num of flags for  marker
         flagCount = len(globals.flags[uDict]["functions"]) + int(globals.flags[uDict]["heading"] is not None)
         flagLabel = QLabel(f"{flagCount} Flag(s)")
         flagLabel.setObjectName(f"flagLabel_{uDict}")
@@ -108,10 +135,13 @@ class FlaggingTab(QWidget):
         flag = self.createFlagBox(uDict)
         marker.toggled.connect(flag.setVisible)
         
-        if self.scrollLayout is not None: 
+        if self.scrollLayout is not None: # subtract 1 because keep stretch at the end yuhhhh
             self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, marker)
             self.scrollLayout.insertWidget(self.scrollLayout.count() - 1, flag)
-        
+            
+        self.displayFlags(uDict) # Display flags for this marker
+    
+    # create a new marker with flags
     def createNewMarker(self, u_value):
         uDict = round(u_value*100)
         if globals.flags.get(uDict): # look to see if it already exists
@@ -126,7 +156,7 @@ class FlaggingTab(QWidget):
         # display the new marker
         self.displayMarker(uDict)
         
-        
+    # creates the main overall layout
     def createLayout(self):
         layout = QVBoxLayout() # create main layout
         layout.addWidget(QLabel("<h3>Not finalized yet!</h3>\n<h4>There is no real functionality to this page,</h4>\n<h4>use pathing page instead.</h4>"))
