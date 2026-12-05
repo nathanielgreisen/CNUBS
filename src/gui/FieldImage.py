@@ -1,7 +1,9 @@
 from PySide6.QtCore import Qt, QRectF, QPointF, Signal
 from PySide6.QtGui import QColor, QPainter, QPolygonF, QPen
 from PySide6.QtWidgets import QWidget, QSizePolicy
-from math import cos, sin
+from math import cos, sin, hypot
+import general.globals as globals
+from motion import PreparedSpline, evaluateSinglePoint, evaluateSplineDerivative
 
 # The class for the field image
 # it resizes the image yuhhh
@@ -26,7 +28,12 @@ class FieldImage(QWidget):
         self.dragging_lock_target = False # this is whether a lock target is being dragged
         self.drag_offset = QPointF() # offset from the mouse to the center of the control point
         self.snapping_grid_visible = False # this is whether the snapping grid is visible or not
+        self.flagged_u_values = []
     
+    def updateFlaggedUValues(self, flagged_u_values):
+        self.flagged_u_values = flagged_u_values
+        self.update()
+
     def drawSnappingGrid(self, painter, field):
         spacing = self.snapping
         if spacing is None or not self.snapping_grid_visible:
@@ -57,7 +64,7 @@ class FieldImage(QWidget):
     
     # if the left mouse button is pressed, check if a control point is at same coordinate
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton and globals.currentViewMode == "Pathing":
             field = self.field_rect()
             if self.lock_target is not None:
                 center = self.to_pixel(field, *self.lock_target)
@@ -152,11 +159,9 @@ class FieldImage(QWidget):
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             painter.drawPixmap(field, self.original_pixmap, self.original_pixmap.rect())
             self.drawSnappingGrid(painter, field) # draws the snapping grid if it is enabled
-            
-            # prepares to draw control points
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.setBrush(QColor("#FF9800"))
             
+            # this section draws the path curve
             curve = QPolygonF([ # calculates the curve
                 self.to_pixel(field, x, y)
                 for x,y in self.path_points
@@ -170,61 +175,91 @@ class FieldImage(QWidget):
             painter.setPen(Qt.PenStyle.NoPen) # remove pen after drawing
             painter.restore()
             
-            # draws the STRAIGHT lines between control points
-            last_point = None 
-            for x,y in self.control_points:
-                if last_point is not None:
+            if globals.currentViewMode == "Pathing":
+                # draws the STRAIGHT lines between control points
+                last_point = None 
+                for x,y in self.control_points:
+                    if last_point is not None:
+                        pen = QPen()
+                        pen.setColor(QColor("#78909C")) 
+                        pen.setStyle(Qt.PenStyle.DashLine)
+                        pen.setWidth(2)
+                        painter.setPen(pen)
+                        painter.drawLine(self.to_pixel(field, *last_point), self.to_pixel(field, x, y))
+                        painter.setPen(Qt.PenStyle.NoPen) # remove pen after drawing
+                    last_point = (x,y)
+                
+                # draws control points
+                for row, (x, y) in enumerate(self.control_points):
+                    center = self.to_pixel(field, x, y)
+                    color = QColor("#FF9800")
+
+                    if row == self.currentControlPoint:
+                        painter.setPen(QPen(QColor(255, 235, 59, 220), 4))
+                        painter.setBrush(Qt.BrushStyle.NoBrush)
+                        painter.drawEllipse(center, 10, 10)
+
+                    painter.setPen(QPen(QColor("#FFFFFF"), 2))
+                    painter.setBrush(color)
+                    painter.drawEllipse(center, 6, 6)
+                    
+                # draws the current u value
+                if self.u_point is not None:
+                    center = self.to_pixel(field, *self.u_point)
+                    color = QColor("#FF4081")
+
+                    # draws the heading arrow if u_heading is not None
+                    if self.u_heading is not None:
+                        direction = QPointF(cos(self.u_heading), - sin(self.u_heading))
+                        side = QPointF(-direction.y(), direction.x())
+                        tip = center + direction * 30
+                        head_base = tip - direction * 7
+
+                        painter.setPen(QPen(color, 2))
+                        painter.drawLine(center, tip)
+                        painter.drawLine(tip, head_base + side * 4)
+                        painter.drawLine(tip, head_base - side * 4)
+
+                    painter.setPen(QPen(QColor("#FFFFFF"), 2))
+                    painter.setBrush(color)
+                    painter.drawEllipse(center, 5, 5)
+                
+                # draws the lock target if it is not None
+                if self.lock_target is not None:
+                    center = self.to_pixel(field, *self.lock_target)
+                    painter.setPen(QPen(QColor("#FFFFFF"), 2))
+                    painter.setBrush(QColor("#00ACC1"))
+                    painter.drawEllipse(center, 6, 6)
+            else: # Flagging mode
+                # Draws the flagged u values as perpendicular lines to the path
+                if self.flagged_u_values:
+                    # get the control points and create the spline
+                    points = globals.points
+                    knots = [0.0] * 5 + [i / (len(points) - 4) for i in range(1, len(points) - 4)] + [1.0] * 5
+                    spline = PreparedSpline(points, knots)
                     pen = QPen()
-                    pen.setColor(QColor("#78909C")) 
-                    pen.setStyle(Qt.PenStyle.DashLine)
-                    pen.setWidth(2)
+                    pen.setColor(QColor("#FF9800"))
+                    pen.setWidth(3)
+                    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
                     painter.setPen(pen)
-                    painter.drawLine(self.to_pixel(field, *last_point), self.to_pixel(field, x, y))
-                    painter.setPen(Qt.PenStyle.NoPen) # remove pen after drawing
-                last_point = (x,y)
-            
-            # draws control points
-            for row, (x, y) in enumerate(self.control_points):
-                center = self.to_pixel(field, x, y)
-                color = QColor("#FF9800")
-
-                if row == self.currentControlPoint:
-                    painter.setPen(QPen(QColor(255, 235, 59, 220), 4))
-                    painter.setBrush(Qt.BrushStyle.NoBrush)
-                    painter.drawEllipse(center, 10, 10)
-
-                painter.setPen(QPen(QColor("#FFFFFF"), 2))
-                painter.setBrush(color)
-                painter.drawEllipse(center, 6, 6)
-                
-            # draws the current u value
-            if self.u_point is not None:
-                center = self.to_pixel(field, *self.u_point)
-                color = QColor("#FF4081")
-
-                # draws the heading arrow if u_heading is not None
-                if self.u_heading is not None:
-                    direction = QPointF(cos(self.u_heading), - sin(self.u_heading))
-                    side = QPointF(-direction.y(), direction.x())
-                    tip = center + direction * 30
-                    head_base = tip - direction * 7
-
-                    painter.setPen(QPen(color, 2))
-                    painter.drawLine(center, tip)
-                    painter.drawLine(tip, head_base + side * 4)
-                    painter.drawLine(tip, head_base - side * 4)
-
-                painter.setPen(QPen(QColor("#FFFFFF"), 2))
-                painter.setBrush(color)
-                painter.drawEllipse(center, 5, 5)
-            
-            # draws the lock target if it is not None
-            if self.lock_target is not None:
-                center = self.to_pixel(field, *self.lock_target)
-                painter.setPen(QPen(QColor("#FFFFFF"), 2))
-                painter.setBrush(QColor("#00ACC1"))
-                painter.drawEllipse(center, 6, 6)
-                
+                    
+                    # draw the perpendicular lines for each flagged u value
+                    for u_tick in self.flagged_u_values: 
+                        u = u_tick / 100
+                        finalPoint = evaluateSinglePoint(spline, u)
+                        derivative = evaluateSplineDerivative(spline, u)
+                        # display perpendicular line
+                        
+                        # normalize
+                        tx, ty = derivative.x, -derivative.y
+                        length = hypot(tx, ty)
+                        if length <= 1e-9:
+                            continue
+                        
+                        center = self.to_pixel(field, finalPoint.x, finalPoint.y)
+                        offset = QPointF(-ty / length, tx / length) * 10 # 10 is length of line on each side
+                        painter.drawLine(center - offset, center + offset)
+    
     # updating the current u value and redrawing image
     def updateU(self, x, y, heading = None):
         self.u_point = (x,y)

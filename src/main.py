@@ -6,7 +6,7 @@ if not getattr(sys, "frozen", False):
 
 from PySide6.QtWidgets import QApplication, QWidget
 from PySide6.QtGui import QIcon
-from general.layoutManger import initLayout
+from general.layoutManager import initLayout
 from general.resourcePaths import resource_path, apply_styles
 from general.localMenuBar import initMenuBar
 
@@ -22,8 +22,8 @@ def main():
     app.setWindowIcon(icon)
     window.resize(1280, 720) # default size, this might change
     
-    layout, field_image = initLayout(window) # create the page
-    initMenuBar(layout, field_image) # create the menu bar
+    layout = initLayout(window) # create the page
+    initMenuBar(layout) # create the menu bar
 
     window.show()
     sys.exit(app.exec())

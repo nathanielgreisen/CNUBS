@@ -36,8 +36,8 @@ class ExportTrajectoryMenu:
             # i truncated values to 2 decimal places to make it cleaner, but i may change this later
             finalNominalState = [round(num, 2) for num in sample.nominal_state]
             finalNominalVoltage = [round(num, 2) for num in sample.nominal_voltage]
-            feedback_gain = [[0, 0, 0, 0, 0, 0] for _ in range(8)]
-            return finalNominalState, finalNominalVoltage, feedback_gain
+            finalFeedbackGain = [[round(num, 2) for num in row] for row in sample.feedback_gain]
+            return finalNominalState, finalNominalVoltage, finalFeedbackGain
         # uh oh
         # hopefully this is clear that something went wrong, idk what other numbers to put
         return [404, 404, 404, 404, 404, 404], [404, 404, 404, 404, 404, 404, 404, 404], [[404, 404, 404, 404, 404, 404] for _ in range(8)]
@@ -141,7 +141,7 @@ class ExportTrajectoryMenu:
         return None
     
     def refreshResult(self):
-        # ERROR CHECKING, none of this should ever happen but idk man people love to break sstuff
+        # ERROR CHECKING, none of this should ever happen but idk man people love to break stuff
         if self.resultText is None or self.resultBox is None:
             return
         if self.trajectoryNameInput is None:
@@ -408,9 +408,16 @@ class ExportTrajectoryMenu:
                 finalButton.setAccessibleName("About Export Format")
                 finalButton.setToolTip("""
                     There are three export formats available: Binary SD-Card (Recommended), C++ Raw, and JSON.
-                    The Binary SD-Card format is the recommended format for exporting trajectories to be used on the robot. 
-                    The C++ Raw format is a raw C++ file that can be used for debugging or other purposes. 
-                    The JSON format is a human-readable format that can be used for debugging or other purposes.
+                    The Binary SD-Card format is the recommended format for exporting trajectories to be used on the robot.
+                    It exports directly to the SD card in a binary format to be read by the robot in an optimal manner.
+                    
+                    The C++ Raw format is a raw C++ file that can be used for debugging or other purposes. This format can
+                    be used to just save the data directly to the Vex V5 Brain, but it is slightly less efficient to upload,
+                    since it requires rebuilding the entire program on every uplaod you do.
+                    
+                    The JSON format is a human-readable format that can be used for debugging or other purposes. This is helpful
+                    for getting a quick look at the data or using it in a Python script to compare to other data. However, it is
+                    not recommended to use on the actual robot, as it is not very efficient to read and parse the file.
                 """)
         finalButton.setToolTip(textwrap.dedent(finalButton.toolTip()).strip())
         return finalButton

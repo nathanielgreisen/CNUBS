@@ -18,7 +18,7 @@ class HeadingEditor(QWidget):
         self.segments = [{ # basic settings and the default segment
             "end_u": 1.0,
             "type": "Constant",
-            "settings": {"start_angle": 90.0, "end_angle": 90.0},
+            "settings": {"start_angle": 0.0, "end_angle": 0.0},
             }
         ]
         
@@ -46,7 +46,7 @@ class HeadingEditor(QWidget):
         self.table.setColumnWidth(3, 50) # delete
         self.table.setHorizontalHeaderLabels(["Start u", "End u", "Type", "Delete"]) # The table header
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers) # read only
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows) # select entire rows instea of 1 cell
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows) # select entire rows instead of 1 cell
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection) # users can only select one row
         layout.addWidget(self.table)
         
@@ -102,7 +102,7 @@ class HeadingEditor(QWidget):
         self.target_x_input.valueChanged.connect(self.set_lock_target)
         self.target_y_input.valueChanged.connect(self.set_lock_target)
         
-        # init note, this juts gives a lil bit of info to the user on what to do
+        # init note, this just gives a lil bit of info to the user on what to do
         self.settings_note = QLabel()
         self.settings_note.setWordWrap(True)
         settings_layout.addWidget(self.settings_note)
@@ -482,7 +482,7 @@ class HeadingEditor(QWidget):
         if first_row > 0: # if the first row is not the first segment, set the end_u of the previous segment to the end_u of the deleted segment
             self.segments[first_row - 1]["end_u"] = segment["end_u"]
 
-        # update and refresesh
+        # update and refresh
         del self.segments[first_row:row + 1]
         self.refresh_table()
         self.table.selectRow(max(0, first_row - 1))

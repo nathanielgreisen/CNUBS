@@ -9,22 +9,25 @@ struct WheelSettings {
     float rollingAngle;     // radians from forward, positive toward robot right
     float radius;           // millimeters
     float maxSpeed;         // wheel radians per second
-    float maxAcceleration;  // positive bound, wheel radians per second²
-    float minAcceleration;  // negative bound, wheel radians per second²
+    float maxAcceleration;  // non-negative ramp-up limit, wheel rad/s²
+    float minAcceleration;  // non-positive braking limit, wheel rad/s²
 
     // feedforward coefficients based on wheel angular motion
     double kS = 0.0;        // volts
     double kV = 0.0;        // volts per radian per second
     double kA = 0.0;        // volts per radian per second²
-    double maxJerk = 600.0; // wheel rad/s³ (set from the smoothing window in makeDriveSettings)
 }; 
+
+struct WheelFrictionResponse {
+    double voltage;           // volts
+    double voltageDerivative; // volts per wheel rad/s 
+};
 
 struct DriveSettings {
     // Order: frontRightTop, frontRightBottom, frontLeftTop, frontLeftBottom, backRightTop, backRightBottom, backLeftTop, backLeftBottom
     std::array<WheelSettings, 8> wheels;
 
     double maximumVoltage = 0.0;
-    double smoothingWindowMs = 250.0; // moving-average window for the timing (set from the wobble frequency in makeDriveSettings)
 };
 
 struct WheelKinematics {
@@ -38,11 +41,10 @@ struct WheelPathCoefficients {
     std::array<float, 8> speedCoefficient;
     // wheel angular acceleration coefficient (derivative of speed coefficient)
     std::array<float, 8> speedCoefficientDerivative;
-    std::array<float, 8> speedCoefficientSecondDerivative;
 };
 
-
 DriveSettings makeDriveSettings();
+WheelFrictionResponse evaluateWheelFriction(const WheelSettings& wheel, double wheelSpeed);
 bool areKinematicSettingsValid(const DriveSettings& settings);
 bool areVoltageSettingsValid(const DriveSettings& settings);
 std::array<WheelKinematics, 8> prepareDriveKinematics(const DriveSettings& settings);

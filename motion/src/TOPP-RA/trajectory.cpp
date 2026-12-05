@@ -1,7 +1,8 @@
 #include "trajectory.h"
 #include "timeParameterization.h"
+#include "TVLQR/robotModel.h"
+#include "TVLQR/TVLQR.h"
 #include "passes.h"
-#include "smoothTiming.h"
 #include <cmath>
 #include <optional>
 #include <vector>
@@ -22,52 +23,19 @@ namespace {
     std::optional<ActivePath> activePath;
 
     // returns an array of all 8 motor voltages at one instant
-    std::variant<std::array<double, 8>, PlanningError> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const ParameterState& parameterState) {
+    std::variant<std::array<double, 8>, PlanningError> calculateVoltages(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const DrivePathVoltageCoefficients& voltageCoefficients, const ParameterState& parameterState) {
         const double squaredParameterSpeed = parameterState.speed * parameterState.speed;
         std::array<double, 8> voltages{};
-
-        // largest wheel speed coefficient right now, to tell a single wheel reversing
-        // (its own coefficient near zero) from the whole robot starting or stopping
-        double largestCoefficient = 0.0;
-        for (std::size_t i = 0; i < settings.wheels.size(); i++) {
-            largestCoefficient = std::max(largestCoefficient, std::abs(static_cast<double>(coefficients.speedCoefficient[i])));
-        }
 
         for (std::size_t i = 0; i < settings.wheels.size(); i++) {
             const WheelSettings& wheel = settings.wheels[i];
             const double c = coefficients.speedCoefficient[i];
-            const double cPrime = coefficients.speedCoefficientDerivative[i];
-
-            // convert parameter motion to wheel angular motion 
             const double wheelSpeed = c * parameterState.speed;
-            const double wheelAcceleration = c * parameterState.acceleration + cPrime * squaredParameterSpeed;
-
-            // determine the direction of friction compensation
-            constexpr double speedEpsilon = 1e-3;
-            constexpr double accelerationEpsilon = 1e-3;
-            constexpr double parameterSpeedEpsilon = 1e-6;
-            double direction = 0.0;
-
-            if (wheelSpeed > speedEpsilon) {
-                direction = 1.0;
-            } else if (wheelSpeed < -speedEpsilon) {
-                direction = -1.0;
-            } else {
-                const bool startingUp = parameterState.acceleration > 0.0;
-                const bool wheelCrossingZero = std::abs(c) < 0.05 * largestCoefficient;
-                const bool reversingMidPath = wheelCrossingZero && parameterState.speed > parameterSpeedEpsilon;
-
-                if (startingUp || reversingMidPath) {
-                    if (wheelAcceleration > accelerationEpsilon) {
-                        direction = 1.0;
-                    } else if (wheelAcceleration < -accelerationEpsilon) {
-                        direction = -1.0;
-                    }
-                }
-            }
 
             // estimate voltage needed for the planned wheel motion
-            const double voltage = wheel.kS * direction + wheel.kV * wheelSpeed + wheel.kA * wheelAcceleration;
+            const double accelerationVoltage = voltageCoefficients.accelerationCoefficient[i] * parameterState.acceleration + voltageCoefficients.squaredSpeedCoefficient[i] * squaredParameterSpeed;
+            const double frictionCompensation = evaluateWheelFriction(wheel, wheelSpeed).voltage;
+            const double voltage = wheel.kV * wheelSpeed + frictionCompensation + accelerationVoltage; 
 
             // check validity
             if (!std::isfinite(voltage)) {
@@ -85,9 +53,8 @@ namespace {
 
     // returns a complete trajectory at the requested sampling period
     TrajectoryTableResult buildTrajectoryTable(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
+        const PreparedDriveDynamics& dynamics, const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
         const double durationMs = timeLaw.duration();
-        if (samplePeriodMs == 0) return PlanningError::InvalidSamplePeriod;
 
         // check the duration fits with the exported integer type
         if (durationMs > std::numeric_limits<std::uint32_t>::max()) {
@@ -111,7 +78,8 @@ namespace {
             const EvaluatedPathing sample = evaluatePathing(spline, static_cast<float>(parameterState->u), headingSettings);
 
             const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
-            const auto voltages = calculateVoltages(settings, coefficients, *parameterState);
+            const DrivePathVoltageCoefficients voltageCoefficients = calculateDrivePathVoltageCoefficients(dynamics, sample);
+            const auto voltages = calculateVoltages(settings, coefficients, voltageCoefficients, *parameterState);
 
             if (const auto* error = std::get_if<PlanningError>(&voltages)) {
                 return *error;
@@ -178,12 +146,12 @@ namespace {
     };
     using PlanPassResult = std::variant<PlanPass, PlanningError>;
 
-    // runs TOPP-RA and the calcuated time law
+    // runs TOPP-RA and the calculated time law
     PlanPassResult planPass(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
+        const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
         // wheel constraints along the spline
-        auto constraintSamples = samplePathConstraints(settings, kinematics, spline, headingSettings, constraintSampleCount, pathSpeedEstimates);
-
+        auto constraintSamples = samplePathConstraints(settings, kinematics, dynamics, spline, headingSettings, constraintSampleCount, pathSpeedEstimates);
+        
         // stores constraints for each segment
         std::vector<std::vector<LinearPathConstraint>> segmentConstraints;
         segmentConstraints.reserve(constraintSamples.size() - 1);
@@ -220,19 +188,19 @@ namespace {
 
     // helper method that determines when to run TOPP-RA for improving timing 
     TimeLawResult planTimeLaw(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
+        const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         constexpr int maximumRefinements = 8;
         constexpr double convergenceFraction = 0.002;
 
         // runs the first complete planning round 
-        auto firstPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, nullptr);
+        auto firstPass = planPass(spline, headingSettings, settings, kinematics, dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, nullptr);
 
         // check first pass errors
         if (const auto* error = std::get_if<PlanningError>(&firstPass)) {
             return *error;
         }
 
-        // stores the best run (beings with the firstPass until another round is found that is better)
+        // stores the best run (begins with the firstPass until another round is found that is better)
         PlanPass best = std::move(std::get<PlanPass>(firstPass));
 
         // runs up to eight attempts to improve the current best plan
@@ -245,14 +213,14 @@ namespace {
             }
 
             // runs next pass based on the updated speed estimates 
-            auto nextPass = planPass(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
+            auto nextPass = planPass(spline, headingSettings, settings, kinematics, dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
 
             // check next pass errors
             if (std::holds_alternative<PlanningError>(nextPass)) {
                 break;
             }
 
-            // accesses new plan and saves both plans durations for comparision 
+            // accesses new plan and saves both plans durations for comparison 
             PlanPass& candidate = std::get<PlanPass>(nextPass);
             const double previousDuration = best.timeLaw.duration();
             const double candidateDuration = candidate.timeLaw.duration();
@@ -280,9 +248,11 @@ namespace {
         int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // clear any previously prepared samples
         activeSamples.clear();
-        if (samplePeriodMs == 0) return PlanningError::InvalidSamplePeriod;
-        
+
         // check input validity
+        if (samplePeriodMs == 0) {
+            return PlanningError::InvalidSamplePeriod;
+        }
         if (!areKinematicSettingsValid(settings)) {
             return PlanningError::InvalidDriveSettings;
         }
@@ -297,23 +267,68 @@ namespace {
         }
 
         const auto kinematics = prepareDriveKinematics(settings);
-        const auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
+        const RobotModelSettings modelSettings{};
+        const auto dynamics = prepareDriveDynamics(settings, kinematics, modelSettings);
+
+        // check dynamics validity
+        if (!dynamics) {
+            return PlanningError::DriveDynamicsPreparationFailed;
+        }
+
+        const auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, *dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
 
         // return error type is applicable
         if (const auto* error = std::get_if<PlanningError>(&plan)) {
             return *error;
         }
 
-        auto smooth = createSmoothTimeLaw(spline,headingSettings,settings,std::get<ParameterTimeLaw>(plan),samplePeriodMs);
-        if (!smooth) return PlanningError::SmoothTimingFailed;
-        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *smooth, samplePeriodMs);
+        const auto& timeLaw = std::get<ParameterTimeLaw>(plan);
+        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *dynamics, timeLaw, samplePeriodMs);
         
         // return error type from the built table is applicable 
         if (const auto* error = std::get_if<PlanningError>(&table)) {
             return *error;
         }
         
-        activeSamples = std::move(std::get<std::vector<TrajectoryReferenceSample>>(table));
+        auto& samples = std::get<std::vector<TrajectoryReferenceSample>>(table);
+        const auto prepared = prepareLinearization(settings, kinematics, *dynamics);
+        std::vector<TVLQRInterval> intervals;
+        intervals.reserve(samples.size() - 1);
+
+        // builds the TVLQR model for TOPP-RA's interval
+        for (std::size_t i = 0; i + 1 < samples.size(); i++) {
+            const auto& sample = samples[i];
+            const double endTimeMs = (i + 2 == samples.size()) ? timeLaw.duration() : static_cast<double>(samples[i + 1].time_ms);
+            const double dt = (endTimeMs - sample.time_ms) / 1000.0;
+
+            // check TVLQR validity
+            if (!std::isfinite(dt) || dt <= 0.0) {
+                return PlanningError::TVLQRPreparationFailed;
+            }
+
+            const auto continuous = linearizeRobotModel(sample.nominal_state, sample.nominal_voltage, settings, kinematics, *dynamics, prepared);
+            intervals.push_back({discretizeRobotModel(continuous, dt), dt});
+        }
+
+        const auto gains = calculateTVLQRGains(intervals, TVLQRWeights{});
+        
+        // check that TVLQR gains exist
+        if (!gains) {
+            return PlanningError::TVLQRGainsDoNotExist;
+        }
+
+        // places the TVLQR gain matrix into the TOPP-RA samples to be returned to the frontend
+        for (std::size_t i = 0; i <gains->size(); i++) {
+            auto& gain = samples[i].feedbackGain.emplace();
+
+            for (int motor = 0; motor < 8; motor++) {
+                for (int state = 0; state < 6; state++) {
+                    gain[motor][state] = (*gains)[i](motor, state);
+                }
+            }
+        }
+        
+        activeSamples = std::move(samples);
         return activeSamples.size();
     }
 } // namespace

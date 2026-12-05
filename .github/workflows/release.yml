@@ -64,6 +64,9 @@ jobs:
             exit 1
           fi
 
+          printf '\n---\n\n%s\n' \
+            'Builds are available on macOS Apple Silicon (arm64), macOS Intel (x86_64), and Windows 10/11 (x64).' >> "$notes"
+
           existing_tag="$(git ls-remote --refs origin "refs/tags/$tag")"
           if [[ -n "$existing_tag" ]]; then
             echo "Tag $tag already exists on GitHub"
