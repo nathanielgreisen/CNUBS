@@ -74,13 +74,13 @@ PYBIND11_MODULE(motion, m) {
     py::class_<TrajectoryReferenceSample>(m, "TrajectoryReferenceSample")
        .def_readonly("time_ms", &TrajectoryReferenceSample::time_ms)
        .def_readonly("nominal_state", &TrajectoryReferenceSample::nominal_state)
-       .def_readonly("nominal_voltage", &TrajectoryReferenceSample::nominal_voltage);
+       .def_readonly("nominal_voltage", &TrajectoryReferenceSample::nominal_voltage)
+       .def_readonly("feedback_gain", &TrajectoryReferenceSample::feedbackGain);
 
     m.def("prepareSamples", [](std::uint32_t samplePeriodMs) {
         const auto result = prepareSamples(samplePeriodMs);
         if (const auto* error = std::get_if<PlanningError>(&result)) {
             if (*error == PlanningError::InvalidSamplePeriod) throw std::runtime_error("Sample period must be greater than zero.");
-            if (*error == PlanningError::SmoothTimingFailed) throw std::runtime_error("Could not create a smooth trajectory within the configured motion limits.");
             throw std::runtime_error("Trajectory planning failed (error " + std::to_string(static_cast<int>(*error)) + ").");
         }
         return std::get<std::size_t>(result);

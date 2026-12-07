@@ -1,6 +1,18 @@
 # Changelog
 
+## 1.2.0
+
+- Added FieldImage to globals.py
+    - This improves codebase cleanliness by instead of forcing the original fieldImage variable to be passed around between every file, there is just a single, main reference in globals.py. 
+- Implemented TVLQR
+    - Feedback gain is now exported alongside the other data which is used for error handling.
+    - The final sample is entirely 404s to mark that it does not exist, which is something that users will have to handle on their own in the V5 code. 404 should NOT be used as a correct feedback gain, because it could break things.
+- Creating any control point makes the current selected control point that new control point.
+- Improved control point algorithm efficiency, so everything should look a lot smoother.
+    - This was done by both removing redundancy of code and making the result in the left sidebar not fully update every instant a control point is moved.
+
 ## 1.1.2
+
 - Added Intel Mac build, available as CNUBS-1.1.2-macos-x86_64.dmg. This build is NOT tested fully, but it should still work the same. Report any errors to the issues page. This build will exist in all future changes.
 
 ## 1.1.1

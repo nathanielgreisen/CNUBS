@@ -5,7 +5,6 @@
 struct HeadingDerivatives {
     float first; // radians per u
     float second; // radians per u²
-    float third = 0.0f; // radians per u³, needed for wheel jerk
 };
 
 // All angles are converted to radians

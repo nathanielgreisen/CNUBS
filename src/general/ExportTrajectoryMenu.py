@@ -29,15 +29,20 @@ class ExportTrajectoryMenu:
     # This is what the actual sample will look like:
     # nominal_state   // This is what the robot's position and velocity should be at the sample, contains x, y, theta, v_x, v_y, omega (rotational velocity)
     # nominal_voltage // This is what the robot's voltage for all 8 motors should be at the sample, contains 8 values
-    # feedback_gain   // This is an 8x6 gain matrix, 6 gain values for each motor. This is TVLQR, which will not be implemented for a while, so all data will be fake
+    # feedback_gain   // This is an 8x6 gain matrix, 6 gain values for each motor.
     def getSample(self, index):
         sample = getSample(index)
         if sample is not None:
-            # i truncated values to 2 decimal places to make it cleaner, but i may change this later
-            finalNominalState = [round(num, 2) for num in sample.nominal_state]
-            finalNominalVoltage = [round(num, 2) for num in sample.nominal_voltage]
-            feedback_gain = [[0, 0, 0, 0, 0, 0] for _ in range(8)]
-            return finalNominalState, finalNominalVoltage, feedback_gain
+            # i truncated values to 3 decimal places to make it cleaner, but i may change this later
+            finalNominalState = [round(num, 3) for num in sample.nominal_state]
+            finalNominalVoltage = [round(num, 3) for num in sample.nominal_voltage]
+            
+            # make sure feedback gain exists
+            if sample.feedback_gain is not None:
+                finalFeedbackGain = [[round(num, 3) for num in row] for row in sample.feedback_gain]
+            else:
+                finalFeedbackGain = [[404 for _ in range(6)] for _ in range(8)] # last sample is None
+            return finalNominalState, finalNominalVoltage, finalFeedbackGain
         # uh oh
         # hopefully this is clear that something went wrong, idk what other numbers to put
         return [404, 404, 404, 404, 404, 404], [404, 404, 404, 404, 404, 404, 404, 404], [[404, 404, 404, 404, 404, 404] for _ in range(8)]
@@ -141,7 +146,7 @@ class ExportTrajectoryMenu:
         return None
     
     def refreshResult(self):
-        # ERROR CHECKING, none of this should ever happen but idk man people love to break sstuff
+        # ERROR CHECKING, none of this should ever happen but idk man people love to break stuff
         if self.resultText is None or self.resultBox is None:
             return
         if self.trajectoryNameInput is None:
@@ -234,42 +239,46 @@ class ExportTrajectoryMenu:
                 titleRow = importLine + "\n\n" + f"// {trajectoryNameInput} - v{trajectoryVersionInput}\nconst int sampleCount = {self.totalSamples};"
                 trajectoryTitle = "const TrajectorySample trajectory[] = {"
                 
-                currentFormattedSample[i] = f"""    // S{i+index}
-    {{
-        {{{nominal_state[0]}f, {nominal_state[1]}f, {nominal_state[2]}f, {nominal_state[3]}f, {nominal_state[4]}f, {nominal_state[5]}f}},
-        {{{nominal_voltage[0]}f, {nominal_voltage[1]}f, {nominal_voltage[2]}f, {nominal_voltage[3]}f, {nominal_voltage[4]}f, {nominal_voltage[5]}f, {nominal_voltage[6]}f, {nominal_voltage[7]}f}},
-        {{
-            {{{feedback_gain[0][0]}f, {feedback_gain[0][1]}f, {feedback_gain[0][2]}f, {feedback_gain[0][3]}f, {feedback_gain[0][4]}f, {feedback_gain[0][5]}f}},
-            {{{feedback_gain[1][0]}f, {feedback_gain[1][1]}f, {feedback_gain[1][2]}f, {feedback_gain[1][3]}f, {feedback_gain[1][4]}f, {feedback_gain[1][5]}f}},
-            {{{feedback_gain[2][0]}f, {feedback_gain[2][1]}f, {feedback_gain[2][2]}f, {feedback_gain[2][3]}f, {feedback_gain[2][4]}f, {feedback_gain[2][5]}f}},
-            {{{feedback_gain[3][0]}f, {feedback_gain[3][1]}f, {feedback_gain[3][2]}f, {feedback_gain[3][3]}f, {feedback_gain[3][4]}f, {feedback_gain[3][5]}f}},
-            {{{feedback_gain[4][0]}f, {feedback_gain[4][1]}f, {feedback_gain[4][2]}f, {feedback_gain[4][3]}f, {feedback_gain[4][4]}f, {feedback_gain[4][5]}f}},
-            {{{feedback_gain[5][0]}f, {feedback_gain[5][1]}f, {feedback_gain[5][2]}f, {feedback_gain[5][3]}f, {feedback_gain[5][4]}f, {feedback_gain[5][5]}f}},
-            {{{feedback_gain[6][0]}f, {feedback_gain[6][1]}f, {feedback_gain[6][2]}f, {feedback_gain[6][3]}f, {feedback_gain[6][4]}f, {feedback_gain[6][5]}f}},
-            {{{feedback_gain[7][0]}f, {feedback_gain[7][1]}f, {feedback_gain[7][2]}f, {feedback_gain[7][3]}f, {feedback_gain[7][4]}f, {feedback_gain[7][5]}f}}
-        }}
-    }}{trailingComma}""" + "\n"
+                currentFormattedSample[i] = (
+                    f"    // S{i+index}\n"
+                    f"    {{\n"
+                    f"        {{{nominal_state[0]}f, {nominal_state[1]}f, {nominal_state[2]}f, {nominal_state[3]}f, {nominal_state[4]}f, {nominal_state[5]}f}},\n"
+                    f"        {{{nominal_voltage[0]}f, {nominal_voltage[1]}f, {nominal_voltage[2]}f, {nominal_voltage[3]}f, {nominal_voltage[4]}f, {nominal_voltage[5]}f, {nominal_voltage[6]}f, {nominal_voltage[7]}f}},\n"
+                    f"        {{\n"
+                    f"            {{{feedback_gain[0][0]}f, {feedback_gain[0][1]}f, {feedback_gain[0][2]}f, {feedback_gain[0][3]}f, {feedback_gain[0][4]}f, {feedback_gain[0][5]}f}},\n"
+                    f"            {{{feedback_gain[1][0]}f, {feedback_gain[1][1]}f, {feedback_gain[1][2]}f, {feedback_gain[1][3]}f, {feedback_gain[1][4]}f, {feedback_gain[1][5]}f}},\n"
+                    f"            {{{feedback_gain[2][0]}f, {feedback_gain[2][1]}f, {feedback_gain[2][2]}f, {feedback_gain[2][3]}f, {feedback_gain[2][4]}f, {feedback_gain[2][5]}f}},\n"
+                    f"            {{{feedback_gain[3][0]}f, {feedback_gain[3][1]}f, {feedback_gain[3][2]}f, {feedback_gain[3][3]}f, {feedback_gain[3][4]}f, {feedback_gain[3][5]}f}},\n"
+                    f"            {{{feedback_gain[4][0]}f, {feedback_gain[4][1]}f, {feedback_gain[4][2]}f, {feedback_gain[4][3]}f, {feedback_gain[4][4]}f, {feedback_gain[4][5]}f}},\n"
+                    f"            {{{feedback_gain[5][0]}f, {feedback_gain[5][1]}f, {feedback_gain[5][2]}f, {feedback_gain[5][3]}f, {feedback_gain[5][4]}f, {feedback_gain[5][5]}f}},\n"
+                    f"            {{{feedback_gain[6][0]}f, {feedback_gain[6][1]}f, {feedback_gain[6][2]}f, {feedback_gain[6][3]}f, {feedback_gain[6][4]}f, {feedback_gain[6][5]}f}},\n"
+                    f"            {{{feedback_gain[7][0]}f, {feedback_gain[7][1]}f, {feedback_gain[7][2]}f, {feedback_gain[7][3]}f, {feedback_gain[7][4]}f, {feedback_gain[7][5]}f}}\n"
+                    f"        }}\n"
+                    f"    }}{trailingComma}\n"
+                )
             else: # JSON
                 trailingComma = "," # possibly remove or add trailing comma depending on if this is the last sample or not
                 if i == self.totalSamples - 1:
                     trailingComma = "\n    ]\n}"
                 titleRow = f"{{\n    \"trajectory_name\": {json.dumps(trajectoryNameInput)},\n    \"trajectory_version\": {trajectoryVersionInput},\n    \"num_samples\": {self.totalSamples},"
                 trajectoryTitle = "    \"trajectory\": ["
-                currentFormattedSample[i] = f"""        {{
-            "current_index": {i+index},
-            "nominal_state": [{nominal_state[0]}, {nominal_state[1]}, {nominal_state[2]}, {nominal_state[3]}, {nominal_state[4]}, {nominal_state[5]}],
-            "nominal_voltage": [{nominal_voltage[0]}, {nominal_voltage[1]}, {nominal_voltage[2]}, {nominal_voltage[3]}, {nominal_voltage[4]}, {nominal_voltage[5]}, {nominal_voltage[6]}, {nominal_voltage[7]}],
-            "feedback_gain": [
-                [{feedback_gain[0][0]}, {feedback_gain[0][1]}, {feedback_gain[0][2]}, {feedback_gain[0][3]}, {feedback_gain[0][4]}, {feedback_gain[0][5]}],
-                [{feedback_gain[1][0]}, {feedback_gain[1][1]}, {feedback_gain[1][2]}, {feedback_gain[1][3]}, {feedback_gain[1][4]}, {feedback_gain[1][5]}],
-                [{feedback_gain[2][0]}, {feedback_gain[2][1]}, {feedback_gain[2][2]}, {feedback_gain[2][3]}, {feedback_gain[2][4]}, {feedback_gain[2][5]}],
-                [{feedback_gain[3][0]}, {feedback_gain[3][1]}, {feedback_gain[3][2]}, {feedback_gain[3][3]}, {feedback_gain[3][4]}, {feedback_gain[3][5]}],
-                [{feedback_gain[4][0]}, {feedback_gain[4][1]}, {feedback_gain[4][2]}, {feedback_gain[4][3]}, {feedback_gain[4][4]}, {feedback_gain[4][5]}],
-                [{feedback_gain[5][0]}, {feedback_gain[5][1]}, {feedback_gain[5][2]}, {feedback_gain[5][3]}, {feedback_gain[5][4]}, {feedback_gain[5][5]}],
-                [{feedback_gain[6][0]}, {feedback_gain[6][1]}, {feedback_gain[6][2]}, {feedback_gain[6][3]}, {feedback_gain[6][4]}, {feedback_gain[6][5]}],
-                [{feedback_gain[7][0]}, {feedback_gain[7][1]}, {feedback_gain[7][2]}, {feedback_gain[7][3]}, {feedback_gain[7][4]}, {feedback_gain[7][5]}]
-            ]
-        }}{trailingComma}""" + "\n"
+                currentFormattedSample[i] = (
+                    f"        {{\n"
+                    f"            \"current_index\": {i+index},\n"
+                    f"            \"nominal_state\": [{nominal_state[0]}, {nominal_state[1]}, {nominal_state[2]}, {nominal_state[3]}, {nominal_state[4]}, {nominal_state[5]}],\n"
+                    f"            \"nominal_voltage\": [{nominal_voltage[0]}, {nominal_voltage[1]}, {nominal_voltage[2]}, {nominal_voltage[3]}, {nominal_voltage[4]}, {nominal_voltage[5]}, {nominal_voltage[6]}, {nominal_voltage[7]}],\n"
+                    f"            \"feedback_gain\": [\n"
+                    f"                [{feedback_gain[0][0]}, {feedback_gain[0][1]}, {feedback_gain[0][2]}, {feedback_gain[0][3]}, {feedback_gain[0][4]}, {feedback_gain[0][5]}],\n"
+                    f"                [{feedback_gain[1][0]}, {feedback_gain[1][1]}, {feedback_gain[1][2]}, {feedback_gain[1][3]}, {feedback_gain[1][4]}, {feedback_gain[1][5]}],\n"
+                    f"                [{feedback_gain[2][0]}, {feedback_gain[2][1]}, {feedback_gain[2][2]}, {feedback_gain[2][3]}, {feedback_gain[2][4]}, {feedback_gain[2][5]}],\n"
+                    f"                [{feedback_gain[3][0]}, {feedback_gain[3][1]}, {feedback_gain[3][2]}, {feedback_gain[3][3]}, {feedback_gain[3][4]}, {feedback_gain[3][5]}],\n"
+                    f"                [{feedback_gain[4][0]}, {feedback_gain[4][1]}, {feedback_gain[4][2]}, {feedback_gain[4][3]}, {feedback_gain[4][4]}, {feedback_gain[4][5]}],\n"
+                    f"                [{feedback_gain[5][0]}, {feedback_gain[5][1]}, {feedback_gain[5][2]}, {feedback_gain[5][3]}, {feedback_gain[5][4]}, {feedback_gain[5][5]}],\n"
+                    f"                [{feedback_gain[6][0]}, {feedback_gain[6][1]}, {feedback_gain[6][2]}, {feedback_gain[6][3]}, {feedback_gain[6][4]}, {feedback_gain[6][5]}],\n"
+                    f"                [{feedback_gain[7][0]}, {feedback_gain[7][1]}, {feedback_gain[7][2]}, {feedback_gain[7][3]}, {feedback_gain[7][4]}, {feedback_gain[7][5]}]\n"
+                    f"            ]\n"
+                    f"        }}{trailingComma}\n"
+                )
         
         
         finalResult = titleRow + "\n" + trajectoryTitle + "\n" + "".join(currentFormattedSample) 
@@ -408,9 +417,16 @@ class ExportTrajectoryMenu:
                 finalButton.setAccessibleName("About Export Format")
                 finalButton.setToolTip("""
                     There are three export formats available: Binary SD-Card (Recommended), C++ Raw, and JSON.
-                    The Binary SD-Card format is the recommended format for exporting trajectories to be used on the robot. 
-                    The C++ Raw format is a raw C++ file that can be used for debugging or other purposes. 
-                    The JSON format is a human-readable format that can be used for debugging or other purposes.
+                    The Binary SD-Card format is the recommended format for exporting trajectories to be used on the robot.
+                    It exports directly to the SD card in a binary format to be read by the robot in an optimal manner.
+                    
+                    The C++ Raw format is a raw C++ file that can be used for debugging or other purposes. This format can
+                    be used to just save the data directly to the Vex V5 Brain, but it is slightly less efficient to upload,
+                    since it requires rebuilding the entire program on every uplaod you do.
+                    
+                    The JSON format is a human-readable format that can be used for debugging or other purposes. This is helpful
+                    for getting a quick look at the data or using it in a Python script to compare to other data. However, it is
+                    not recommended to use on the actual robot, as it is not very efficient to read and parse the file.
                 """)
         finalButton.setToolTip(textwrap.dedent(finalButton.toolTip()).strip())
         return finalButton
