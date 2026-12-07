@@ -6,7 +6,6 @@ class FlaggingTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.scrollLayout = None
-        self.checkedMarkers = []
         self.openMarker = None
         self.createLayout()
         self.refresh()

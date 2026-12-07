@@ -249,7 +249,6 @@ def addPoint(input_grid, refresh, field_image):
                 widget = input_grid.itemAtPosition(old_row, col).widget()
                 input_grid.removeWidget(widget)
                 input_grid.addWidget(widget, old_row + 1, col)
-                field_image.currentControlPoint = row # this makes the new point the added point, comment to remove
         
     # add the two new spin boxes for the new point
     for i in range(2):
@@ -261,6 +260,8 @@ def addPoint(input_grid, refresh, field_image):
         field.setValue(new_x if i == 0 else new_y)
         input_grid.addWidget(field, row, i)
         field.valueChanged.connect(refresh)
+        
+    field_image.currentControlPoint = row # this makes the new point the added point, comment to remove
     
     refresh() # refresh the path
 
