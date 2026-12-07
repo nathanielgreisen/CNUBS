@@ -9,6 +9,7 @@ from motion import PreparedSpline, evaluateSinglePoint, evaluateSplineDerivative
 # it resizes the image yuhhh
 class FieldImage(QWidget):
     pointDragged = Signal(int, float, float)
+    pointDragFinished = Signal()
     lockTargetDragged = Signal(float, float)
     def __init__(self, pixmap):
         super().__init__() 
@@ -65,7 +66,7 @@ class FieldImage(QWidget):
     
     # if the left mouse button is pressed, check if a control point is at same coordinate
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:# and globals.currentViewMode == "Pathing":
+        if event.button() == Qt.MouseButton.LeftButton and globals.currentViewMode == "Pathing":
             field = self.field_rect()
             if self.lock_target is not None:
                 center = self.to_pixel(field, *self.lock_target)
@@ -115,8 +116,13 @@ class FieldImage(QWidget):
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             if self.dragging_lock_target or self.drag_row is not None:
+                finished_point_drag = self.drag_row is not None
                 self.dragging_lock_target = False
                 self.drag_row = None
+
+                if finished_point_drag:
+                    self.pointDragFinished.emit()
+
                 event.accept()
                 return
 

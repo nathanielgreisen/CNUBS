@@ -8,7 +8,8 @@
     - Feedback gain is now exported alongside the other data which is used for error handling.
     - The final sample is entirely 404s to mark that it does not exist, which is something that users will have to handle on their own in the V5 code. 404 should NOT be used as a correct feedback gain, because it could break things.
 - Creating any control point makes the current selected control point that new control point.
-- Improved control point algorithm efficiency, so everything should look a lot smoother
+- Improved control point algorithm efficiency, so everything should look a lot smoother.
+    - This was done by both removing redundancy of code and making the result in the left sidebar not fully update every instant a control point is moved.
 
 ## 1.1.2
 

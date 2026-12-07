@@ -75,16 +75,27 @@ def initPathingTab():
     
     # refresh graphics and result
     def refresh_u():
-        u = u_slider.value()/1000
-        u_label.setText(f"u: {u:.2f}")
+        u = u_slider.value() / 1000
         point = evaluateSinglePoint(spline, u)
         heading = headingEditor.heading_at_u(u)
-        globals.get_field_image().updateU(point.x, point.y, heading)
-        result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
-    
+
+        field = globals.get_field_image()
+        field.updateU(point.x, point.y, heading)
+
+        if field.drag_row is None:
+            u_label.setText(f"u: {u:.2f}")
+            result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
+
     def refresh_path_view(points):
         update_active_path()
         drawPath(points, spline)
+
+        if globals.get_field_image().drag_row is None:
+            headingEditor.refresh_settings()
+
+        refresh_u()
+
+    def finish_point_drag():
         headingEditor.refresh_settings()
         refresh_u()
 
@@ -137,6 +148,7 @@ def initPathingTab():
     headingEditor.segmentsChanged.connect(refresh_lock_target)
     headingEditor.segmentsChanged.connect(update_active_path)
     globals.get_field_image().lockTargetDragged.connect(move_lock_target)
+    globals.get_field_image().pointDragFinished.connect(finish_point_drag)
     refresh_lock_target()
     
     # handle all of the connections
