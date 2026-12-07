@@ -4,9 +4,6 @@ from typing import TYPE_CHECKING
 # The active path accessed from the editor, used for TOPP-RA
 active_path: tuple[PreparedSpline, ConstantHeadingSetting | LinearHeadingSetting] | None = None
 
-# The current control points
-points = []
-
 # This is the current view mode of the application, it can either be `path` mode or `flag` mode.
 currentViewMode = "Pathing" # OR "Flagging"
 

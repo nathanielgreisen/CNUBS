@@ -22,6 +22,7 @@ class FieldImage(QWidget):
         self.currentControlPoint = None # This is the last touched control point
         self.snapping = None # this is the snapping value, None means no snapping, otherwise it is the snapping value in millimeters
         self.u_heading = None # this is the heading at any given u point
+        self.spline: PreparedSpline | None = None # this is the current spline, used for drawing the path
         
         self.drag_row: int | None = None # this is the row of the control point being dragged
         self.lock_target = None # this is the lock target being dragged
@@ -64,7 +65,7 @@ class FieldImage(QWidget):
     
     # if the left mouse button is pressed, check if a control point is at same coordinate
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and globals.currentViewMode == "Pathing":
+        if event.button() == Qt.MouseButton.LeftButton:# and globals.currentViewMode == "Pathing":
             field = self.field_rect()
             if self.lock_target is not None:
                 center = self.to_pixel(field, *self.lock_target)
@@ -232,11 +233,8 @@ class FieldImage(QWidget):
                     painter.drawEllipse(center, 6, 6)
             else: # Flagging mode
                 # Draws the flagged u values as perpendicular lines to the path
-                if self.flagged_u_values:
-                    # get the control points and create the spline
-                    points = globals.points
-                    knots = [0.0] * 5 + [i / (len(points) - 4) for i in range(1, len(points) - 4)] + [1.0] * 5
-                    spline = PreparedSpline(points, knots)
+                if self.flagged_u_values and self.spline is not None:
+                    spline = self.spline
                     pen = QPen()
                     pen.setColor(QColor("#FF9800"))
                     pen.setWidth(3)
@@ -275,7 +273,8 @@ class FieldImage(QWidget):
             self.update()
     
     # gets the new control points and updates image
-    def updatePath(self, points, samples):
+    def updatePath(self, points, samples, spline: PreparedSpline):
+        self.spline = spline
         self.control_points = [(p.x, p.y) for p in points]
         self.path_points = [(p.x, p.y) for p in samples]
         self.update()

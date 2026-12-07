@@ -29,11 +29,14 @@ def initPathingTab():
     
     u_slider, u_label, u_play = initUSlider(left_layout) # create the u slider and label
     
+    initial_points, initial_knots = read_spline_inputs(input_grid)
+    spline = PreparedSpline(initial_points, initial_knots)
+    
     def tangent_at_u(u, offset_degrees=0.0):
-        return tangentAtU(input_grid, u, offset_degrees)
+        return tangentAtU(spline, u, offset_degrees)
     
     def lock_at_u(u, target_x, target_y):
-        position = generatePoint(input_grid, u)
+        position = evaluateSinglePoint(spline, u)
         target = Point(target_x, target_y)
 
         try:
@@ -64,8 +67,7 @@ def initPathingTab():
         else:
             return
         
-        points, knots = read_spline_inputs(input_grid)
-        globals.active_path = (PreparedSpline(points, knots), heading) # set the active path to current path w/ heading
+        globals.active_path = (spline, heading) # set the active path to current path w/ heading
     
     # show result
     result = QLabel(f"Result: 0.00, 0.00") # default display
@@ -75,15 +77,22 @@ def initPathingTab():
     def refresh_u():
         u = u_slider.value()/1000
         u_label.setText(f"u: {u:.2f}")
-        point = generatePoint(input_grid, u)
+        point = evaluateSinglePoint(spline, u)
         heading = headingEditor.heading_at_u(u)
         globals.get_field_image().updateU(point.x, point.y, heading)
         result.setText(f"Result: {point.x:.2f}, {point.y:.2f}")
-    def refresh():
+    
+    def refresh_path_view(points):
         update_active_path()
-        drawPath(input_grid)
+        drawPath(points, spline)
         headingEditor.refresh_settings()
         refresh_u()
+
+    def refresh():
+        nonlocal spline
+        points, knots = read_spline_inputs(input_grid)
+        spline = PreparedSpline(points, knots)
+        refresh_path_view(points)
         
     def set_point_from_drag(row: int, x: float, y: float):
         x_item = input_grid.itemAtPosition(row, 0)
@@ -94,11 +103,14 @@ def initPathingTab():
         y_box = y_item.widget()
         if not isinstance(x_box, QDoubleSpinBox) or not isinstance(y_box, QDoubleSpinBox): return
         
+        previous = (x_box.value(), y_box.value())
+
         with QtCore.QSignalBlocker(x_box), QtCore.QSignalBlocker(y_box):
             x_box.setValue(x)
             y_box.setValue(y)
-            
-        refresh()
+
+        if (x_box.value(), y_box.value()) != previous:
+            refresh()
     
     def refresh_lock_target():
         globals.get_field_image().set_lock_target(headingEditor.selected_lock_target())
@@ -129,11 +141,12 @@ def initPathingTab():
     
     # handle all of the connections
     handleConnections(headingEditor, u_play, u_slider, input_grid, refresh, refresh_u, set_point_from_drag, fields, addPtBtn, removePtBtn, snappingDropDown)
+    refresh_path_view(initial_points) # draw the initial path
 
     left_layout.addStretch()
     return left_panel
 
-# 
+# creates the snapping dropdown and returns it
 def initSnappingDropDown(left_layout):
     h_box = QHBoxLayout()
     left_layout.addLayout(h_box)
@@ -158,8 +171,6 @@ def handleConnections(headingEditor, u_play, u_slider, input_grid, refresh, refr
     snappingDropDown.currentIndexChanged.connect(lambda: globals.get_field_image().setSnapping(snappingDropDown.currentIndex())) # set snapping
     u_slider.valueChanged.connect(refresh_u) # refresh u when the slider is moved
     for field in fields: field.valueChanged.connect(refresh) # refresh path when controlpoint move
-    
-    refresh() # generate the path on startup
 
 # Creates the animation for u slider
 def createAnimations(u_slider, u_play):
@@ -310,13 +321,6 @@ def initUSlider(left_layout):
     
     return u_slider, u_label, u_play
 
-def generatePoint(input_grid: QGridLayout, u_value):
-    points, knots = read_spline_inputs(input_grid)
-    spline = PreparedSpline(points, knots) # idk why we are doing this now
-    
-    point = evaluateSinglePoint(spline, u_value)
-    return point
-
 def read_spline_inputs(input_grid):
     points = readControlPoints(input_grid)
     degree = 4
@@ -325,9 +329,7 @@ def read_spline_inputs(input_grid):
     knots = [0.0] * 5 + interiorKnots + [1.0] * 5
     return points, knots
 
-def tangentAtU(input_grid, u, offset_degrees=0.0):
-    points, knots = read_spline_inputs(input_grid)
-    spline = PreparedSpline(points, knots)
+def tangentAtU(spline, u, offset_degrees=0.0):
     derivative = evaluateSplineDerivative(spline, u)
     try:
         return tangentHeading(
@@ -338,17 +340,13 @@ def tangentAtU(input_grid, u, offset_degrees=0.0):
     except ValueError:
         return None
 
-def drawPath(input_grid: QGridLayout):
-    samples = [ # creating the samples to draw the path
-        generatePoint(input_grid, i / 200.0) # was 100 but i changed to 200 to make it smoother
-        for i in range(201)
-    ]
-    globals.get_field_image().updatePath(readControlPoints(input_grid),samples)
+def drawPath(points, spline: PreparedSpline):
+    samples = [evaluateSinglePoint(spline, i / 200.0) for i in range(201)]
+    globals.get_field_image().updatePath(points, samples, spline)
     
 def readControlPoints(grid):
     points = [Point(
                 grid.itemAtPosition(row,0).widget().value(), 
                 grid.itemAtPosition(row,1).widget().value()) 
               for row in range(grid.count() // 2)]
-    globals.points = points
     return points
