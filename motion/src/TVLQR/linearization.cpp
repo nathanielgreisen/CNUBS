@@ -49,13 +49,6 @@ ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, con
 
     Eigen::Matrix3d bodyVelocityResponse = prepared.bodyVelocityResponse;
     Eigen::Vector3d bodyAcceleration = prepared.bodyVelocityResponse * bodyVelocity;
-    const Eigen::Matrix3d frameResponse = dynamics.accelerationFromVoltage * dynamics.voltageFromFrameRotation;
-    Eigen::Matrix3d frameJacobian;
-    frameJacobian << 0.0, bodyVelocity.z(), bodyVelocity.y(),
-        -bodyVelocity.z(), 0.0, -bodyVelocity.x(),
-        0.0, 0.0, 0.0;
-    bodyAcceleration -= frameResponse * bodyFrameRotation(bodyVelocity);
-    bodyVelocityResponse -= frameResponse * frameJacobian;
 
     // iterates through all eight drive motors to determine the summed voltage effects on the robot 
     for (std::size_t i = 0; i < motorVoltages.size(); i++) {

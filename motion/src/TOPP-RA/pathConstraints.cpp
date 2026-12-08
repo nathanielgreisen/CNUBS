@@ -3,14 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-// Positive-speed voltage. For winding current, slope excludes back-EMF.
-static WheelFrictionResponse evaluateSpeedVoltage(const WheelSettings& wheel, double speed, double slope) {
-    auto response = evaluateWheelFriction(wheel, speed);
-    response.voltage += slope * speed;
-    response.voltageDerivative += slope;
-    return response;
-}
-
 // constraints for one u value
 static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSettings& settings, const WheelPathCoefficients& coefficients, const DrivePathVoltageCoefficients& voltageCoefficients, 
     double pathSpeedEstimate, const WheelPathCoefficients* previousCoefficients = nullptr, const WheelPathCoefficients* nextCoefficients = nullptr) {
@@ -19,8 +11,11 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
     const bool useVoltageModel = pathSpeedEstimate >= 0.0;
     std::vector<LinearPathConstraint> constraints;
 
-    constraints.reserve(settings.wheels.size() * 7 + 1);
+    // five inequalities per wheel plus z >= 0
+    constraints.reserve(settings.wheels.size() * 5 + 1);
     const double planningVoltage = settings.maximumVoltage * 0.99;
+    constexpr double speedVoltageFraction = 0.75;
+
     // inequality rules 
     for (std::size_t i = 0; i < settings.wheels.size(); i++) {
         const WheelSettings& wheel = settings.wheels[i];
@@ -28,27 +23,23 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
         const double cPrime = coefficients.speedCoefficientDerivative[i];
         const double voltageA = voltageCoefficients.accelerationCoefficient[i];
         const double voltageB = voltageCoefficients.squaredSpeedCoefficient[i];
-        const double maximumSpeed = wheel.maxSpeed;
-        const double currentVoltage = wheel.resistance * wheel.maximumCurrent * 0.99;
-        const double currentSlope = wheel.kV - wheel.backEmf;
-        const double absC = std::abs(c);
-        double speedLimit = maximumSpeed;
-        if (!useVoltageModel && absC >= coefficientEpsilon) {
-            // Seed the first pass with headroom for acceleration.
-            constexpr double cruiseFraction = 0.75;
-            double low = 0.0, high = maximumSpeed;
-            for (int iteration = 0; iteration < 30; ++iteration) {
-                const double middle = (low + high) * 0.5;
-                if (evaluateSpeedVoltage(wheel, middle, wheel.kV).voltage <= cruiseFraction * planningVoltage &&
-                    evaluateSpeedVoltage(wheel, middle, currentSlope).voltage <= cruiseFraction * currentVoltage) {
-                    low = middle;
-                } else {
-                    high = middle;
-                }
-            }
-            speedLimit = low;
+        const double availableVoltage = planningVoltage - wheel.kS;
+
+        // accounts if friction alone exceeds voltage limit
+        if (availableVoltage < 0.0) {
+            return {{0.0, 0.0, -1.0}};
         }
-        constraints.push_back({0.0, c * c, speedLimit * speedLimit});
+
+        // finds the maximum allowed wheel speed 
+        double maximumSpeed = static_cast<double>(wheel.maxSpeed);
+
+        if (!useVoltageModel) {
+            const double voltageLimitedSpeed = availableVoltage * speedVoltageFraction / wheel.kV;
+            maximumSpeed = std::min(maximumSpeed, voltageLimitedSpeed);
+        }
+
+        // speed magnitude limit
+        constraints.push_back({0.0, c * c, maximumSpeed * maximumSpeed});
 
         // determines wheel direction change between two samples
         const auto reversesDirection = [&](const WheelPathCoefficients* neighbor) {
@@ -75,34 +66,42 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
             constraints.push_back({-c, -cPrime, limit}); // lower
         }
 
-        const auto addVoltageBounds = [&](double limit, double slope) {
-            if (absC < coefficientEpsilon || maximumSpeed == 0.0) {
-                constraints.push_back({voltageA, voltageB, limit});
-                constraints.push_back({-voltageA, -voltageB, limit});
-                return;
-            }
-            const double direction = std::copysign(1.0, c);
-            if (!useVoltageModel) {
-                constraints.push_back({direction * voltageA, direction * voltageB,
-                    limit - evaluateSpeedVoltage(wheel, speedLimit, slope).voltage});
-                constraints.push_back({-direction * voltageA, -direction * voltageB, limit});
-                return;
-            }
+        // acceleration-voltage limits when there is no previous speed estimate 
+        if (!useVoltageModel) {
+            const double accelerationVoltage = availableVoltage * (1.0 - speedVoltageFraction);
+            
+            // upper acceleration-voltage limit
+            constraints.push_back({voltageA, voltageB, accelerationVoltage});
 
-            // As a function of squared path speed, speed voltage is concave.
-            // A tangent bounds it above for driving, and a chord bounds it below for braking.
-            const double maxPathSpeed = maximumSpeed / absC;
-            const double s0 = std::clamp(pathSpeedEstimate, minimumTangentFraction * maxPathSpeed, maxPathSpeed);
-            const auto response = evaluateSpeedVoltage(wheel, absC * s0, slope);
-            const double slopeAtEstimate = response.voltageDerivative * absC / (2.0 * s0);
-            const double chord = evaluateSpeedVoltage(wheel, maximumSpeed, slope).voltage / (maxPathSpeed * maxPathSpeed);
-            constraints.push_back({direction * voltageA, direction * voltageB + slopeAtEstimate,
-                limit - response.voltage + slopeAtEstimate * s0 * s0});
-            constraints.push_back({-direction * voltageA, -direction * voltageB - chord, limit});
-        };
-        addVoltageBounds(planningVoltage, wheel.kV);
-        // R*I = V - back-EMF. Speed-dependent friction still draws current.
-        addVoltageBounds(currentVoltage, currentSlope);
+            // lower acceleration-voltage limit
+            constraints.push_back({-voltageA, -voltageB, accelerationVoltage});
+        
+            continue;
+        }
+
+        // acceleration-voltage limits when wheel's planned speed is essentially zero
+        const double absC = std::abs(c);
+
+        if (absC < coefficientEpsilon) {
+            // upper acceleration-voltage limit
+            constraints.push_back({voltageA, voltageB, availableVoltage});
+           
+            // lower acceleration-voltage limit
+            constraints.push_back({-voltageA, -voltageB, availableVoltage});
+
+            continue;
+        }
+
+        // driving and braking voltage constraints
+        const double sigma = (c > 0.0) ? 1.0 : -1.0;
+        const double maxPathSpeed = maximumSpeed / absC;
+        const double s0 = std::clamp(pathSpeedEstimate, minimumTangentFraction * maxPathSpeed, maxPathSpeed);
+
+        // driving constraint
+        constraints.push_back({sigma * voltageA, sigma * voltageB + wheel.kV * absC / (2.0 * s0), availableVoltage - wheel.kV * absC * s0 / 2.0});
+
+        // braking constraint
+        constraints.push_back({-sigma * voltageA, -sigma * voltageB - wheel.kV * absC / maxPathSpeed, planningVoltage});    
     }
 
     // squared parameter speed cannot be negative

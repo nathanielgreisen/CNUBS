@@ -67,15 +67,6 @@ double ParameterTimeLaw::duration() const {
     return timestamps.back();
 }
 
-void ParameterTimeLaw::slowDown(double factor) {
-    for (double& time : timestamps) {
-        time *= factor;
-    }
-    for (double& speed : squaredSpeeds) {
-        speed /= factor * factor;
-    }
-}
-
 // finds u(t) -- gives parameter position, speed, and acceleration at a given time
 std::optional<ParameterState> ParameterTimeLaw::evaluate(double timeMs) const {
     const std::size_t sampleCount = parameters.size();
@@ -95,16 +86,12 @@ std::optional<ParameterState> ParameterTimeLaw::evaluate(double timeMs) const {
     const double deltaU = parameters[segmentIndex + 1] - parameters[segmentIndex];
     const double acceleration = (nextSquaredSpeed - squaredSpeed) / (2.0 * deltaU);
     const double startingSpeed = std::sqrt(squaredSpeed);
-    const double endingSpeed = std::sqrt(nextSquaredSpeed);
-    const double fraction = (timeMs - timestamps[segmentIndex]) /
-        (timestamps[segmentIndex + 1] - timestamps[segmentIndex]);
-    const double speed = std::lerp(startingSpeed, endingSpeed, fraction);
-    // Integrate the linear speed profile as a fraction of the segment's total travel.
-    // Interpolation keeps samples just before a retimed stop inside the segment.
-    const double distanceFraction = fraction * (startingSpeed + speed) / (startingSpeed + endingSpeed);
+    const double elapsedTime = timeMs - timestamps[segmentIndex];
+
+    // stores parameter position, speed, and acceleration within the segment
     ParameterState state{
-        std::lerp(parameters[segmentIndex], parameters[segmentIndex + 1], std::clamp(distanceFraction, 0.0, 1.0)),
-        speed,
+        static_cast<double>(parameters[segmentIndex]) + startingSpeed * elapsedTime / 1000.0 + 0.5 * acceleration * elapsedTime * elapsedTime / 1000000.0, 
+        startingSpeed + acceleration * elapsedTime / 1000.0,
         acceleration
     };
 

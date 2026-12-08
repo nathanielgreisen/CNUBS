@@ -81,8 +81,6 @@ PYBIND11_MODULE(motion, m) {
         const auto result = prepareSamples(samplePeriodMs);
         if (const auto* error = std::get_if<PlanningError>(&result)) {
             if (*error == PlanningError::InvalidSamplePeriod) throw std::runtime_error("Sample period must be greater than zero.");
-              if (*error == PlanningError::MotorCurrentLimitExceeded) throw std::runtime_error("Trajectory exceeds a motor current limit.");
-              if (*error == PlanningError::BatteryCurrentLimitExceeded) throw std::runtime_error("Trajectory exceeds the estimated battery current budget.");
             throw std::runtime_error("Trajectory planning failed (error " + std::to_string(static_cast<int>(*error)) + ").");
         }
         return std::get<std::size_t>(result);
