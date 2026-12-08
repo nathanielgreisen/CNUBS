@@ -3,7 +3,6 @@
 #include <limits>
 #include <Eigen/QR>
 #include <Eigen/Cholesky>
-#include <limits>
 
 // finds the relationship between all eight motor voltages and the robot's forward, sideways, and turning accelerations
 std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
@@ -41,7 +40,7 @@ std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& d
         return std::nullopt;
     }  
 
-    // calculates which motors must acclerate and what the corresponding voltage is
+    // calculates which motors must accelerate and what the corresponding voltage is
     const Eigen::Matrix3d bodyInertia = Eigen::Vector3d(modelSettings.massKg, modelSettings.massKg, modelSettings.yawInertiaKgM2).asDiagonal();
     const Eigen::Matrix<double, 8, 3> wheelInertia = inertia.matrix().asDiagonal() * wheelMap;
     const Eigen::Matrix3d effectiveInertia = bodyInertia + wheelMap.transpose() * wheelInertia;

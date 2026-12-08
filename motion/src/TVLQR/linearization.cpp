@@ -49,12 +49,12 @@ ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, con
 
     Eigen::Matrix3d bodyVelocityResponse = prepared.bodyVelocityResponse;
     Eigen::Vector3d bodyAcceleration = prepared.bodyVelocityResponse * bodyVelocity;
-    const Eigen::Matrix3d frameResponse = dynamics.accelerationFromVoltage * dynamics.voltageFromAcceleration;
+    const Eigen::Matrix3d frameResponse = dynamics.accelerationFromVoltage * dynamics.voltageFromFrameRotation;
     const Eigen::Vector3d frameRotation{bodyVelocity.z() * bodyVelocity.y(), -bodyVelocity.z() * bodyVelocity.x(), 0.0};
     Eigen::Matrix3d frameJacobian;
     frameJacobian << 0.0, bodyVelocity.z(), bodyVelocity.y(), -bodyVelocity.z(), 0.0, -bodyVelocity.x(), 0.0, 0.0, 0.0;
 
-    // how much to change accleration and what the corresponding changes to velocity will be
+    // how much to change acceleration and what the corresponding changes to velocity will be
     bodyAcceleration -= frameResponse * frameRotation;
     bodyVelocityResponse -= frameResponse * frameJacobian;
 

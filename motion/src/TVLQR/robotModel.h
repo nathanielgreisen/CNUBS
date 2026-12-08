@@ -26,7 +26,7 @@ struct PreparedDriveDynamics {
     Eigen::Matrix<double, 8, 3> voltageFromAcceleration;
 
     // rows: voltage correction per motor
-    // columns: forward, left, and angular componets of the accleration correction 
+    // columns: forward, left, and angular components of the acceleration correction 
     Eigen::Matrix<double, 8, 3> voltageFromFrameRotation;
 };
 

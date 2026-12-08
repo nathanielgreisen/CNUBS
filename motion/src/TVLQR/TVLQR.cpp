@@ -2,7 +2,7 @@
 #include <Eigen/Cholesky>
 #include <cmath>
 
-// calculates the gain for how strongly each motor should respond the the different types of errors 
+// calculates the gain for how strongly each motor should respond to the different types of errors 
 std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel& model, const StateMatrix& nextCostToGo, const StateMatrix& stateCost, const VoltageCostMatrix& voltageCost) {
     const Eigen::Matrix<double, 8, 6> inputFutureCost = model.B.transpose() * nextCostToGo;
     const VoltageCostMatrix correctionCost = voltageCost + inputFutureCost * model.B;
@@ -16,7 +16,7 @@ std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel&
 
     RiccatiStepResult result;
 
-    // calcuates the gain matrix
+    // calculates the gain matrix
     result.gain = solver.solve(stateCorrectionRelationship);
 
     // check the gain validity
@@ -26,7 +26,7 @@ std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel&
 
     const StateMatrix correctedTransition = model.A - model.B * result.gain;
 
-    // combines the costs of hte current state error, the future error, and the voltage correction
+    // combines the costs of the current state error, the future error, and the voltage correction
     result.costToGo = stateCost + correctedTransition.transpose() * nextCostToGo * correctedTransition + result.gain.transpose() * voltageCost * result.gain;
     result.costToGo = (0.5 * (result.costToGo + result.costToGo.transpose()).eval());
 

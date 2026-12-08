@@ -139,7 +139,7 @@ namespace {
         return table; 
     }
 
-    // checks electical constraints at one instant of a planned trajectory
+    // checks electrical constraints at one instant of a planned trajectory
     std::optional<PlanningError> checkElectricalLimits(const DriveSettings& settings, const std::array<float, 8>& speedCoefficients, double pathSpeed, const std::array<double, 8>& voltages) {
         double motorPower = 0.0;
 
@@ -168,7 +168,7 @@ namespace {
         return std::nullopt;
     }
 
-    // checks the entire planned trajectory for electical limit violations
+    // checks the entire planned trajectory for electrical limit violations
     std::optional<PlanningError> checkElectricalTrajectory(const PreparedSpline& spline, const HeadingSettings& heading, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const PreparedDriveDynamics& dynamics, const ParameterTimeLaw& timeLaw, const std::vector<TrajectoryReferenceSample>& rows, std::uint32_t samplePeriodMs) {
         const auto checkAt = [&](double time, std::size_t heldIndex)->std::optional<PlanningError> {
@@ -190,7 +190,7 @@ namespace {
                 return error;
             }
 
-            // creates temporaory stoage for the eight motor voltages for limit validation
+            // creates temporary storage for the eight motor voltages for limit validation
             std::array<double, 8> heldVoltage;
             for (std::size_t i = 0; i < heldVoltage.size(); ++i) {
                 // Match the frontend's three-decimal rounding and TRJ1's float storage.
@@ -215,7 +215,7 @@ namespace {
             const double end = times[i];
             const auto count = static_cast<std::size_t>(std::ceil((end - start) / checkPeriodMs));
             
-            for (std::size_t j = 0; j < count; ++j) {
+            for (std::size_t j = 0; j < count; j++) {
                 const double time = start + (end - start) * (static_cast<double>(j) / count);
                 
                 if (const auto error = checkSample(time)) {
@@ -412,7 +412,7 @@ namespace {
 
             const bool electricalLimit = *error == PlanningError::VoltageLimitExceeded || *error == PlanningError::MotorCurrentLimitExceeded || *error == PlanningError::BatteryCurrentLimitExceeded;
 
-            // check electical validity
+            // check electrical validity
             if (!electricalLimit || attempt == maximumRetimingAttempts ||
                 startingParameterSpeed != 0.0 || endingParameterSpeed != 0.0) {
                 return *error;

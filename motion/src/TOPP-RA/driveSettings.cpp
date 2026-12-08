@@ -3,10 +3,10 @@
 
 DriveSettings makeDriveSettings() {
     DriveSettings settings{};
-    // universal constant contraints
+    // universal constant constraints
     settings.maximumVoltage = 8.5;         // voltages limit per motor
     settings.batteryVoltage = 11.8;        // battery under load
-    settings.maximumBatteryCurrent = 16.0; // overall batery current limit
+    settings.maximumBatteryCurrent = 16.0; // overall battery current limit
     settings.motorDriverEfficiency = 0.59; // fraction of battery power that reaches each motor
     settings.auxiliaryCurrent = 0.67;      // estimated current consumed aside from drive motors (brain, sensors, etc)
 
