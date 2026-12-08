@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QFormLayout, QGroupBox, QHBoxLayout, QScrollArea, QSizePolicy, QWidget, QVBoxLayout, QLabel, QPushButton, QDoubleSpinBox, QToolButton,QComboBox
+from PySide6.QtWidgets import QFormLayout, QGroupBox, QHBoxLayout, QLineEdit, QScrollArea, QSizePolicy, QWidget, QVBoxLayout, QLabel, QPushButton, QDoubleSpinBox, QToolButton, QGridLayout
 from PySide6.QtCore import Qt
 import general.globals as globals
 
@@ -47,10 +47,10 @@ class FlaggingTab(QWidget):
         flagSettingsLayout = self.findChild(QFormLayout, f"flagSettingsLayout_{uDict}")
         addFlagButton.setChecked(False)
         
-        if flagLabel and flagSettingsLayout:
+        if flagLabel and flagSettingsLayout: # do they exist
             if type == "function":
                 currentID = len(globals.flags[uDict]["functions"]) + 1
-                globals.flags[uDict]["functions"].append({"id": currentID, "function": "temp", "args": {}})
+                globals.flags[uDict]["functions"].append({"id": currentID, "function": "temp", "args": {}}) # examples
                 
                 currentNum = int(flagLabel.text().split()[0])
                 flagLabel.setText(f"{currentNum + 1} Flag(s)")
@@ -58,7 +58,7 @@ class FlaggingTab(QWidget):
                 if globals.flags[uDict]["heading"] is None:
                     currentNum = int(flagLabel.text().split()[0])
                     flagLabel.setText(f"{currentNum + 1} Flag(s)")
-                globals.flags[uDict]["heading"] = {"mode": "constant", "angle_deg": 0.0}
+                globals.flags[uDict]["heading"] = {"mode": "constant", "angle_deg": 0.0} # these are examples
                 
         self.displayFlags(uDict)
         
@@ -68,6 +68,8 @@ class FlaggingTab(QWidget):
         flagSettingsLayout = QFormLayout()
         flagBox.setLayout(flagSettingsLayout)
         flagSettingsLayout.setObjectName(f"flagSettingsLayout_{uDict}")
+        flagSettingsLayout.setContentsMargins(8,8,8,8)
+        flagSettingsLayout.setVerticalSpacing(5)
         
         addFlagButton = QPushButton("Add Flag")
         flagSettingsLayout.addRow(addFlagButton)
@@ -107,13 +109,74 @@ class FlaggingTab(QWidget):
         
         # Display the function flags for this uDict
         for flag in globals.flags[uDict]["functions"]:
-            flagWidget = QLabel(str(flag))
+            flagWidget = self.createFlagSettingsWidget(flag, False)
             flagSettingsLayout.insertRow(flagSettingsLayout.rowCount() - 2, flagWidget)
             
         # display heading flag
         if globals.flags[uDict]["heading"] is not None:
-            flagWidget = QLabel(str(globals.flags[uDict]["heading"]))
+            flagWidget = self.createFlagSettingsWidget(globals.flags[uDict]["heading"], True)
             flagSettingsLayout.insertRow(flagSettingsLayout.rowCount() - 2, flagWidget)
+
+    def createFlagSettingsWidget(self, flag, heading=False):
+        # create the entire flag settings widget
+        flagSettingsWidget = QWidget()
+        flagSettingsLayout = QVBoxLayout(flagSettingsWidget)
+        flagSettingsLayout.setContentsMargins(0, 0, 0, 0)
+        flagSettingsLayout.setSpacing(2)
+        
+        # create the main flag button
+        mainFlagButton = QToolButton()
+        mainFlagButtonLayout = QVBoxLayout(mainFlagButton)
+        mainFlagButton.setCheckable(True)
+        mainFlagButton.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        mainFlagButtonLayout.setContentsMargins(10, 6, 10, 6)
+        mainFlagButtonLayout.setSpacing(2)
+        
+        # create message box for flag settings
+        flagSettingsMessageBox = QWidget()
+        flagSettingsMessageBox.setVisible(False)
+        settings = QGridLayout(flagSettingsMessageBox)
+        
+        settings.setContentsMargins(10, 8, 10, 8)
+        settings.setHorizontalSpacing(8)
+        settings.setVerticalSpacing(5)
+        settings.setColumnStretch(1, 1) # add gap
+        settings.setColumnStretch(2, 2)
+
+        settingsTitle = "Heading Flag Settings"
+        
+
+
+
+        if not heading:
+            # flag information labels
+            mainFlagButtonFunction = QLabel(f"<b>{flag.get('function')}</b>")
+            mainFlagButtonLayout.addWidget(mainFlagButtonFunction)
+            mainFlagButtonArgs = QLabel(f"{flag.get('args')}")
+            mainFlagButtonLayout.addWidget(mainFlagButtonArgs)
+            mainFlagButton.setMinimumHeight(mainFlagButtonLayout.sizeHint().height()) # fix height
+            
+            # title and function
+            settings.addWidget(QLabel("<b>V5 Function Settings</b>"), 0, 0, 1, 3)
+            settings.addWidget(QLabel("Function"), 1, 0)
+            functionInput = QLineEdit(flag.get("function") or "")
+            functionInput.textChanged.connect(lambda text: flag.update({"function": text}))
+            functionInput.textChanged.connect(lambda: mainFlagButtonFunction.setText(f"<b>{flag.get('function')}</b>"))
+            settings.addWidget(functionInput, 1, 2)
+            #args
+            settings.addWidget(QLabel("Arguments"), 2, 0)
+            argsInput = QLineEdit(str(flag.get("args", {})))
+            argsInput.textChanged.connect(lambda text: flag.update({"args": eval(text)}))
+            argsInput.textChanged.connect(lambda: mainFlagButtonArgs.setText(f"{flag.get('args')}"))
+            settings.addWidget(argsInput, 2, 2)
+        
+        # connection
+        mainFlagButton.toggled.connect(flagSettingsMessageBox.setVisible)
+        
+        # add button and box to main layout
+        flagSettingsLayout.addWidget(mainFlagButton)
+        flagSettingsLayout.addWidget(flagSettingsMessageBox)
+        return flagSettingsWidget
 
     def displayMarker(self, uDict):
         if not globals.flags.get(uDict): # look to see if it already exists
