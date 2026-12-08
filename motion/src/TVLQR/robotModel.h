@@ -11,11 +11,11 @@ struct RobotAcceleration {
     double angular;
 };
 
-// TODO: replace these provisional values with measured robot parameters
 struct RobotModelSettings {
-    double massKg = 10.0; // kilograms
-    double rotationalInertiaKgMm2 = 100000.0; // kilograms · millimeters²
+    double massKg = 8.437; // kilograms (approx 18.6 lb)
+    double yawInertiaKgM2 = 0.181; // kg·m²
 
+    // TODO: untuned values. 
     // Force per volt, in kg·mm/(s²·V), for each motor.
     std::array<double, 8> motorForcePerVolt{
         1000.0, 1000.0,
@@ -33,6 +33,10 @@ struct PreparedDriveDynamics {
     // rows: eight motor voltages
     // columns: forward, left, angular acceleration
     Eigen::Matrix<double, 8, 3> voltageFromAcceleration;
+
+    // rows: voltage correction per motor
+    // columns: forward, left, and angular componets of the accleration correction 
+    Eigen::Matrix<double, 8, 3> voltageFromFrameRotation;
 };
 
 struct DrivePathVoltageCoefficients {

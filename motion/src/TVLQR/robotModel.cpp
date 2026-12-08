@@ -1,35 +1,60 @@
 #include "robotModel.h"
 #include <cmath>
 #include <Eigen/QR>
+#include <Eigen/Cholesky>
 
 // finds the relationship between all eight motor voltages and the robot's forward, sideways, and turning accelerations
 std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
     PreparedDriveDynamics result;
 
+    // check voltage validity
+    if (!areVoltageSettingsValid(driveSettings) || !std::isfinite(modelSettings.massKg) || modelSettings.massKg <= 0.0 || !std::isfinite(modelSettings.yawInertiaKgM2) || modelSettings.yawInertiaKgM2 <= 0.0) {
+        return std::nullopt;
+    }
+
+    // creates matrixes for inertia calculations
+    Eigen::Matrix<double, 8, 3> wheelMap;
+    Eigen::Array<double, 8, 1> inertia;       
+    Eigen::Array<double, 8, 1> torquePerVolt;
+
     // finds acceleration from voltage for each motor
     for (std::size_t i = 0; i < kinematics.size(); i++) {
         const WheelSettings& wheel = driveSettings.wheels[i];
         const WheelKinematics& coefficients = kinematics[i];
-        const double forceScalePerVolt = modelSettings.motorForcePerVolt[i] * wheel.radius;
-
-        result.accelerationFromVoltage(0, i) = forceScalePerVolt * coefficients.forwardCoefficient / modelSettings.massKg;
-        result.accelerationFromVoltage(1, i) = forceScalePerVolt * coefficients.leftCoefficient / modelSettings.massKg;
-        result.accelerationFromVoltage(2, i) = forceScalePerVolt * coefficients.rotationCoefficient / modelSettings.rotationalInertiaKgMm2;
+        wheelMap.row(i) << 1000.0 * coefficients.forwardCoefficient, 1000.0 * coefficients.leftCoefficient, coefficients.rotationCoefficient;
+        inertia[i] = wheel.reflectedInertia;
+        torquePerVolt[i] = wheel.torqueConstant / wheel.resistance;
     }
 
-    // uses Eigen to solve the matrix math backwards
-    const auto decomposition = result.accelerationFromVoltage.completeOrthogonalDecomposition();
+    // check wheel map validity
+    if (!wheelMap.allFinite()) {
+        return std::nullopt;
+    }
+
+    // calculates how each motor share the work to produce the desired force and torque
+    const auto torqueAllocation = wheelMap.transpose().completeOrthogonalDecomposition();
 
     // check validity
-    if (decomposition.rank() != 3) {
+    if (torqueAllocation.rank() != 3) {
         return std::nullopt;
     }  
 
-    // calculates the reverse relationship 
-    result.voltageFromAcceleration = decomposition.solve(Eigen::Matrix3d::Identity());
+    // calculates which motors must acclerate and what the corresponding voltage is
+    const Eigen::Matrix3d bodyInertia = Eigen::Vector3d(modelSettings.massKg, modelSettings.massKg, modelSettings.yawInertiaKgM2).asDiagonal();
+    const Eigen::Matrix<double, 8, 3> wheelInertia = inertia.matrix().asDiagonal() * wheelMap;
+    const Eigen::Matrix3d effectiveInertia = bodyInertia + wheelMap.transpose() * wheelInertia;
+    const Eigen::DiagonalMatrix<double, 3> toSI(0.001, 0.001, 1.0);
+    const Eigen::DiagonalMatrix<double, 3> fromSi(1000.0, 1000.0, 1.0);
+    const auto voltsPerTorque = torquePerVolt.inverse().matrix().eval();
+
+    // solves the matrixes to fill out the maps
+    result.accelerationFromVoltage = fromSi * effectiveInertia.llt().solve(
+        wheelMap.transpose() * torquePerVolt.matrix().asDiagonal());
+    result.voltageFromAcceleration = voltsPerTorque.asDiagonal() * (torqueAllocation.solve(bodyInertia) + wheelInertia) * toSI;
+    result.voltageFromFrameRotation = voltsPerTorque.asDiagonal() * wheelInertia * toSI;
 
     // check validity
-    if (!result.voltageFromAcceleration.allFinite()) {
+    if (!result.accelerationFromVoltage.allFinite() || !result.voltageFromAcceleration.allFinite() || !result.voltageFromFrameRotation.allFinite()) {
         return std::nullopt;
     }
 
@@ -105,7 +130,8 @@ RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, 
     // translates combined forces into predicted acceleration
     const double forwardAcceleration = forwardForce / modelSettings.massKg;
     const double leftAcceleration = leftForce / modelSettings.massKg;
-    const double angularAcceleration = turningTorque / modelSettings.rotationalInertiaKgMm2;
+    const double yawInertiaKgMm2 = modelSettings.yawInertiaKgM2 * 1'000'000.0;
+    const double angularAcceleration = turningTorque / yawInertiaKgMm2;
 
     // returns predicted acceleration that the motor voltages will produce from TOPP-RA
     return {
