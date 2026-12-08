@@ -16,6 +16,8 @@ class ParameterTimeLaw {
         static std::optional<ParameterTimeLaw> create(const std::vector<PathConstraintSample>& samples, std::vector<double> squaredSpeeds);
         std::optional<ParameterState> evaluate(double timeMs) const;
         double duration() const;
+        void slowDown(double factor);
+        const std::vector<double>& breakPoints() const {return timestamps;}
     private:
         ParameterTimeLaw() = default;
         std::vector<double> parameters;

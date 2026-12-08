@@ -14,15 +14,6 @@ struct RobotAcceleration {
 struct RobotModelSettings {
     double massKg = 8.437; // kilograms (approx 18.6 lb)
     double yawInertiaKgM2 = 0.181; // kg·m²
-
-    // TODO: untuned values. 
-    // Force per volt, in kg·mm/(s²·V), for each motor.
-    std::array<double, 8> motorForcePerVolt{
-        1000.0, 1000.0,
-        1000.0, 1000.0,
-        1000.0, 1000.0,
-        1000.0, 1000.0
-    };
 };
 
 struct PreparedDriveDynamics {

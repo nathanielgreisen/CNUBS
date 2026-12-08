@@ -34,7 +34,9 @@ enum class PlanningError {
     InvalidSamplePeriod,
     DriveDynamicsPreparationFailed,
     TVLQRPreparationFailed,
-    TVLQRGainsDoNotExist
+    TVLQRGainsDoNotExist,
+    MotorCurrentLimitExceeded, 
+    BatteryCurrentLimitExceeded
 };
 using PrepareSamplesResult = std::variant<std::size_t, PlanningError>;
 

@@ -1,7 +1,9 @@
 #include "robotModel.h"
 #include <cmath>
+#include <limits>
 #include <Eigen/QR>
 #include <Eigen/Cholesky>
+#include <limits>
 
 // finds the relationship between all eight motor voltages and the robot's forward, sideways, and turning accelerations
 std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
@@ -80,7 +82,8 @@ DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const Prepare
 
     // convert acceleration to voltage for each motor
     const Eigen::Matrix<double, 8, 1> accelerationVoltages = dynamics.voltageFromAcceleration * first;
-    const Eigen::Matrix<double, 8, 1> squaredSpeedVoltages = dynamics.voltageFromAcceleration * second;
+    const Eigen::Vector3d frameRotation{first.z() * first.y(), -first.z() * first.x(), 0.0};
+    const Eigen::Matrix<double, 8, 1> squaredSpeedVoltages = dynamics.voltageFromAcceleration * second + dynamics.voltageFromFrameRotation * frameRotation;
 
     DrivePathVoltageCoefficients result;
 
@@ -97,46 +100,41 @@ DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const Prepare
 // predicts drivetrain acceleration from state and motor voltages (determines how voltage change effect the robot's physical movement)
 RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, 
     const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
+    const auto dynamics = prepareDriveDynamics(driveSettings, kinematics, modelSettings);
+
+    // check validity
+    if (!dynamics) {
+        const double invalid = std::numeric_limits<double>::quiet_NaN();
+        return {invalid, invalid, invalid};
+    }
+
     // translates robot state into robot centric perspective 
     const double cosHeading = std::cos(state[2]);
     const double sinHeading = std::sin(state[2]);
     const double forwardVelocity = cosHeading * state[3] + sinHeading * state[4];
     const double leftVelocity = -sinHeading * state[3] + cosHeading * state[4];
     const double angularVelocity = state[5];
-
-    // physical robot forces
-    double forwardForce = 0.0;
-    double leftForce = 0.0;
-    double turningTorque = 0.0;
+    Eigen::Matrix<double, 8, 1> effectiveVoltage;
 
     // iterates through all eight motors and sums up each of their forces
     for (std::size_t i = 0; i < kinematics.size(); i++) {
         const WheelSettings& wheel = driveSettings.wheels[i];
         const WheelKinematics& coefficients = kinematics[i];
         const double wheelSpeed = coefficients.forwardCoefficient * forwardVelocity + coefficients.leftCoefficient * leftVelocity + coefficients.rotationCoefficient * angularVelocity;
-
-        // estimates voltage changes and pushing force 
         const double frictionCompensation = evaluateWheelFriction(wheel, wheelSpeed).voltage;
-        const double availableVoltage = motorVoltages[i] - wheel.kV * wheelSpeed - frictionCompensation;
-        const double motorForce = modelSettings.motorForcePerVolt[i] * availableVoltage;
-        const double forceScale = motorForce * wheel.radius;
-
-        // sums each individual force
-        forwardForce += forceScale * coefficients.forwardCoefficient;
-        leftForce += forceScale * coefficients.leftCoefficient;
-        turningTorque += forceScale * coefficients.rotationCoefficient;
+        
+        // motor's voltage after accounting for the voltage to keep the motor at its current speed
+        effectiveVoltage[i] = motorVoltages[i] - wheel.kV * wheelSpeed - frictionCompensation;
     }
 
-    // translates combined forces into predicted acceleration
-    const double forwardAcceleration = forwardForce / modelSettings.massKg;
-    const double leftAcceleration = leftForce / modelSettings.massKg;
-    const double yawInertiaKgMm2 = modelSettings.yawInertiaKgM2 * 1'000'000.0;
-    const double angularAcceleration = turningTorque / yawInertiaKgMm2;
+    const Eigen::Vector3d frameRotation{angularVelocity * leftVelocity, -angularVelocity * forwardVelocity, 0.0};
+    const Eigen::Vector3d acceleration = dynamics->accelerationFromVoltage *
+        (effectiveVoltage - dynamics->voltageFromFrameRotation * frameRotation);
 
     // returns predicted acceleration that the motor voltages will produce from TOPP-RA
     return {
-        cosHeading * forwardAcceleration - sinHeading * leftAcceleration,
-        sinHeading * forwardAcceleration + cosHeading * leftAcceleration,
-        angularAcceleration
+        cosHeading * acceleration.x() - sinHeading * acceleration.y(),
+        sinHeading * acceleration.x() + cosHeading * acceleration.y(),
+        acceleration.z()
     };
 }

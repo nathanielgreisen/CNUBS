@@ -139,6 +139,111 @@ namespace {
         return table; 
     }
 
+    // checks electical constraints at one instant of a planned trajectory
+    std::optional<PlanningError> checkElectricalLimits(const DriveSettings& settings, const std::array<float, 8>& speedCoefficients, double pathSpeed, const std::array<double, 8>& voltages) {
+        double motorPower = 0.0;
+
+        // checks for each of the eight motors
+        for (std::size_t i = 0; i < voltages.size(); i++) {
+            const auto& wheel = settings.wheels[i];
+            const double voltage = voltages[i];
+            const double wheelSpeed = speedCoefficients[i] * pathSpeed;
+            const double current = (voltage - wheel.backEmf * wheelSpeed) / wheel.resistance;
+
+            if (std::abs(voltage) > settings.maximumVoltage) {
+                return PlanningError::VoltageLimitExceeded;
+            }
+            if (std::abs(current) > wheel.maximumCurrent) {
+                return PlanningError::MotorCurrentLimitExceeded;
+            }
+
+            motorPower += std::max(0.0, voltage * current);
+        }
+
+        const double batteryCurrent = settings.auxiliaryCurrent + motorPower / (settings.batteryVoltage * settings.motorDriverEfficiency);
+
+        if (batteryCurrent > settings.maximumBatteryCurrent) {
+            return PlanningError::BatteryCurrentLimitExceeded;
+        }
+        return std::nullopt;
+    }
+
+    // checks the entire planned trajectory for electical limit violations
+    std::optional<PlanningError> checkElectricalTrajectory(const PreparedSpline& spline, const HeadingSettings& heading, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
+        const PreparedDriveDynamics& dynamics, const ParameterTimeLaw& timeLaw, const std::vector<TrajectoryReferenceSample>& rows, std::uint32_t samplePeriodMs) {
+        const auto checkAt = [&](double time, std::size_t heldIndex)->std::optional<PlanningError> {
+            const auto state = timeLaw.evaluate(time);
+            // check validity
+            if (!state) {
+                return PlanningError::TimeLawEvaluationFailed;
+            }
+
+            const auto path = evaluatePathing(spline, static_cast<float>(state->u), heading);
+            const auto wheels = calculateWheelPathCoefficients(kinematics, path);
+            const auto feedforward = calculateDrivePathVoltageCoefficients(dynamics, path);
+            const auto voltage = calculateVoltages(settings, wheels, feedforward, *state);
+
+            if (const auto* error = std::get_if<PlanningError>(&voltage)) {
+                return *error;
+            }
+            if (const auto error = checkElectricalLimits(settings, wheels.speedCoefficient, state->speed, std::get<std::array<double, 8>>(voltage))) {
+                return error;
+            }
+
+            // creates temporaory stoage for the eight motor voltages for limit validation
+            std::array<double, 8> heldVoltage;
+            for (std::size_t i = 0; i < heldVoltage.size(); ++i) {
+                // Match the frontend's three-decimal rounding and TRJ1's float storage.
+                heldVoltage[i] = static_cast<float>(
+                    std::nearbyint(rows[heldIndex].nominal_voltage[i] * 1000.0) / 1000.0);
+            }
+
+            return checkElectricalLimits(settings, wheels.speedCoefficient, state->speed, heldVoltage);
+        };
+
+        const auto checkSample = [&](double time) {
+            const auto heldIndex = std::min(
+                static_cast<std::size_t>(time / samplePeriodMs), rows.size() - 1);
+            return checkAt(time, heldIndex);
+        };
+
+        // checks for electrical violations in each TOPP-RA timing segment 
+        const auto& times = timeLaw.breakPoints();
+        constexpr double checkPeriodMs = 0.5;
+        for (std::size_t i = 1; i < times.size(); ++i) {
+            const double start = times[i - 1];
+            const double end = times[i];
+            const auto count = static_cast<std::size_t>(std::ceil((end - start) / checkPeriodMs));
+            
+            for (std::size_t j = 0; j < count; ++j) {
+                const double time = start + (end - start) * (static_cast<double>(j) / count);
+                
+                if (const auto error = checkSample(time)) {
+                    return error;
+                }
+            }
+            
+            if (const auto error = checkSample(std::nextafter(end, start))) {
+                return error;
+            }
+        }
+
+        // checks each playback command change 
+        for (std::size_t i = 1; i < rows.size(); ++i) {
+            const double time = std::min(static_cast<double>(i) * samplePeriodMs, timeLaw.duration());
+            
+            if (const auto error = checkAt(std::nextafter(time, 0.0), i - 1)) {
+                return error;
+            }
+
+            if (const auto error = checkAt(time, i)) {
+                return error;
+            }
+        }
+        
+        return std::nullopt;
+    }
+
     // holds the time law and the squared parameter speeds
     struct PlanPass {
         ParameterTimeLaw timeLaw;
@@ -275,22 +380,49 @@ namespace {
             return PlanningError::DriveDynamicsPreparationFailed;
         }
 
-        const auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, *dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
+        auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, *dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
 
         // return error type is applicable
         if (const auto* error = std::get_if<PlanningError>(&plan)) {
             return *error;
         }
 
-        const auto& timeLaw = std::get<ParameterTimeLaw>(plan);
-        auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *dynamics, timeLaw, samplePeriodMs);
-        
-        // return error type from the built table is applicable 
-        if (const auto* error = std::get_if<PlanningError>(&table)) {
-            return *error;
+        auto& timeLaw = std::get<ParameterTimeLaw>(plan);
+        std::vector<TrajectoryReferenceSample> samples;
+        constexpr int maximumRetimingAttempts = 30;
+
+        // rebuilds trajectory at a slower pace if the electrical limits fail
+        for (int attempt = 0; attempt <= maximumRetimingAttempts; attempt++) {
+            auto table = buildTrajectoryTable(spline, headingSettings, settings, kinematics, *dynamics, timeLaw, samplePeriodMs);
+            std::optional<PlanningError> error;
+
+            // return error type from the built table is applicable 
+            if (const auto* tableError = std::get_if<PlanningError>(&table)) {
+                error = *tableError;
+            } else {
+                auto& rows = std::get<std::vector<TrajectoryReferenceSample>>(table);
+                error = checkElectricalTrajectory(spline, headingSettings, settings, kinematics, *dynamics, timeLaw, rows, samplePeriodMs);
+
+                // check validity
+                if (!error) {
+                    samples = std::move(rows);
+                    break;
+                }
+            }
+
+            const bool electricalLimit = *error == PlanningError::VoltageLimitExceeded || *error == PlanningError::MotorCurrentLimitExceeded || *error == PlanningError::BatteryCurrentLimitExceeded;
+
+            // check electical validity
+            if (!electricalLimit || attempt == maximumRetimingAttempts ||
+                startingParameterSpeed != 0.0 || endingParameterSpeed != 0.0) {
+                return *error;
+            }
+
+            // TODO: I don't know if this is the best way to do this
+            // slows down trajectory by 2%
+            timeLaw.slowDown(1.02); 
         }
-        
-        auto& samples = std::get<std::vector<TrajectoryReferenceSample>>(table);
+
         const auto prepared = prepareLinearization(settings, kinematics, *dynamics);
         std::vector<TVLQRInterval> intervals;
         intervals.reserve(samples.size() - 1);
