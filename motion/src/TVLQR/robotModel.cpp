@@ -1,116 +1,102 @@
 #include "robotModel.h"
 #include <cmath>
+#include <limits>
+#include <Eigen/Cholesky>
 #include <Eigen/QR>
 
-// finds the relationship between all eight motor voltages and the robot's forward, sideways, and turning accelerations
-std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
+std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& driveSettings,
+    const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
+    if (!areVoltageSettingsValid(driveSettings) || !std::isfinite(modelSettings.massKg) ||
+        modelSettings.massKg <= 0.0 || !std::isfinite(modelSettings.yawInertiaKgM2) ||
+        modelSettings.yawInertiaKgM2 <= 0.0) {
+        return std::nullopt;
+    }
+
+    Eigen::Matrix<double, 8, 3> wheelMap;
+    Eigen::Array<double, 8, 1> inertia, torquePerVolt;
+    for (std::size_t i = 0; i < kinematics.size(); ++i) {
+        const auto& k = kinematics[i];
+        const auto& wheel = driveSettings.wheels[i];
+        // Convert translation to metres for the torque and inertia calculations.
+        wheelMap.row(i) << 1000.0 * k.forwardCoefficient, 1000.0 * k.leftCoefficient, k.rotationCoefficient;
+        inertia[i] = wheel.reflectedInertia;
+        torquePerVolt[i] = wheel.torqueConstant / wheel.resistance;
+    }
+    if (!wheelMap.allFinite()) {
+        return std::nullopt;
+    }
+    const auto torqueAllocation = wheelMap.transpose().completeOrthogonalDecomposition();
+    if (torqueAllocation.rank() != 3) {
+        return std::nullopt;
+    }
+
+    const Eigen::Matrix3d bodyInertia =
+        Eigen::Vector3d(modelSettings.massKg, modelSettings.massKg, modelSettings.yawInertiaKgM2).asDiagonal();
+    const Eigen::Matrix<double, 8, 3> wheelInertia = inertia.matrix().asDiagonal() * wheelMap;
+    const Eigen::Matrix3d effectiveInertia = bodyInertia + wheelMap.transpose() * wheelInertia;
+    const Eigen::DiagonalMatrix<double, 3> toSI(0.001, 0.001, 1.0);
+    const Eigen::DiagonalMatrix<double, 3> fromSI(1000.0, 1000.0, 1.0);
+    const auto voltsPerTorque = torquePerVolt.inverse().matrix().eval();
+
     PreparedDriveDynamics result;
-
-    // finds acceleration from voltage for each motor
-    for (std::size_t i = 0; i < kinematics.size(); i++) {
-        const WheelSettings& wheel = driveSettings.wheels[i];
-        const WheelKinematics& coefficients = kinematics[i];
-        const double forceScalePerVolt = modelSettings.motorForcePerVolt[i] * wheel.radius;
-
-        result.accelerationFromVoltage(0, i) = forceScalePerVolt * coefficients.forwardCoefficient / modelSettings.massKg;
-        result.accelerationFromVoltage(1, i) = forceScalePerVolt * coefficients.leftCoefficient / modelSettings.massKg;
-        result.accelerationFromVoltage(2, i) = forceScalePerVolt * coefficients.rotationCoefficient / modelSettings.rotationalInertiaKgMm2;
-    }
-
-    // uses Eigen to solve the matrix math backwards
-    const auto decomposition = result.accelerationFromVoltage.completeOrthogonalDecomposition();
-
-    // check validity
-    if (decomposition.rank() != 3) {
-        return std::nullopt;
-    }  
-
-    // calculates the reverse relationship 
-    result.voltageFromAcceleration = decomposition.solve(Eigen::Matrix3d::Identity());
-
-    // check validity
-    if (!result.voltageFromAcceleration.allFinite()) {
+    result.accelerationFromVoltage = fromSI * effectiveInertia.llt().solve(
+        wheelMap.transpose() * torquePerVolt.matrix().asDiagonal());
+    result.voltageFromAcceleration = voltsPerTorque.asDiagonal() *
+        (torqueAllocation.solve(bodyInertia) + wheelInertia) * toSI;
+    result.voltageFromFrameRotation = voltsPerTorque.asDiagonal() * wheelInertia * toSI;
+    if (!result.accelerationFromVoltage.allFinite() || !result.voltageFromAcceleration.allFinite() ||
+        !result.voltageFromFrameRotation.allFinite()) {
         return std::nullopt;
     }
-
     return result;
 }
 
-// finds voltage coefficients describing how much voltage each motor needs to reach the planned acceleration at a specific point
-DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const PreparedDriveDynamics& dynamics, const EvaluatedPathing& path) {
-    const double cosHeading = std::cos(path.heading);
-    const double sinHeading = std::sin(path.heading);
-
-    // calculate the path derivatives
-    const Eigen::Vector3d first {
-        cosHeading * path.firstDerivative.x + sinHeading * path.firstDerivative.y,
-        -sinHeading * path.firstDerivative.x + cosHeading * path.firstDerivative.y,
-        path.headingDerivatives.first 
+DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const PreparedDriveDynamics& dynamics,
+    const EvaluatedPathing& path) {
+    const double cs = std::cos(path.heading);
+    const double sn = std::sin(path.heading);
+    const Eigen::Vector3d first{
+        cs * path.firstDerivative.x + sn * path.firstDerivative.y,
+        -sn * path.firstDerivative.x + cs * path.firstDerivative.y,
+        path.headingDerivatives.first
     };
+    // Rotate the actual field acceleration. Only the wheel inertia uses the derivative in the rotating frame.
     const Eigen::Vector3d second{
-        cosHeading * path.secondDerivative.x + sinHeading * path.secondDerivative.y,
-        -sinHeading * path.secondDerivative.x + cosHeading * path.secondDerivative.y,
+        cs * path.secondDerivative.x + sn * path.secondDerivative.y,
+        -sn * path.secondDerivative.x + cs * path.secondDerivative.y,
         path.headingDerivatives.second
     };
-
-    // convert acceleration to voltage for each motor
-    const Eigen::Matrix<double, 8, 1> accelerationVoltages = dynamics.voltageFromAcceleration * first;
-    const Eigen::Matrix<double, 8, 1> squaredSpeedVoltages = dynamics.voltageFromAcceleration * second;
-
+    const Eigen::Matrix<double, 8, 1> acceleration = dynamics.voltageFromAcceleration * first;
+    const Eigen::Matrix<double, 8, 1> squaredSpeed = dynamics.voltageFromAcceleration * second +
+        dynamics.voltageFromFrameRotation * bodyFrameRotation(first);
     DrivePathVoltageCoefficients result;
-
-    // copies calculated coefficients into DrivePathVoltageCoefficients struct
-    for (std::size_t i = 0; i < result.accelerationCoefficient.size(); i++) {
-        result.accelerationCoefficient[i] = accelerationVoltages[i];
-        result.squaredSpeedCoefficient[i] = squaredSpeedVoltages[i];
+    for (std::size_t i = 0; i < result.accelerationCoefficient.size(); ++i) {
+        result.accelerationCoefficient[i] = acceleration[i];
+        result.squaredSpeedCoefficient[i] = squaredSpeed[i];
     }
-
-    // returns DrivePathVoltageCoefficients struct with calculated coefficients 
     return result;
 }
 
-// predicts drivetrain acceleration from state and motor voltages (determines how voltage change effect the robot's physical movement)
-RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, 
+RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state,
+    const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings,
     const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
-    // translates robot state into robot centric perspective 
-    const double cosHeading = std::cos(state[2]);
-    const double sinHeading = std::sin(state[2]);
-    const double forwardVelocity = cosHeading * state[3] + sinHeading * state[4];
-    const double leftVelocity = -sinHeading * state[3] + cosHeading * state[4];
-    const double angularVelocity = state[5];
-
-    // physical robot forces
-    double forwardForce = 0.0;
-    double leftForce = 0.0;
-    double turningTorque = 0.0;
-
-    // iterates through all eight motors and sums up each of their forces
-    for (std::size_t i = 0; i < kinematics.size(); i++) {
-        const WheelSettings& wheel = driveSettings.wheels[i];
-        const WheelKinematics& coefficients = kinematics[i];
-        const double wheelSpeed = coefficients.forwardCoefficient * forwardVelocity + coefficients.leftCoefficient * leftVelocity + coefficients.rotationCoefficient * angularVelocity;
-
-        // estimates voltage changes and pushing force 
-        const double frictionCompensation = evaluateWheelFriction(wheel, wheelSpeed).voltage;
-        const double availableVoltage = motorVoltages[i] - wheel.kV * wheelSpeed - frictionCompensation;
-        const double motorForce = modelSettings.motorForcePerVolt[i] * availableVoltage;
-        const double forceScale = motorForce * wheel.radius;
-
-        // sums each individual force
-        forwardForce += forceScale * coefficients.forwardCoefficient;
-        leftForce += forceScale * coefficients.leftCoefficient;
-        turningTorque += forceScale * coefficients.rotationCoefficient;
+    const auto dynamics = prepareDriveDynamics(driveSettings, kinematics, modelSettings);
+    if (!dynamics) {
+        const double invalid = std::numeric_limits<double>::quiet_NaN();
+        return {invalid, invalid, invalid};
     }
-
-    // translates combined forces into predicted acceleration
-    const double forwardAcceleration = forwardForce / modelSettings.massKg;
-    const double leftAcceleration = leftForce / modelSettings.massKg;
-    const double angularAcceleration = turningTorque / modelSettings.rotationalInertiaKgMm2;
-
-    // returns predicted acceleration that the motor voltages will produce from TOPP-RA
-    return {
-        cosHeading * forwardAcceleration - sinHeading * leftAcceleration,
-        sinHeading * forwardAcceleration + cosHeading * leftAcceleration,
-        angularAcceleration
-    };
+    const double heading = state[2];
+    const double cs = std::cos(heading);
+    const double sn = std::sin(heading);
+    const Eigen::Vector3d velocity{cs * state[3] + sn * state[4], -sn * state[3] + cs * state[4], state[5]};
+    Eigen::Matrix<double, 8, 1> effectiveVoltage;
+    for (std::size_t i = 0; i < kinematics.size(); ++i) {
+        const auto& k = kinematics[i];
+        const double speed = Eigen::Vector3d(k.forwardCoefficient, k.leftCoefficient, k.rotationCoefficient).dot(velocity);
+        const auto& wheel = driveSettings.wheels[i];
+        effectiveVoltage[i] = motorVoltages[i] - wheel.kV * speed - evaluateWheelFriction(wheel, speed).voltage;
+    }
+    const Eigen::Vector3d acceleration = dynamics->accelerationFromVoltage *
+        (effectiveVoltage - dynamics->voltageFromFrameRotation * bodyFrameRotation(velocity));
+    return {cs * acceleration.x() - sn * acceleration.y(), sn * acceleration.x() + cs * acceleration.y(), acceleration.z()};
 }

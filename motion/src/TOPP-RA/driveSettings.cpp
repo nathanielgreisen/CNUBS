@@ -3,9 +3,12 @@
 
 DriveSettings makeDriveSettings() {
     DriveSettings settings{};
-    // TODO: Tune performance limits and feedforward
-    // universal drive constraints
-    settings.maximumVoltage = 11.0; // volts
+    // Drive-only configuration for the eight-motor test robot.
+    settings.maximumVoltage = 8.5; // usable motor voltage reported in the test handoff
+    settings.batteryVoltage = 11.8;
+    settings.maximumBatteryCurrent = 16.0;
+    settings.motorDriverEfficiency = 0.90;
+    settings.auxiliaryCurrent = 0.30;
     constexpr float maxWheelSpeed = 600.0f * 2.0f * pi / 60.0f; // blue vex motors
 
     // Measured wheel geometry in millimeters; +X = forward, +Y = right.
@@ -13,7 +16,7 @@ DriveSettings makeDriveSettings() {
     constexpr Point frontLeft{143.8275f, -136.525f};
     constexpr Point backRight{-141.7955f, 145.669f};
     constexpr Point backLeft{-141.7955f, -145.669f};
-    constexpr float radius = 69.85f / 2.0f;
+    constexpr float radius = 32.2f;
     constexpr float diagonal = pi / 4.0f;
 
     // Each row: position, rolling angle, radius, max speed, max wheel angular acceleration, min wheel angular acceleration
@@ -45,12 +48,14 @@ DriveSettings makeDriveSettings() {
         {backLeft, -diagonal, radius, maxWheelSpeed, 60.0f, -90.0f}
     }};
 
-    // TODO: kA might not be used anymore --- this needs to be checked
-    // calculate wheel feedforward values
     for (WheelSettings& wheel : settings.wheels) {
-        wheel.kS = 2.42; // TODO: voltage needed to overcome wheel friction (check that implementation also works for this)
-        wheel.kV = settings.maximumVoltage / maxWheelSpeed;
-        wheel.kA = 0.059; // TODO: This is theoretical and needs to be physically measured
+        wheel.kS = 2.12;
+        wheel.kV = 0.188; // back-EMF plus speed-dependent friction
+        wheel.backEmf = 0.142;
+        wheel.resistance = 2.1;
+        wheel.torqueConstant = 0.142; // initial estimate at 1:1 gearing
+        wheel.reflectedInertia = 0.00123;
+        wheel.maximumCurrent = 1.7; // below the ~1.89 A low-speed trip seen in the logs
     }
     
     return settings;
@@ -88,13 +93,20 @@ bool areKinematicSettingsValid(const DriveSettings& settings) {
 // checks validity of voltage settings
 bool areVoltageSettingsValid(const DriveSettings& settings) {
     // checks nonfinite voltage constraints
-    if (!std::isfinite(settings.maximumVoltage) || settings.maximumVoltage <= 0.0) {
+    const auto positive = [](double value) { return std::isfinite(value) && value > 0.0; };
+    const auto nonnegative = [](double value) { return std::isfinite(value) && value >= 0.0; };
+    if (!positive(settings.maximumVoltage) || !positive(settings.batteryVoltage) ||
+        !positive(settings.maximumBatteryCurrent) || !positive(settings.motorDriverEfficiency) ||
+        settings.motorDriverEfficiency > 1.0 || !nonnegative(settings.auxiliaryCurrent) ||
+        settings.auxiliaryCurrent >= settings.maximumBatteryCurrent) {
         return false;
     }
 
     // checks nonfinite feedforward voltage values
     for (const WheelSettings& wheel : settings.wheels) {
-        if (!std::isfinite(wheel.kS) || wheel.kS < 0.0 || !std::isfinite(wheel.kV) || wheel.kV <= 0.0 || !std::isfinite(wheel.kA) || wheel.kA < 0.0) {
+        if (!nonnegative(wheel.kS) || !positive(wheel.kV) || !positive(wheel.backEmf) ||
+            wheel.kV < wheel.backEmf || !positive(wheel.resistance) || !positive(wheel.torqueConstant) ||
+            !nonnegative(wheel.reflectedInertia) || !positive(wheel.maximumCurrent)) {
             return false;
         }
     }

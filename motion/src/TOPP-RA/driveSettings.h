@@ -15,7 +15,11 @@ struct WheelSettings {
     // feedforward coefficients based on wheel angular motion
     double kS = 0.0;        // volts
     double kV = 0.0;        // volts per radian per second
-    double kA = 0.0;        // volts per radian per second²
+    double backEmf = 0.0;   // volts per wheel rad/s
+    double resistance = 0.0; // ohms per motor
+    double torqueConstant = 0.0; // N m at the wheel per amp
+    double reflectedInertia = 0.0; // kg m² at the wheel, per motor
+    double maximumCurrent = 0.0; // winding amps
 }; 
 
 struct WheelFrictionResponse {
@@ -28,6 +32,10 @@ struct DriveSettings {
     std::array<WheelSettings, 8> wheels;
 
     double maximumVoltage = 0.0;
+    double batteryVoltage = 0.0; // loaded voltage used to estimate pack current
+    double maximumBatteryCurrent = 0.0; // sustained design budget
+    double motorDriverEfficiency = 0.0;
+    double auxiliaryCurrent = 0.0;
 };
 
 struct WheelKinematics {
