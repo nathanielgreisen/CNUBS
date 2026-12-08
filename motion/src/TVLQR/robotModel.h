@@ -12,8 +12,8 @@ struct RobotAcceleration {
 };
 
 struct RobotModelSettings {
-    double massKg = 9.0718474; // approximately 20 lb
-    double yawInertiaKgM2 = 0.22; // initial 15-inch cube estimate
+    double massKg = 8.437; // approximately 18.6 lb
+    double yawInertiaKgM2 = 0.181; // initial 15-inch cube estimate
 };
 
 struct PreparedDriveDynamics {

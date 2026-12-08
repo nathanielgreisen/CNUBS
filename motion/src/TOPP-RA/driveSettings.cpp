@@ -4,11 +4,11 @@
 DriveSettings makeDriveSettings() {
     DriveSettings settings{};
     // Drive-only configuration for the eight-motor test robot.
-    settings.maximumVoltage = 8.5; // usable motor voltage reported in the test handoff
+    settings.maximumVoltage = 8.5; // usable voltage ceiling per motor TODO: we might want individual motors to hit 12 volts instead of blindly capping
     settings.batteryVoltage = 11.8;
     settings.maximumBatteryCurrent = 16.0;
-    settings.motorDriverEfficiency = 0.90;
-    settings.auxiliaryCurrent = 0.30;
+    settings.motorDriverEfficiency = 0.59;
+    settings.auxiliaryCurrent = 0.67;
     constexpr float maxWheelSpeed = 600.0f * 2.0f * pi / 60.0f; // blue vex motors
 
     // Measured wheel geometry in millimeters; +X = forward, +Y = right.
@@ -16,7 +16,7 @@ DriveSettings makeDriveSettings() {
     constexpr Point frontLeft{143.8275f, -136.525f};
     constexpr Point backRight{-141.7955f, 145.669f};
     constexpr Point backLeft{-141.7955f, -145.669f};
-    constexpr float radius = 32.2f;
+    constexpr float radius = 32.5f;
     constexpr float diagonal = pi / 4.0f;
 
     // Each row: position, rolling angle, radius, max speed, max wheel angular acceleration, min wheel angular acceleration
@@ -49,13 +49,13 @@ DriveSettings makeDriveSettings() {
     }};
 
     for (WheelSettings& wheel : settings.wheels) {
-        wheel.kS = 2.12;
-        wheel.kV = 0.188; // back-EMF plus speed-dependent friction
-        wheel.backEmf = 0.142;
-        wheel.resistance = 2.1;
-        wheel.torqueConstant = 0.142; // initial estimate at 1:1 gearing
-        wheel.reflectedInertia = 0.00123;
-        wheel.maximumCurrent = 1.7; // below the ~1.89 A low-speed trip seen in the logs
+        wheel.kS = 1.559;
+        wheel.kV = 0.1686; // back-EMF plus speed-dependent friction
+        wheel.backEmf = 0.1503;
+        wheel.resistance = 2.414;
+        wheel.torqueConstant = 0.1258; // initial estimate at 1:1 gearing
+        wheel.reflectedInertia = 0.0001;
+        wheel.maximumCurrent = 1.8; // below the ~1.89 A low-speed trip seen in the logs
     }
     
     return settings;
