@@ -449,13 +449,19 @@ namespace {
             return PlanningError::TVLQRGainsDoNotExist;
         }
 
-        // places the TVLQR gain matrix into the TOPP-RA samples to be returned to the frontend
+        // places the TVLQR gain and correction cost into the samples returned to the frontend
         for (std::size_t i = 0; i <gains->size(); i++) {
             auto& gain = samples[i].feedbackGain.emplace();
+            auto& cost = samples[i].correctionCost.emplace();
 
             for (int motor = 0; motor < 8; motor++) {
                 for (int state = 0; state < 6; state++) {
-                    gain[motor][state] = (*gains)[i](motor, state);
+                    gain[motor][state] = (*gains)[i].gain(motor, state);
+                }
+
+                // correction cost
+                for (int otherMotor = 0; otherMotor < 8; otherMotor++) {
+                    cost[motor][otherMotor] = (*gains)[i].correctionCost(motor, otherMotor);
                 }
             }
         }

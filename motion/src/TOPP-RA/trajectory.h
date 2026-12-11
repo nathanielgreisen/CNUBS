@@ -15,6 +15,8 @@ struct TrajectoryReferenceSample {
     std::array<float, 8> nominal_voltage; // volts
 
     std::optional<std::array<std::array<double, 6>, 8>> feedbackGain;    
+
+    std::optional<std::array<std::array<double, 8>, 8>> correctionCost;
 };
 
 // error types

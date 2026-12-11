@@ -15,6 +15,7 @@ std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel&
     }
 
     RiccatiStepResult result;
+    result.correctionCost = correctionCost;
 
     // calculates the gain matrix
     result.gain = solver.solve(stateCorrectionRelationship);
@@ -38,9 +39,9 @@ std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel&
     return result;
 }
 
-// returns one complete 8x6 gain matrix per interval
-std::optional<std::vector<FeedbackGainMatrix>> calculateTVLQRGains(std::span<const TVLQRInterval> intervals, const TVLQRWeights& weights) {
-    std::vector<FeedbackGainMatrix> gains(intervals.size());
+// returns an 8x6 gain matrix and an 8x8 correction cost matrix per interval
+std::optional<std::vector<TVLQRIntervalResult>> calculateTVLQRGains(std::span<const TVLQRInterval> intervals, const TVLQRWeights& weights) {
+    std::vector<TVLQRIntervalResult> gains(intervals.size());
     StateMatrix nextCostToGo = weights.endingError;
 
     // loops backwards to find how error at one point effects the correction for the rest of the trajectory
@@ -63,7 +64,7 @@ std::optional<std::vector<FeedbackGainMatrix>> calculateTVLQRGains(std::span<con
             return std::nullopt;
         }
 
-        gains[i] = step->gain;
+        gains[i] = {step->gain, step->correctionCost};
         nextCostToGo = step->costToGo;
     }
 

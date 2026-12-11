@@ -21,6 +21,12 @@ struct TVLQRWeights {
 struct RiccatiStepResult {
     FeedbackGainMatrix gain;
     StateMatrix costToGo;
+    VoltageCostMatrix correctionCost;
+};
+
+struct TVLQRIntervalResult {
+    FeedbackGainMatrix gain;
+    VoltageCostMatrix correctionCost;
 };
 
 struct TVLQRInterval {
@@ -29,4 +35,4 @@ struct TVLQRInterval {
 };
 
 std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel& model, const StateMatrix& nextCostToGo, const StateMatrix& statecost, const VoltageCostMatrix& voltageCost);
-std::optional<std::vector<FeedbackGainMatrix>> calculateTVLQRGains(std::span<const TVLQRInterval> intervals, const TVLQRWeights& weights);
+std::optional<std::vector<TVLQRIntervalResult>> calculateTVLQRGains(std::span<const TVLQRInterval> intervals, const TVLQRWeights& weights);
