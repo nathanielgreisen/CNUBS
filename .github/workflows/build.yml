@@ -26,6 +26,8 @@ jobs:
             platform: macos-arm64
           - runner: macos-15-intel
             platform: macos-x86_64
+          - runner: ubuntu-24.04
+            platform: linux-x64
 
     steps:
       - uses: actions/checkout@v6
@@ -35,6 +37,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14.0"
+
+      - name: Install Linux display dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
+            libxcb-xinerama0 libxkbcommon-x11-0 xauth xdotool xvfb
 
       - name: Install build dependencies
         shell: bash
@@ -50,15 +61,37 @@ jobs:
       - name: Build and check the motion module
         shell: bash
         run: |
+          cmake_args=()
           if [[ "$PACKAGE_PLATFORM" == macos-x86_64 ]]; then
             export MACOSX_DEPLOYMENT_TARGET=15.0
+          elif [[ "$RUNNER_OS" == "Linux" ]]; then
+            # The static motion library is linked into the Python shared module.
+            cmake_args+=(-DCMAKE_POSITION_INDEPENDENT_CODE=ON)
           fi
           python_executable="$(python -c 'import sys; print(sys.executable)')"
           cmake -S motion -B build/pybind \
             -DCMAKE_BUILD_TYPE=Release \
-            "-DPython_EXECUTABLE=$python_executable"
+            "-DPython_EXECUTABLE=$python_executable" \
+            "${cmake_args[@]}"
           cmake --build build/pybind --config Release --target motion
           python -c 'import sys; sys.path.insert(0, "build/pybind"); import motion'
+
+      - name: Check Linux trajectory generation
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          PYTHONPATH=build/pybind python - <<'PY'
+          from motion import ConstantHeadingSetting, Point, PreparedSpline, getSample, prepareSamples, setActivePath
+
+          points = [Point(x, 0) for x in (-1200, -600, 0, 600, 1200)]
+          setActivePath(PreparedSpline(points, [0.0] * 5 + [1.0] * 5), ConstantHeadingSetting(0))
+          count = prepareSamples(10)
+          assert count > 1
+          first, last = getSample(0), getSample(count - 1)
+          assert first.nominal_state[0] == -1200 and last.nominal_state[0] == 1200
+          assert first.time_ms == 0 and last.time_ms > 0
+          assert len(first.feedback_gain) == 8 and len(first.correction_cost) == 8
+          PY
 
       - name: Package CNUBS
         id: package
@@ -70,15 +103,15 @@ jobs:
             exit 1
           fi
 
-          if [[ "$RUNNER_OS" == "Windows" ]]; then
-            icon=packaging/CNUBS.ico
-          else
-            icon=packaging/CNUBS.icns
-          fi
+          platform_args=()
+          case "$RUNNER_OS" in
+            Windows) platform_args=(--windowed --icon packaging/CNUBS.ico) ;;
+            macOS) platform_args=(--windowed --icon packaging/CNUBS.icns) ;;
+          esac
 
-          python -m PyInstaller --noconfirm --onedir --windowed \
+          python -m PyInstaller --noconfirm --onedir \
             --name CNUBS \
-            --icon "$icon" \
+            "${platform_args[@]}" \
             --paths build/pybind \
             --add-data "resources:resources" \
             src/main.py
@@ -89,6 +122,9 @@ jobs:
             asset="$asset.zip"
             python -c 'import shutil, sys; shutil.make_archive(sys.argv[1], "zip", "dist", "CNUBS")' \
               "${asset%.zip}"
+          elif [[ "$RUNNER_OS" == "Linux" ]]; then
+            asset="$asset.tar.gz"
+            tar -czf "$asset" -C dist CNUBS
           else
             asset="$asset.dmg"
             lipo dist/CNUBS.app/Contents/MacOS/CNUBS -verify_arch "${PACKAGE_PLATFORM#macos-}"
@@ -99,6 +135,26 @@ jobs:
               -srcfolder build/dmg "$asset"
           fi
           printf 'asset=%s\n' "$asset" >> "$GITHUB_OUTPUT"
+
+      - name: Launch the packaged Linux app
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          ASSET: ${{ steps.package.outputs.asset }}
+        run: |
+          archive_dir="$(mktemp -d "$RUNNER_TEMP/cnubs-linux.XXXXXX")"
+          tar -xzf "$ASSET" -C "$archive_dir"
+          cd "$archive_dir"
+          QT_QPA_PLATFORM=xcb xvfb-run -a bash -euo pipefail -c '
+            ./CNUBS/CNUBS > startup.log 2>&1 &
+            app_pid=$!
+            trap "kill $app_pid 2>/dev/null || true; wait $app_pid 2>/dev/null || true" EXIT
+            if ! timeout 30s xdotool search --sync --onlyvisible --name "^CNUBS Path Editor$" || ! kill -0 "$app_pid"; then
+              echo "The packaged CNUBS window did not start." >&2
+              cat startup.log >&2
+              exit 1
+            fi
+          '
 
       - name: Upload package
         uses: actions/upload-artifact@v7

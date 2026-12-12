@@ -144,7 +144,8 @@ class ExportTrajectoryMenu:
                 if not partition.mountpoint.startswith("/Volumes/") or partition.fstype.lower() != "msdos":
                     continue
             elif sys.platform.startswith("linux"):
-                hi = 1
+                if not partition.device.startswith("/dev/") or not partition.mountpoint.startswith(("/media/", "/run/media/")):
+                    continue
             else:
                 continue
 
