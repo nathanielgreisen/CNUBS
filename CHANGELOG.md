@@ -9,6 +9,7 @@
 - The exact numbers that are now exported are no longer rounded.
     - This is due to some values being well below the original 0.001 marker, and thus we wanted to include it. We are unsure if this will make an actual difference in motors, but in correction cost and feedback gain matrix calculations, it very well could. 
     - The export menu preview will still show rounded data though, and this is mainly just for code cleanliness. On export, all data will be unrounded.
+- Added Linux build, Ubuntu 24.04 LTS x86-64
 
 ## 1.2.0
 
