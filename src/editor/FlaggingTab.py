@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QFormLayout, QGroupBox, QHBoxLayout, QLineEdit, QScrollArea, QSizePolicy, QWidget, QVBoxLayout, QLabel, QPushButton, QDoubleSpinBox, QToolButton, QGridLayout
 from PySide6.QtCore import Qt
 import general.globals as globals
+import ast
 
 class FlaggingTab(QWidget):
     def __init__(self, parent=None):
@@ -160,14 +161,13 @@ class FlaggingTab(QWidget):
             settings.addWidget(QLabel("<b>V5 Function Settings</b>"), 0, 0, 1, 3)
             settings.addWidget(QLabel("Function"), 1, 0)
             functionInput = QLineEdit(flag.get("function") or "")
-            functionInput.textChanged.connect(lambda text: flag.update({"function": text}))
-            functionInput.textChanged.connect(lambda: mainFlagButtonFunction.setText(f"<b>{flag.get('function')}</b>"))
+            functionInput.editingFinished.connect(lambda: flag.update({"function": functionInput.text()}))
+            functionInput.editingFinished.connect(lambda: mainFlagButtonFunction.setText(f"<b>{flag.get('function')}</b>"))
             settings.addWidget(functionInput, 1, 2)
             #args
             settings.addWidget(QLabel("Arguments"), 2, 0)
             argsInput = QLineEdit(str(flag.get("args", {})))
-            argsInput.textChanged.connect(lambda text: flag.update({"args": eval(text)}))
-            argsInput.textChanged.connect(lambda: mainFlagButtonArgs.setText(f"{flag.get('args')}"))
+            argsInput.editingFinished.connect(lambda: self.updateArgs(flag, mainFlagButtonArgs, argsInput))
             settings.addWidget(argsInput, 2, 2)
         
         # connection
@@ -177,6 +177,16 @@ class FlaggingTab(QWidget):
         flagSettingsLayout.addWidget(mainFlagButton)
         flagSettingsLayout.addWidget(flagSettingsMessageBox)
         return flagSettingsWidget
+
+    def updateArgs(self, flag, mainFlagButtonArgs, argsInput):
+        try:
+            parsed = ast.literal_eval(argsInput.text())
+        except (SyntaxError, ValueError, TypeError):
+            return
+
+        if isinstance(parsed, dict):
+            flag["args"] = parsed
+            mainFlagButtonArgs.setText(str(parsed))
 
     def displayMarker(self, uDict):
         if not globals.flags.get(uDict): # look to see if it already exists
