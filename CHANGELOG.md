@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1
+
+- Improved robot model
+- Added 8x8 TVLQR correction cost matrix to export trajectory, which is used in applying robot constraints to TVLQR voltage requests.
+    - Due to this additional data being passed in the export menu, all three exports have changed marginally, mainly the binary. We have switched the magic header to "TRJ2" to show version 2 of this system, and it now contains 126 floats per sample to include the extra space
+- V5 function names and arguments are now editable in the flagging tab, though it is still not implemented into exporting in any fashion.
+- The exact numbers that are now exported are no longer rounded.
+    - This is due to some values being well below the original 0.001 marker, and thus we wanted to include it. We are unsure if this will make an actual difference in motors, but in correction cost and feedback gain matrix calculations, it very well could. 
+    - The export menu preview will still show unrounded data though, and this is mainly just for code cleanliness. On export, all data will be unrounded.
+
 ## 1.2.0
 
 - Added FieldImage to globals.py

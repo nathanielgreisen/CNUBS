@@ -30,22 +30,33 @@ class ExportTrajectoryMenu:
     # nominal_state   // This is what the robot's position and velocity should be at the sample, contains x, y, theta, v_x, v_y, omega (rotational velocity)
     # nominal_voltage // This is what the robot's voltage for all 8 motors should be at the sample, contains 8 values
     # feedback_gain   // This is an 8x6 gain matrix, 6 gain values for each motor.
-    def getSample(self, index):
+    def getSample(self, index, showRounding):
         sample = getSample(index)
         if sample is not None:
-            # i truncated values to 3 decimal places to make it cleaner, but i may change this later
-            finalNominalState = [round(num, 3) for num in sample.nominal_state]
-            finalNominalVoltage = [round(num, 3) for num in sample.nominal_voltage]
+            finalNominalState = sample.nominal_state
+            finalNominalVoltage = sample.nominal_voltage
+            finalFeedbackGain = sample.feedback_gain
+            finalCorrectionCost = sample.correction_cost
             
-            # make sure feedback gain exists
-            if sample.feedback_gain is not None:
-                finalFeedbackGain = [[round(num, 3) for num in row] for row in sample.feedback_gain]
-            else:
-                finalFeedbackGain = [[404 for _ in range(6)] for _ in range(8)] # last sample is None
-            return finalNominalState, finalNominalVoltage, finalFeedbackGain
+            # fix last sample not having feedback gain and correction cost
+            if index == self.totalSamples - 1 and finalFeedbackGain is None and finalCorrectionCost is None:
+                finalFeedbackGain = [[0.0] * 6 for _ in range(8)]
+                finalCorrectionCost = [[0.0] * 8 for _ in range(8)]
+            
+            # this will literally never happen but just to appease vscode
+            if finalFeedbackGain is None or finalCorrectionCost is None:
+                raise ValueError(f"Missing TVLQR matrices at sample {index}")
+
+            if showRounding:
+                finalNominalState = [round(num, 3) for num in finalNominalState]
+                finalNominalVoltage = [round(num, 3) for num in finalNominalVoltage]
+                finalFeedbackGain = [[round(num, 3) for num in row] for row in finalFeedbackGain]
+                finalCorrectionCost = [[round(num, 3) for num in row] for row in finalCorrectionCost]
+
+            return finalNominalState, finalNominalVoltage, finalFeedbackGain, finalCorrectionCost
         # uh oh
         # hopefully this is clear that something went wrong, idk what other numbers to put
-        return [404, 404, 404, 404, 404, 404], [404, 404, 404, 404, 404, 404, 404, 404], [[404, 404, 404, 404, 404, 404] for _ in range(8)]
+        return [404, 404, 404, 404, 404, 404], [404, 404, 404, 404, 404, 404, 404, 404], [[404, 404, 404, 404, 404, 404] for _ in range(8)], [[404, 404, 404, 404, 404, 404, 404, 404] for _ in range(8)]
 
     def handleExport(self):
         if self.progressLabel is None:
@@ -88,14 +99,15 @@ class ExportTrajectoryMenu:
         if file_path:
             try:
                 if sd_card_export:
-                    record = struct.Struct("<62f") # 62 little-endian 32-bit floats
+                    record = struct.Struct("<126f") # 126 little-endian 32-bit floats
                     with open(file_path, "wb") as file:
-                        file.write(struct.pack("<4sI", b"TRJ1", self.totalSamples))
+                        file.write(struct.pack("<4sI", b"TRJ2", self.totalSamples))
 
                         for i in range(self.totalSamples):
-                            state, voltage, gain = self.getSample(i)
+                            state, voltage, gain, cost = self.getSample(i, False)
                             gains = [value for row in gain for value in row]
-                            file.write(record.pack(*state, *voltage, *gains))
+                            costs = [value for row in cost for value in row]
+                            file.write(record.pack(*state, *voltage, *gains, *costs))
                 else:
                     with open(file_path, "w", encoding="utf-8") as file:
                         file.write(self.formatData(
@@ -103,7 +115,8 @@ class ExportTrajectoryMenu:
                             0,
                             self.totalSamples,
                             self.trajectoryNameInput.text(),
-                            self.trajectoryVersionInput.value()
+                            self.trajectoryVersionInput.value(),
+                            False
                         ))
                 self.progressLabel.setText(f"Exported to {file_path}")
                 self.exportMenu.close()
@@ -166,25 +179,25 @@ class ExportTrajectoryMenu:
             return
 
         self.resultText.setText("Loading export result...")
-        finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(self.exampleNumInput.value(),self.totalSamples), self.trajectoryNameInput.text(), self.trajectoryVersionInput.value())
+        finalResult = self.formatData(self.exportFormatInput.currentText(), 0, min(self.exampleNumInput.value(),self.totalSamples), self.trajectoryNameInput.text(), self.trajectoryVersionInput.value(), True)
         self.resultText.setText(finalResult)
         self.resultBox.setTitle(f"Result Preview - only shows {min(self.exampleNumInput.value(), self.totalSamples)} samples")
         self.progressLabel.setText("Click Export to begin.") if self.progressLabel is not None else None
 
     # this function formats the data in binary just for the preview
-    def formatBinaryPreview(self, index, end_index):
+    def formatBinaryPreview(self, index, end_index, showRounding):
         def bits(data): # helper yar
             return " ".join(f"{byte:08b}" for byte in data)
         
         # pack the header
-        header = struct.pack("<4sI", b"TRJ1", self.totalSamples)
+        header = struct.pack("<4sI", b"TRJ2", self.totalSamples)
         lines = [
-            f"{bits(header[:4])}   TRJ1",
+            f"{bits(header[:4])}   TRJ2",
             f"{bits(header[4:])}   sample count = {self.totalSamples}",
         ]
         
         for sample_index in range(index, end_index):
-            state, voltage, gain = self.getSample(sample_index) # create fields 
+            state, voltage, gain, cost = self.getSample(sample_index, showRounding) # create fields 
             fields = [(f"state[{i}]", value) for i, value in enumerate(state)]
             fields += [(f"voltage[{i}]", value) for i, value in enumerate(voltage)]
             fields += [
@@ -192,7 +205,12 @@ class ExportTrajectoryMenu:
                 for row, values in enumerate(gain)
                 for col, value in enumerate(values)
             ]
-            
+            fields += [
+                (f"cost[{row}][{col}]", value)
+                for row, values in enumerate(cost)
+                for col, value in enumerate(values)
+            ]
+
             lines.append("")
             for label, value in fields:
                 packed = struct.pack("<f", value) # pack the values
@@ -203,7 +221,7 @@ class ExportTrajectoryMenu:
         return "\n".join(lines)
 
     # returns the formatted data from [index,end_index)
-    def formatData(self, format, index, end_index, trajectoryNameInput, trajectoryVersionInput):
+    def formatData(self, format, index, end_index, trajectoryNameInput, trajectoryVersionInput, showRounding):
         importLine = "#include \"trajectory.h\""
         titleRow = ""
         trajectoryTitle = ""
@@ -215,13 +233,13 @@ class ExportTrajectoryMenu:
             return "Error: No samples to export"
         
         if format == "Binary SD-Card (Recommended)":
-            return self.formatBinaryPreview(index, end_index)
+            return self.formatBinaryPreview(index, end_index, showRounding)
         
         for i in range(cappedSamples):
             if i >= end_index: # make sure we arent getting a sample that doesnt exist
                 break
             
-            nominal_state, nominal_voltage, feedback_gain = self.getSample(i+index)
+            nominal_state, nominal_voltage, feedback_gain, correction_cost = self.getSample(i+index, showRounding)
             
             # converts all values to float so they write as 0.0 instead of 0
             nominal_state = [float(value) for value in nominal_state]
@@ -229,6 +247,10 @@ class ExportTrajectoryMenu:
             feedback_gain = [
                 [float(value) for value in row]
                 for row in feedback_gain
+            ]
+            correction_cost = [
+                [float(value) for value in row]
+                for row in correction_cost
             ]
             
             if format == "C++ Raw": # C++ format
@@ -253,6 +275,16 @@ class ExportTrajectoryMenu:
                     f"            {{{feedback_gain[5][0]}f, {feedback_gain[5][1]}f, {feedback_gain[5][2]}f, {feedback_gain[5][3]}f, {feedback_gain[5][4]}f, {feedback_gain[5][5]}f}},\n"
                     f"            {{{feedback_gain[6][0]}f, {feedback_gain[6][1]}f, {feedback_gain[6][2]}f, {feedback_gain[6][3]}f, {feedback_gain[6][4]}f, {feedback_gain[6][5]}f}},\n"
                     f"            {{{feedback_gain[7][0]}f, {feedback_gain[7][1]}f, {feedback_gain[7][2]}f, {feedback_gain[7][3]}f, {feedback_gain[7][4]}f, {feedback_gain[7][5]}f}}\n"
+                    f"        }},\n"
+                    f"        {{\n"
+                    f"            {{{correction_cost[0][0]}f, {correction_cost[0][1]}f, {correction_cost[0][2]}f, {correction_cost[0][3]}f, {correction_cost[0][4]}f, {correction_cost[0][5]}f, {correction_cost[0][6]}f, {correction_cost[0][7]}f}},\n"
+                    f"            {{{correction_cost[1][0]}f, {correction_cost[1][1]}f, {correction_cost[1][2]}f, {correction_cost[1][3]}f, {correction_cost[1][4]}f, {correction_cost[1][5]}f, {correction_cost[1][6]}f, {correction_cost[1][7]}f}},\n"
+                    f"            {{{correction_cost[2][0]}f, {correction_cost[2][1]}f, {correction_cost[2][2]}f, {correction_cost[2][3]}f, {correction_cost[2][4]}f, {correction_cost[2][5]}f, {correction_cost[2][6]}f, {correction_cost[2][7]}f}},\n"
+                    f"            {{{correction_cost[3][0]}f, {correction_cost[3][1]}f, {correction_cost[3][2]}f, {correction_cost[3][3]}f, {correction_cost[3][4]}f, {correction_cost[3][5]}f, {correction_cost[3][6]}f, {correction_cost[3][7]}f}},\n"
+                    f"            {{{correction_cost[4][0]}f, {correction_cost[4][1]}f, {correction_cost[4][2]}f, {correction_cost[4][3]}f, {correction_cost[4][4]}f, {correction_cost[4][5]}f, {correction_cost[4][6]}f, {correction_cost[4][7]}f}},\n"
+                    f"            {{{correction_cost[5][0]}f, {correction_cost[5][1]}f, {correction_cost[5][2]}f, {correction_cost[5][3]}f, {correction_cost[5][4]}f, {correction_cost[5][5]}f, {correction_cost[5][6]}f, {correction_cost[5][7]}f}},\n"
+                    f"            {{{correction_cost[6][0]}f, {correction_cost[6][1]}f, {correction_cost[6][2]}f, {correction_cost[6][3]}f, {correction_cost[6][4]}f, {correction_cost[6][5]}f, {correction_cost[6][6]}f, {correction_cost[6][7]}f}},\n"
+                    f"            {{{correction_cost[7][0]}f, {correction_cost[7][1]}f, {correction_cost[7][2]}f, {correction_cost[7][3]}f, {correction_cost[7][4]}f, {correction_cost[7][5]}f, {correction_cost[7][6]}f, {correction_cost[7][7]}f}}\n" 
                     f"        }}\n"
                     f"    }}{trailingComma}\n"
                 )
@@ -276,6 +308,16 @@ class ExportTrajectoryMenu:
                     f"                [{feedback_gain[5][0]}, {feedback_gain[5][1]}, {feedback_gain[5][2]}, {feedback_gain[5][3]}, {feedback_gain[5][4]}, {feedback_gain[5][5]}],\n"
                     f"                [{feedback_gain[6][0]}, {feedback_gain[6][1]}, {feedback_gain[6][2]}, {feedback_gain[6][3]}, {feedback_gain[6][4]}, {feedback_gain[6][5]}],\n"
                     f"                [{feedback_gain[7][0]}, {feedback_gain[7][1]}, {feedback_gain[7][2]}, {feedback_gain[7][3]}, {feedback_gain[7][4]}, {feedback_gain[7][5]}]\n"
+                    f"            ],\n"
+                    f"            \"correction_cost\": [\n"
+                    f"                [{correction_cost[0][0]}, {correction_cost[0][1]}, {correction_cost[0][2]}, {correction_cost[0][3]}, {correction_cost[0][4]}, {correction_cost[0][5]}, {correction_cost[0][6]}, {correction_cost[0][7]}],\n"
+                    f"                [{correction_cost[1][0]}, {correction_cost[1][1]}, {correction_cost[1][2]}, {correction_cost[1][3]}, {correction_cost[1][4]}, {correction_cost[1][5]}, {correction_cost[1][6]}, {correction_cost[1][7]}],\n"
+                    f"                [{correction_cost[2][0]}, {correction_cost[2][1]}, {correction_cost[2][2]}, {correction_cost[2][3]}, {correction_cost[2][4]}, {correction_cost[2][5]}, {correction_cost[2][6]}, {correction_cost[2][7]}],\n"
+                    f"                [{correction_cost[3][0]}, {correction_cost[3][1]}, {correction_cost[3][2]}, {correction_cost[3][3]}, {correction_cost[3][4]}, {correction_cost[3][5]}, {correction_cost[3][6]}, {correction_cost[3][7]}],\n"
+                    f"                [{correction_cost[4][0]}, {correction_cost[4][1]}, {correction_cost[4][2]}, {correction_cost[4][3]}, {correction_cost[4][4]}, {correction_cost[4][5]}, {correction_cost[4][6]}, {correction_cost[4][7]}],\n"
+                    f"                [{correction_cost[5][0]}, {correction_cost[5][1]}, {correction_cost[5][2]}, {correction_cost[5][3]}, {correction_cost[5][4]}, {correction_cost[5][5]}, {correction_cost[5][6]}, {correction_cost[5][7]}],\n"
+                    f"                [{correction_cost[6][0]}, {correction_cost[6][1]}, {correction_cost[6][2]}, {correction_cost[6][3]}, {correction_cost[6][4]}, {correction_cost[6][5]}, {correction_cost[6][6]}, {correction_cost[6][7]}],\n"
+                    f"                [{correction_cost[7][0]}, {correction_cost[7][1]}, {correction_cost[7][2]}, {correction_cost[7][3]}, {correction_cost[7][4]}, {correction_cost[7][5]}, {correction_cost[7][6]}, {correction_cost[7][7]}]\n"
                     f"            ]\n"
                     f"        }}{trailingComma}\n"
                 )
