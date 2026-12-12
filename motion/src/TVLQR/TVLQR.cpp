@@ -2,7 +2,7 @@
 #include <Eigen/Cholesky>
 #include <cmath>
 
-// calculates the gain for how strongly each motor should respond the the different types of errors 
+// calculates the gain for how strongly each motor should respond to the different types of errors 
 std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel& model, const StateMatrix& nextCostToGo, const StateMatrix& stateCost, const VoltageCostMatrix& voltageCost) {
     const Eigen::Matrix<double, 8, 6> inputFutureCost = model.B.transpose() * nextCostToGo;
     const VoltageCostMatrix correctionCost = voltageCost + inputFutureCost * model.B;
@@ -15,8 +15,9 @@ std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel&
     }
 
     RiccatiStepResult result;
+    result.correctionCost = correctionCost;
 
-    // calcuates the gain matrix
+    // calculates the gain matrix
     result.gain = solver.solve(stateCorrectionRelationship);
 
     // check the gain validity
@@ -26,7 +27,7 @@ std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel&
 
     const StateMatrix correctedTransition = model.A - model.B * result.gain;
 
-    // combines the costs of hte current state error, the future error, and the voltage correction
+    // combines the costs of the current state error, the future error, and the voltage correction
     result.costToGo = stateCost + correctedTransition.transpose() * nextCostToGo * correctedTransition + result.gain.transpose() * voltageCost * result.gain;
     result.costToGo = (0.5 * (result.costToGo + result.costToGo.transpose()).eval());
 
@@ -38,9 +39,9 @@ std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel&
     return result;
 }
 
-// returns one complete 8x6 gain matrix per interval
-std::optional<std::vector<FeedbackGainMatrix>> calculateTVLQRGains(std::span<const TVLQRInterval> intervals, const TVLQRWeights& weights) {
-    std::vector<FeedbackGainMatrix> gains(intervals.size());
+// returns an 8x6 gain matrix and an 8x8 correction cost matrix per interval
+std::optional<std::vector<TVLQRIntervalResult>> calculateTVLQRGains(std::span<const TVLQRInterval> intervals, const TVLQRWeights& weights) {
+    std::vector<TVLQRIntervalResult> gains(intervals.size());
     StateMatrix nextCostToGo = weights.endingError;
 
     // loops backwards to find how error at one point effects the correction for the rest of the trajectory
@@ -63,7 +64,7 @@ std::optional<std::vector<FeedbackGainMatrix>> calculateTVLQRGains(std::span<con
             return std::nullopt;
         }
 
-        gains[i] = step->gain;
+        gains[i] = {step->gain, step->correctionCost};
         nextCostToGo = step->costToGo;
     }
 

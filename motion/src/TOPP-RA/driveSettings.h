@@ -3,7 +3,6 @@
 #include "CNUBS/pathing.h"
 #include <array>
 
-// TODO: determine which settings are needed
 struct WheelSettings {
     Point position;         // millimeters from robot center: +X forward, +Y right
     float rollingAngle;     // radians from forward, positive toward robot right
@@ -13,9 +12,13 @@ struct WheelSettings {
     float minAcceleration;  // non-positive braking limit, wheel rad/s²
 
     // feedforward coefficients based on wheel angular motion
-    double kS = 0.0;        // volts
-    double kV = 0.0;        // volts per radian per second
-    double kA = 0.0;        // volts per radian per second²
+    double kS = 0.0;               // volts
+    double kV = 0.0;               // volts per radian per second
+    double backEmf = 0.0;          // V per wheel rad/s
+    double resistance = 0.0;       // ohms per motor
+    double torqueConstant = 0.0;   // N·m per amp at the wheel
+    double reflectedInertia = 0.0; // kg·m² at the wheel, per motor
+    double maximumCurrent = 0.0;   // winding amps
 }; 
 
 struct WheelFrictionResponse {
@@ -28,6 +31,10 @@ struct DriveSettings {
     std::array<WheelSettings, 8> wheels;
 
     double maximumVoltage = 0.0;
+    double batteryVoltage = 0.0;
+    double maximumBatteryCurrent = 0.0;
+    double motorDriverEfficiency = 0.0;
+    double auxiliaryCurrent = 0.0;
 };
 
 struct WheelKinematics {

@@ -42,6 +42,7 @@ jobs:
             "release-assets/CNUBS-${version}-windows-x64.zip"
             "release-assets/CNUBS-${version}-macos-arm64.dmg"
             "release-assets/CNUBS-${version}-macos-x86_64.dmg"
+            "release-assets/CNUBS-${version}-linux-x64.tar.gz"
           )
           notes="$RUNNER_TEMP/release-notes.md"
 
@@ -65,7 +66,7 @@ jobs:
           fi
 
           printf '\n---\n\n%s\n' \
-            'Builds are available on macOS Apple Silicon (arm64), macOS Intel (x86_64), and Windows 10/11 (x64).' >> "$notes"
+            'Builds are available on Ubuntu 24.04 LTS (x64), macOS Apple Silicon (arm64), macOS Intel (x86_64), and Windows 10/11 (x64). Extract the Linux archive and run `CNUBS/CNUBS`.' >> "$notes"
 
           existing_tag="$(git ls-remote --refs origin "refs/tags/$tag")"
           if [[ -n "$existing_tag" ]]; then
