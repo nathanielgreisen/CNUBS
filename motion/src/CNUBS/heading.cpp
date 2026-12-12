@@ -3,8 +3,6 @@
 #include <type_traits>
 #include <stdexcept>
 
-// TODO: Allow switching heading modes within a spline
-
 // All angles are computed and used in radians
 float calculateHeading(const EvaluatedSpline& sample, const HeadingSettings& settings) {
     return std::visit([&sample](const auto& value) -> float {
