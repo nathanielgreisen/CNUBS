@@ -464,7 +464,7 @@ class ExportTrajectoryMenu:
                     
                     The C++ Raw format is a raw C++ file that can be used for debugging or other purposes. This format can
                     be used to just save the data directly to the Vex V5 Brain, but it is slightly less efficient to upload,
-                    since it requires rebuilding the entire program on every uplaod you do.
+                    since it requires rebuilding the entire program on every upload you do.
                     
                     The JSON format is a human-readable format that can be used for debugging or other purposes. This is helpful
                     for getting a quick look at the data or using it in a Python script to compare to other data. However, it is

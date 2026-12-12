@@ -117,7 +117,7 @@ def initTrajectoryMenu(menuBar, window):
             QMessageBox.warning(
                 window,
                 "Export Trajectory",
-                f"Couldnt prepare sample: {str(e)}"
+                f"Couldn't prepare sample: {str(e)}"
             )
             return
 
