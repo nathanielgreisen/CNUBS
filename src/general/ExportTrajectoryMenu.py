@@ -138,12 +138,13 @@ class ExportTrajectoryMenu:
         for partition in psutil.disk_partitions(all=False):
             options = partition.opts.lower().split(",")
             if sys.platform == "win32":
-                # An empty reader can be listed as removable without a mounted filesystem.
                 if "removable" not in options or not partition.fstype:
                     continue
             elif sys.platform == "darwin":
                 if not partition.mountpoint.startswith("/Volumes/") or partition.fstype.lower() != "msdos":
                     continue
+            elif sys.platform.startswith("linux"):
+                hi = 1
             else:
                 continue
 
