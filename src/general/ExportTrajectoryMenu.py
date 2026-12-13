@@ -30,7 +30,7 @@ class ExportTrajectoryMenu:
     # nominal_state   // This is what the robot's position and velocity should be at the sample, contains x, y, theta, v_x, v_y, omega (rotational velocity)
     # nominal_voltage // This is what the robot's voltage for all 8 motors should be at the sample, contains 8 values
     # feedback_gain   // This is an 8x6 gain matrix, 6 gain values for each motor.
-    def getSample(self, index, showRounding):
+    def getSample(self, index):
         sample = getSample(index)
         if sample is not None:
             finalNominalState = sample.nominal_state
@@ -47,11 +47,10 @@ class ExportTrajectoryMenu:
             if finalFeedbackGain is None or finalCorrectionCost is None:
                 raise ValueError(f"Missing TVLQR matrices at sample {index}")
 
-            if showRounding:
-                finalNominalState = [round(num, 3) for num in finalNominalState]
-                finalNominalVoltage = [round(num, 3) for num in finalNominalVoltage]
-                finalFeedbackGain = [[round(num, 3) for num in row] for row in finalFeedbackGain]
-                finalCorrectionCost = [[round(num, 3) for num in row] for row in finalCorrectionCost]
+            finalNominalState = [round(num, 3) for num in finalNominalState]
+            finalNominalVoltage = [round(num, 3) for num in finalNominalVoltage]
+            finalFeedbackGain = [[round(num, 3) for num in row] for row in finalFeedbackGain]
+            finalCorrectionCost = [[round(num, 3) for num in row] for row in finalCorrectionCost]
 
             return finalNominalState, finalNominalVoltage, finalFeedbackGain, finalCorrectionCost
         # uh oh
@@ -104,7 +103,7 @@ class ExportTrajectoryMenu:
                         file.write(struct.pack("<4sI", b"TRJ2", self.totalSamples))
 
                         for i in range(self.totalSamples):
-                            state, voltage, gain, cost = self.getSample(i, False)
+                            state, voltage, gain, cost = self.getSample(i)
                             gains = [value for row in gain for value in row]
                             costs = [value for row in cost for value in row]
                             file.write(record.pack(*state, *voltage, *gains, *costs))
@@ -116,7 +115,7 @@ class ExportTrajectoryMenu:
                             self.totalSamples,
                             self.trajectoryNameInput.text(),
                             self.trajectoryVersionInput.value(),
-                            False
+                            True
                         ))
                 self.progressLabel.setText(f"Exported to {file_path}")
                 self.exportMenu.close()
@@ -199,7 +198,7 @@ class ExportTrajectoryMenu:
         ]
         
         for sample_index in range(index, end_index):
-            state, voltage, gain, cost = self.getSample(sample_index, showRounding) # create fields 
+            state, voltage, gain, cost = self.getSample(sample_index) # create fields 
             fields = [(f"state[{i}]", value) for i, value in enumerate(state)]
             fields += [(f"voltage[{i}]", value) for i, value in enumerate(voltage)]
             fields += [
@@ -241,7 +240,7 @@ class ExportTrajectoryMenu:
             if i >= end_index: # make sure we arent getting a sample that doesnt exist
                 break
             
-            nominal_state, nominal_voltage, feedback_gain, correction_cost = self.getSample(i+index, showRounding)
+            nominal_state, nominal_voltage, feedback_gain, correction_cost = self.getSample(i+index)
             
             # converts all values to float so they write as 0.0 instead of 0
             nominal_state = [float(value) for value in nominal_state]
