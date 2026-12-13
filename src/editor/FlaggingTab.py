@@ -144,11 +144,6 @@ class FlaggingTab(QWidget):
         settings.setColumnStretch(1, 1) # add gap
         settings.setColumnStretch(2, 2)
 
-        settingsTitle = "Heading Flag Settings"
-        
-
-
-
         if not heading:
             # flag information labels
             mainFlagButtonFunction = QLabel(f"<b>{flag.get('function')}</b>")
