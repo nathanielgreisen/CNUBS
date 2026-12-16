@@ -1,48 +1,8 @@
-# this might be the most fun part of the program
-# This will be ideal setup for the menu bar, the stuff below may not be implemented yet,
-# I'll add [Y] or [N] to signify if the feature is FULLY implemented or not and then a short comment explaining it
-
-# CNUBS [N]              // Main menu button 
-#   About CNUBS [N]      // Shows a quick description of the program and the version information
-#   Preferences [N]      // Preferences menu, idk why people dont call it settings but im a sheep so
-
-# File [N]               // The file menu - for opening, saving, and creating new projects
-#   New Project [N]      // Creates a new project, should ask if you want to save first
-#   Open Project [N]     // Opens a project, should ask if you want to save first, I'll have to figure out file formatting for this
-#   divider [Y]          // divider
-#   Save Project [N]     // Saves the current project, again I'll have to figure out file formatting for this
-#   Save Project As [N]  // Saves the current project as a new file, again I'll have to figure out file formatting for this
-#   Open Recent [N]      // Opens a list of recent projects
-#   divider [Y]          // divider
-#   Exit [N]             // Exits program
-
-# Edit [N]        // The edit menu
-#   Undo [N]      // Undoes the last action
-#   Redo [N]      // Redoes the last action
-
-# View [N]                         // The view menu for changing layouts and stuff
-#   Zoom In [N]                    // Zooms in on the map
-#   Zoom Out [N]                   // Zooms out on the map
-#   Fit to Window [N]              // Fits the map to the window size
-#   divider [Y]                    // divider
-#   Show/Hide Robot Footprint [N]  // Shows a square outline around the path at every point to show the robot's size, color changes if colliding with an object
-#   Show/Hide Snapping Grid [Y]    // Shows a grid on the map with detail at the same level as the user's snapping grid
-#   divider [Y]                    // divider because of forced Mac fullscreen button
-
-# Trajectory [Y]            // The main menu for exporting trajectories
-#   Export Trajectory [Y]   // Opens menu for exporting the trajectory, MOST IMPORTANT PART OF MENU BAR
-
-# Help [Y]                // The help menu
-#   Report an Issue [Y]   // Links to github issues page
-#   Changelog [Y]        // Shows the changelog
-#   License [Y]          // An actual license needs to be made first
-#   Documentation [Y]    // Ill probably make this a github wiki page or something, idk yet
-#   View GitHub [Y]      // Opens the github repo
-
-from PySide6.QtWidgets import QMenuBar, QMessageBox
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QMenuBar, QMessageBox, QPushButton, QVBoxLayout, QLabel, QWidget
 from PySide6.QtGui import QAction, QDesktopServices
-from PySide6.QtCore import QUrl
-from general.ExportTrajectoryMenu import ExportTrajectoryMenu
+from PySide6.QtCore import QUrl, Qt
+from general.menubar.ExportTrajectoryMenu import ExportTrajectoryMenu
+from general.menubar.PreferencesMenu import PreferencesMenu
 from general import globals
 from motion import setActivePath
 
@@ -55,13 +15,18 @@ def initMenuBar(layout):
     initEditMenu(menuBar)
     initViewMenu(menuBar)
     initTrajectoryMenu(menuBar, window)
-    initHelpMenu(menuBar)
+    initHelpMenu(menuBar, window)
 
-def initCNUBSMenu(menu):
+def initCNUBSMenu(menu, window):
     role = QAction.MenuRole
 
-    menu.addAction("About CNUBS").setMenuRole(role.AboutRole)
-    menu.addAction("Preferences…").setMenuRole(role.PreferencesRole)
+    about_action = menu.addAction("About CNUBS")
+    about_action.setMenuRole(role.AboutRole)
+    about_action.triggered.connect(lambda: createAboutMenu(window))
+
+    prefs_action = menu.addAction("Preferences…")
+    prefs_action.setMenuRole(role.PreferencesRole)
+    prefs_action.triggered.connect(lambda: createPreferencesMenu(window))
     
 def initFileMenu(menuBar):
     fileMenu = menuBar.addMenu("File")
@@ -123,15 +88,87 @@ def initTrajectoryMenu(menuBar, window):
 
     exportTrajectoryAction.triggered.connect(openExportMenu)
     
-def initHelpMenu(menuBar):
+def initHelpMenu(menuBar, window):
     helpMenu = menuBar.addMenu("Help")
-    initCNUBSMenu(helpMenu)
+    initCNUBSMenu(helpMenu, window)
     createActionWithLink(helpMenu, "Report an Issue", "https://github.com/nathanielgreisen/CNUBS/issues")
     createActionWithLink(helpMenu, "Changelog", "https://github.com/nathanielgreisen/CNUBS/blob/prod/CHANGELOG.md")
     createActionWithLink(helpMenu, "License", "https://github.com/nathanielgreisen/CNUBS/blob/prod/LICENSE")
     createActionWithLink(helpMenu, "Documentation", "https://github.com/nathanielgreisen/CNUBS/blob/prod/README.md")
     createActionWithLink(helpMenu, "View GitHub", "https://github.com/nathanielgreisen/CNUBS")
+
+
+### HELPER FUNCTIONS ###
+# i was inspired by the macos about menu
+def createAboutMenu(window):
+    aboutMenu = QDialog(window)
+    aboutMenu.setWindowTitle("About CNUBS")
+    aboutMenu.setFixedSize(340, 490)
+
+    layout = QVBoxLayout(aboutMenu)
+    layout.setContentsMargins(24, 32, 24, 24)
+    layout.setSpacing(6)
+
+    # logo
+    logo = QLabel()
+    logo.setPixmap(window.windowIcon().pixmap(160, 160))
+    logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+    # app name and version
+    title = QLabel("CNUBS")
+    title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    title.setStyleSheet("font-size: 26px; font-weight: bold;")
+    version = QLabel("Version 1.2.2")
+    version.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    version.setStyleSheet("font-size: 14px; color: gray;")
+
+    # desc
+    description = QLabel("CNUBS is an advanced robotics path planning, simulating, and generation tool to improve autonomous motion for Vex Robotics.")
+    description.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    description.setWordWrap(True)
     
+    # open github button
+    buttonWidget = QWidget()
+    buttonRow = QHBoxLayout(buttonWidget)
+    githubButton = QPushButton("GitHub")
+    githubButton.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/nathanielgreisen/CNUBS")))
+    changelogButton = QPushButton("Changelog")
+    changelogButton.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/nathanielgreisen/CNUBS/blob/prod/CHANGELOG.md")))
+    licenseButton = QPushButton("License")
+    licenseButton.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/nathanielgreisen/CNUBS/blob/prod/LICENSE")))
+    for button in (githubButton, changelogButton, licenseButton):
+        button.setAutoDefault(False)
+        button.setDefault(False)
+        buttonRow.addWidget(button)
+    
+    copyrightLabel = QLabel("© 2026 Nathaniel Greisen, Hannah Rehard")
+    copyrightLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    copyrightLabel.setStyleSheet("font-size: 11px; color: gray;")
+
+    # layout stuff
+    layout.addStretch()
+    layout.addWidget(logo)
+    layout.addSpacing(20)
+    layout.addWidget(title)
+    layout.addWidget(version)
+    layout.addSpacing(24)
+    layout.addWidget(description)
+    layout.addSpacing(10)
+    layout.addWidget(buttonWidget, alignment=Qt.AlignmentFlag.AlignCenter)
+    layout.addSpacing(5)
+    layout.addWidget(copyrightLabel)
+    layout.addStretch()
+
+    aboutMenu.exec() # runn
+    aboutMenu.deleteLater()
+
+def createPreferencesMenu(window):
+    prefsMenu = PreferencesMenu(window)
+    if prefsMenu is None: return None
+    # prefsMenu.setupLayout()
+    prefsMenu.show()
+    return prefsMenu
+
 def createSnappingGrid(viewMenu):
     showHideSnappingGridAction = viewMenu.addAction("Visualize Snapping Grid")
     showHideSnappingGridAction.setCheckable(True)

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from PySide6.QtGui import QIcon
 from general.layoutManager import initLayout
 from general.resourcePaths import resource_path, apply_styles
-from general.localMenuBar import initMenuBar
+from general.menubar.localMenuBar import initMenuBar
 
 # Creates and runs the application
 def main():
