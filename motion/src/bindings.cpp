@@ -2,13 +2,26 @@
 #include <pybind11/stl.h>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include "CNUBS/CNUBS.h"
 #include "CNUBS/heading.h"
+#include "CNUBS/headingProfile.h"
 #include "TOPP-RA/trajectory.h"
 
 namespace py = pybind11;
 
 namespace {
+    template<typename Mode>
+    void bindHeadingRangeMode(py::class_<HeadingRangeSetting>& binding) {
+        binding.def(py::init([](double endU, const Mode& mode) {
+            if constexpr (std::is_constructible_v<TrackingHeadingSetting, const Mode&>) {
+                return HeadingRangeSetting{endU, TrackingHeadingSetting{mode}};
+            } else {
+                return HeadingRangeSetting{endU, mode};
+            }
+        }), py::arg("end_u"), py::arg("mode"));
+    }
+
     template<typename Heading> void bindSetActivePath(py::module_& m) {
         m.def("setActivePath", [](const PreparedSpline& spline, const Heading& heading) {
             setActivePath(spline, heading);
@@ -60,6 +73,16 @@ PYBIND11_MODULE(motion, m) {
     py::class_<LockHeadingSetting>(m, "LockHeadingSetting")
         .def(py::init<Point>());
 
+    py::class_<SmoothHeadingHandoff>(m, "SmoothHeadingHandoff")
+        .def(py::init<>());
+
+    auto headingRange = py::class_<HeadingRangeSetting>(m, "HeadingRangeSetting");
+    bindHeadingRangeMode<ConstantHeadingSetting>(headingRange);
+    bindHeadingRangeMode<LinearHeadingSetting>(headingRange);
+    bindHeadingRangeMode<TangentHeadingSetting>(headingRange);
+    bindHeadingRangeMode<LockHeadingSetting>(headingRange);
+    bindHeadingRangeMode<SmoothHeadingHandoff>(headingRange);
+
     // Heading functions from heading.h
     m.def("constantHeading", &constantHeading);
     m.def("linearHeading", &linearHeading);
@@ -70,6 +93,11 @@ PYBIND11_MODULE(motion, m) {
     bindSetActivePath<LinearHeadingSetting>(m);
     bindSetActivePath<TangentHeadingSetting>(m);
     bindSetActivePath<LockHeadingSetting>(m);
+
+    m.def("setActivePath", [](const PreparedSpline& spline, const std::vector<HeadingRangeSetting>& ranges) {
+        setActivePath(spline, ranges);
+    },
+    py::arg("spline"), py::arg("ranges"));
 
     py::class_<TrajectoryReferenceSample>(m, "TrajectoryReferenceSample")
        .def_readonly("time_ms", &TrajectoryReferenceSample::time_ms)

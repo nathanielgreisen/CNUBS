@@ -128,7 +128,7 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
 
 // constraints for each sampled u value along spline
 std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics, const PreparedDriveDynamics& dynamics, const PreparedSpline& spline, 
-    const HeadingSettings& headingSettings, int sampleCount, const std::vector<double>* pathSpeedEstimates) { 
+    const PreparedHeadingProfile& headingSettings, int sampleCount, const std::vector<double>* pathSpeedEstimates) {
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
     std::vector<WheelPathCoefficients> wheelCoefficients;

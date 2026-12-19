@@ -9,6 +9,7 @@
 #include <utility>
 #include <limits>
 #include <algorithm>
+#include <type_traits>
 
 namespace {
     using TimeLawResult = std::variant<ParameterTimeLaw, PlanningError>;
@@ -18,7 +19,7 @@ namespace {
     // stores the spline and heading settings
     struct ActivePath {
         PreparedSpline spline;
-        HeadingSettings heading;
+        PreparedHeadingProfile heading;
     };
     std::optional<ActivePath> activePath;
 
@@ -52,7 +53,7 @@ namespace {
     }
 
     // returns a complete trajectory at the requested sampling period
-    TrajectoryTableResult buildTrajectoryTable(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
+    TrajectoryTableResult buildTrajectoryTable(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const PreparedDriveDynamics& dynamics, const ParameterTimeLaw& timeLaw, std::uint32_t samplePeriodMs) {
         const double durationMs = timeLaw.duration();
 
@@ -66,7 +67,6 @@ namespace {
         std::vector<TrajectoryReferenceSample> table;
         const std::uint64_t regularSampleCount = (static_cast<std::uint64_t>(finalTimeMs) + samplePeriodMs - 1) / samplePeriodMs;
         table.reserve(static_cast<std::size_t>(regularSampleCount + 1));
-        const bool needsHeadingUnwrap = std::holds_alternative<TangentHeadingSetting>(headingSettings) || std::holds_alternative<LockHeadingSetting>(headingSettings);
 
         // helper function to calculate and append one complete reference row
         auto appendSample = [&](double timeMs, std::uint32_t timestampMs) -> std::optional<PlanningError> {
@@ -75,8 +75,7 @@ namespace {
                 return PlanningError::TimeLawEvaluationFailed;
             }
 
-            const EvaluatedPathing sample = evaluatePathing(spline, static_cast<float>(parameterState->u), headingSettings);
-
+            const EvaluatedPathing sample = evaluatePathing(spline, parameterState->u, headingSettings);
             const WheelPathCoefficients coefficients = calculateWheelPathCoefficients(kinematics, sample);
             const DrivePathVoltageCoefficients voltageCoefficients = calculateDrivePathVoltageCoefficients(dynamics, sample);
             const auto voltages = calculateVoltages(settings, coefficients, voltageCoefficients, *parameterState);
@@ -95,11 +94,6 @@ namespace {
                     static_cast<float>(sample.headingDerivatives.first * parameterState->speed)
                 }, {}
             };
-
-            // unwrap heading
-            if (needsHeadingUnwrap && !table.empty()) {
-                row.nominal_state[2] = unwrapHeading(row.nominal_state[2], table.back().nominal_state[2]);
-            }
 
             const auto& voltageValues = std::get<std::array<double, 8>>(voltages);
             for (std::size_t i = 0; i < voltageValues.size(); i++) {
@@ -169,7 +163,7 @@ namespace {
     }
 
     // checks the entire planned trajectory for electrical limit violations
-    std::optional<PlanningError> checkElectricalTrajectory(const PreparedSpline& spline, const HeadingSettings& heading, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
+    std::optional<PlanningError> checkElectricalTrajectory(const PreparedSpline& spline, const PreparedHeadingProfile& heading, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const PreparedDriveDynamics& dynamics, const ParameterTimeLaw& timeLaw, const std::vector<TrajectoryReferenceSample>& rows, std::uint32_t samplePeriodMs) {
         const auto checkAt = [&](double time, std::size_t heldIndex)->std::optional<PlanningError> {
             const auto state = timeLaw.evaluate(time);
@@ -178,7 +172,7 @@ namespace {
                 return PlanningError::TimeLawEvaluationFailed;
             }
 
-            const auto path = evaluatePathing(spline, static_cast<float>(state->u), heading);
+            const auto path = evaluatePathing(spline, state->u, heading);
             const auto wheels = calculateWheelPathCoefficients(kinematics, path);
             const auto feedforward = calculateDrivePathVoltageCoefficients(dynamics, path);
             const auto voltage = calculateVoltages(settings, wheels, feedforward, *state);
@@ -252,7 +246,7 @@ namespace {
     using PlanPassResult = std::variant<PlanPass, PlanningError>;
 
     // runs TOPP-RA and the calculated time law
-    PlanPassResult planPass(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
+    PlanPassResult planPass(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
         // wheel constraints along the spline
         auto constraintSamples = samplePathConstraints(settings, kinematics, dynamics, spline, headingSettings, constraintSampleCount, pathSpeedEstimates);
@@ -292,7 +286,7 @@ namespace {
     }
 
     // helper method that determines when to run TOPP-RA for improving timing 
-    TimeLawResult planTimeLaw(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
+    TimeLawResult planTimeLaw(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         constexpr int maximumRefinements = 8;
         constexpr double convergenceFraction = 0.002;
@@ -349,7 +343,7 @@ namespace {
     }
 
     // prepares the samples
-    PrepareSamplesResult prepareSamplesForPath(const PreparedSpline& spline, const HeadingSettings& headingSettings, const DriveSettings& settings, std::uint32_t samplePeriodMs,
+    PrepareSamplesResult prepareSamplesForPath(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const DriveSettings& settings, std::uint32_t samplePeriodMs,
         int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
         // clear any previously prepared samples
         activeSamples.clear();
@@ -471,10 +465,23 @@ namespace {
     }
 } // namespace
 
-// saves the spline and heading data (PASSED to frontend)
-void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading) {
-    activePath = ActivePath{spline, heading};
+// prepares and stores the heading ranges with their spline
+void setActivePath(const PreparedSpline& spline, const std::vector<HeadingRangeSetting>& ranges) {
+    activePath = ActivePath{spline, prepareHeadingProfile(spline, ranges)};
     activeSamples.clear();
+}
+
+// treats a single heading setting as one range covering the whole spline
+void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading) {
+    const HeadingRangeMode mode = std::visit([](const auto& value) -> HeadingRangeMode {
+        if constexpr (std::is_constructible_v<TrackingHeadingSetting, decltype(value)>) {
+            return TrackingHeadingSetting{value};
+        } else {
+            return value;
+        }
+    }, heading);
+
+    setActivePath(spline, std::vector<HeadingRangeSetting>{{1.0, mode}});
 }
 
 // starts TOPP-RA computations and passes data to helper function to find the final sample count (PASSED to frontend)

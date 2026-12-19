@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <optional>
+#include <vector>
 
 struct TrajectoryReferenceSample {
     std::uint32_t time_ms; // milliseconds
@@ -42,8 +43,9 @@ enum class PlanningError {
 };
 using PrepareSamplesResult = std::variant<std::size_t, PlanningError>;
 
-// combines spline data and heading settings
-void setActivePath(const PreparedSpline& spline, const HeadingSettings& HeadingSettings);
+// combines spline data and heading settings or heading ranges
+void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading);
+void setActivePath(const PreparedSpline& spline, const std::vector<HeadingRangeSetting>& ranges);
 
 // prepares and saves samples; returns their final count
 PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs);
