@@ -16,7 +16,7 @@ EvaluatedHeading evaluateRawTrackingHeading(const PreparedSpline& spline, float 
     const float angle = calculateHeading(sample, existingSettings);
     const HeadingDerivatives derivatives = evaluateHeadingDerivatives(sample, existingSettings);
 
-    // returns calcuated heading and its derivatives
+    // returns calculated heading and its derivatives
     return {angle, derivatives.first, derivatives.second};
 }
 
@@ -64,7 +64,7 @@ PreparedTrackingHeading::PreparedTrackingHeading(const PreparedSpline& spline, f
             continue;
         }
 
-        // splits interval into smaller peices
+        // splits interval into smaller pieces
         const float middle = (left + right) * 0.5f;
         if (middle == left || middle == right || remaining == 0) {
             // TODO: Give this failure a dedicated error type.

@@ -44,7 +44,7 @@ EvaluatedHeading PreparedHeadingProfile::evaluate(const PreparedSpline& spline, 
         return value < candidate.endU;
     });
 
-    // deterimines where the range begins
+    // determines where the range begins
     if (range == ranges.end()) {
         --range;
     }

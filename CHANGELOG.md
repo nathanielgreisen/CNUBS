@@ -2,7 +2,8 @@
 
 ## 1.2.2
 
-- 
+- Added heading transitions to the backend
+    - The frontend is able to pass ranges of different heading types in a single spline and the backend applies those heading types and creates smooth transitions between them.
 
 ## 1.2.1
 

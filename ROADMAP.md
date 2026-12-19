@@ -5,7 +5,7 @@ Ordered from what needs to be done first to done last
 ### Dec 13th - 19th
 
 - Backend
-    - Add heading transition per spline [N]
+    - Add heading transition per spline [Y]
     - Combine heading transition into heading settings [N]
     - Move robot model into TOPP-RA [N]
     - Add ability to have different robot model for each robot [N]
@@ -54,7 +54,7 @@ Ordered from what needs to be done first to done last
 ## Motion Backend TODO
 
 - CNUBS [N]
-    - Add heading transition per spline [N]
+    - Add heading transition per spline [Y]
     - Combine heading transition into heading settings [N]
     - Add ability to handle frontend flagging [N]
     - Add ability to wait or slow down at specific times [N]
