@@ -23,7 +23,7 @@ PreparedHeadingTransition::PreparedHeadingTransition(double startU, double endU,
     c[5] = 6.0 * remainingAngle - 3.0 * remainingFirst + 0.5 * remainingSecond;
 }
 
-// uses the PreparedHeadingTransition constructor to find the heaidng and derivatives for one u value on the spline
+// uses the PreparedHeadingTransition constructor to find the heading and derivatives for one u value on the spline
 EvaluatedHeading PreparedHeadingTransition::evaluate(double u) const {
     const double t = (u - startU) * inverseWidth;
     const auto& c = coefficients;

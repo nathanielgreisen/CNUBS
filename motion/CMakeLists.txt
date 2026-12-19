@@ -23,6 +23,7 @@ add_library(cnubs_motion STATIC
     src/CNUBS/heading.cpp
     src/CNUBS/pathing.cpp
     src/CNUBS/headingTransition.cpp
+    src/CNUBS/headingProfile.cpp
 
     src/TOPP-RA/driveSettings.cpp
     src/TOPP-RA/pathConstraints.cpp
