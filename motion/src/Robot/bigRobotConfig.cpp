@@ -1,12 +1,12 @@
 #include "robotConfig.h"
 #include <numbers>
 
-RobotConfig makeDefaultRobotConfig() {
+RobotConfig makeBigRobotConfig() {
     RobotConfig config{};
     auto& settings = config.drive;
 
     // universal constant constraints
-    settings.maximumVoltage = 8.5;           // voltages limit per motor
+    settings.maximumVoltage = 8.5;           // voltage limit per motor
     settings.batteryVoltage = 11.8;          // battery under load
     settings.maximumBatteryCurrent = 16.0;   // overall battery current limit
     settings.motorDriverEfficiency = 0.59;   // fraction of battery power that reaches each motor
@@ -68,4 +68,8 @@ RobotConfig makeDefaultRobotConfig() {
     config.model.yawInertiaKgM2 = 0.181;     // how strongly the robot resists changes in its turning speed  
 
     return config;
+}
+
+RobotConfig makeDefaultRobotConfig() {
+    return makeBigRobotConfig();
 }

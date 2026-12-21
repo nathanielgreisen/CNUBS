@@ -481,7 +481,7 @@ void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading)
     setActivePath(spline, std::vector<HeadingRangeSetting>{{1.0, mode}});
 }
 
-// TODO: this is not needed once Nathan impliments 2 robot model in the frontend
+// TODO: this is not needed once Nathan implements the two-robot model in the frontend
 PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs) {
     return prepareSamples(samplePeriodMs, makeDefaultRobotConfig());
 }

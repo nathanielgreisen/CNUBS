@@ -8,7 +8,7 @@ Ordered from what needs to be done first to done last
     - Add heading transition per spline [Y]
     - Condense heading files for clarity [Y]
     - Combine the robot model [Y]
-    - Add ability to have different robot model for each robot [N]
+    - Add ability to have different robot model for each robot [Y]
     - Ability to pass robot model settings to the frontend [N]
 
 - Frontend
@@ -60,7 +60,7 @@ Ordered from what needs to be done first to done last
     - Add ability to wait or slow down at specific times [N]
 
 - TOPP-RA [N]
-    - Add ability to have different robot model for each robot [N]
+    - Add ability to have different robot model for each robot [Y]
     - Ability to pass robot model settings to the frontend [N]
     - Add wheel backlash and tuned transition speed to robot model [N]
     - Improve error correction use and descriptions [N]

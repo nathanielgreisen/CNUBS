@@ -18,7 +18,7 @@ PreparedLinearization prepareLinearization(const DriveSettings& driveSettings, c
     return result;
 }
 
-// predicts how robot state and motor voltage varieties change the robot's planned motion
+// predicts how changes in robot state and motor voltage affect the robot's planned motion
 ContinuousLinearModel linearizeRobotModel(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, 
     const PreparedDriveDynamics& dynamics, const PreparedLinearization& prepared) {
     ContinuousLinearModel result;

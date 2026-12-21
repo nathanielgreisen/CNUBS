@@ -69,6 +69,8 @@ PYBIND11_MODULE(motion, m) {
         .def_readwrite("model", &RobotConfig::model);
 
     m.def("makeDefaultRobotConfig", &makeDefaultRobotConfig);
+    m.def("makeBigRobotConfig", &makeBigRobotConfig);
+    m.def("makeSmallRobotConfig", &makeSmallRobotConfig);
 
     // PreparedSpline struct from CNUBS.h
     py::class_<PreparedSpline>(m, "PreparedSpline")

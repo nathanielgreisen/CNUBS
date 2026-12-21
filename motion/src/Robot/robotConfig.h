@@ -42,4 +42,6 @@ struct RobotConfig {
     RobotModelSettings model;
 };
 
+RobotConfig makeSmallRobotConfig();
 RobotConfig makeDefaultRobotConfig();
+RobotConfig makeBigRobotConfig();

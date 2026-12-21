@@ -19,7 +19,8 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(Eigen)
 
 add_library(cnubs_motion STATIC
-    src/Robot/robotConfig.cpp
+    src/Robot/bigRobotConfig.cpp
+    src/Robot/smallRobotConfig.cpp
 
     src/CNUBS/CNUBS.cpp
     src/CNUBS/heading.cpp
