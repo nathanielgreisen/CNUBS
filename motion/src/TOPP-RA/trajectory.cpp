@@ -481,8 +481,13 @@ void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading)
     setActivePath(spline, std::vector<HeadingRangeSetting>{{1.0, mode}});
 }
 
-// starts TOPP-RA computations and passes data to helper function to find the final sample count (PASSED to frontend)
+// TODO: this is not needed once Nathan impliments 2 robot model in the frontend
 PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs) {
+    return prepareSamples(samplePeriodMs, makeDefaultRobotConfig());
+}
+
+// starts TOPP-RA computations and passes data to helper function to find the final sample count (PASSED to frontend)
+PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs, const RobotConfig& config) {    
     if (!activePath) {
         return PlanningError::NoActivePath;
     }
@@ -490,7 +495,7 @@ PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs) {
     return prepareSamplesForPath(
         activePath->spline,
         activePath->heading,
-        makeDefaultRobotConfig(),
+        config,
         samplePeriodMs,
         201, // constraint sample count
         0.0, // starting parameter speed

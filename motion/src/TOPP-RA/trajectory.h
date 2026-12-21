@@ -47,7 +47,8 @@ void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading)
 void setActivePath(const PreparedSpline& spline, const std::vector<HeadingRangeSetting>& ranges);
 
 // prepares and saves samples; returns their final count
-PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs);
+PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs); //TODO: will be deleted
+PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs, const RobotConfig& config);
 
 // retrieve single prepared sample by index
 TrajectoryReferenceSample getSample(std::size_t index);

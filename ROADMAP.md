@@ -55,7 +55,7 @@ Ordered from what needs to be done first to done last
 
 - CNUBS [N]
     - Add heading transition per spline [Y]
-    - Condense heading files for clarity
+    - Condense heading files for clarity [Y]
     - Add ability to handle frontend flagging [N]
     - Add ability to wait or slow down at specific times [N]
 

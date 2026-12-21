@@ -6,6 +6,7 @@
 #include "CNUBS/CNUBS.h"
 #include "CNUBS/heading.h"
 #include "CNUBS/headingProfile.h"
+#include "Robot/robotConfig.h"
 #include "TOPP-RA/trajectory.h"
 
 namespace py = pybind11;
@@ -33,6 +34,40 @@ PYBIND11_MODULE(motion, m) {
         .def(py::init<float, float>())
         .def_readwrite("x", &Point::x)
         .def_readwrite("y", &Point::y);
+
+    // robot model that updates the backend 
+    py::class_<WheelSettings>(m, "WheelSettings")
+        .def_readwrite("position", &WheelSettings::position)
+        .def_readwrite("rolling_angle", &WheelSettings::rollingAngle)
+        .def_readwrite("radius", &WheelSettings::radius)
+        .def_readwrite("max_speed", &WheelSettings::maxSpeed)
+        .def_readwrite("max_acceleration", &WheelSettings::maxAcceleration)
+        .def_readwrite("min_acceleration", &WheelSettings::minAcceleration)
+        .def_readwrite("k_s", &WheelSettings::kS)
+        .def_readwrite("k_v", &WheelSettings::kV)
+        .def_readwrite("back_emf", &WheelSettings::backEmf)
+        .def_readwrite("resistance", &WheelSettings::resistance)
+        .def_readwrite("torque_constant", &WheelSettings::torqueConstant)
+        .def_readwrite("reflected_inertia", &WheelSettings::reflectedInertia)
+        .def_readwrite("maximum_current", &WheelSettings::maximumCurrent);
+
+    py::class_<DriveSettings>(m, "DriveSettings")
+        .def_readwrite("wheels", &DriveSettings::wheels)
+        .def_readwrite("maximum_voltage", &DriveSettings::maximumVoltage)
+        .def_readwrite("battery_voltage", &DriveSettings::batteryVoltage)
+        .def_readwrite("maximum_battery_current", &DriveSettings::maximumBatteryCurrent)
+        .def_readwrite("motor_driver_efficiency", &DriveSettings::motorDriverEfficiency)
+        .def_readwrite("auxiliary_current", &DriveSettings::auxiliaryCurrent);
+
+    py::class_<RobotModelSettings>(m, "RobotModelSettings")
+        .def_readwrite("mass_kg", &RobotModelSettings::massKg)
+        .def_readwrite("yaw_inertia_kg_m2", &RobotModelSettings::yawInertiaKgM2);
+
+    py::class_<RobotConfig>(m, "RobotConfig")
+        .def_readwrite("drive", &RobotConfig::drive)
+        .def_readwrite("model", &RobotConfig::model);
+
+    m.def("makeDefaultRobotConfig", &makeDefaultRobotConfig);
 
     // PreparedSpline struct from CNUBS.h
     py::class_<PreparedSpline>(m, "PreparedSpline")
@@ -102,15 +137,15 @@ PYBIND11_MODULE(motion, m) {
        .def_readonly("feedback_gain", &TrajectoryReferenceSample::feedbackGain)
        .def_readonly("correction_cost", &TrajectoryReferenceSample::correctionCost);
 
-    m.def("prepareSamples", [](std::uint32_t samplePeriodMs) {
-        const auto result = prepareSamples(samplePeriodMs);
+    m.def("prepareSamples", [](std::uint32_t samplePeriodMs, const RobotConfig* config) {
+        const auto result = config ? prepareSamples(samplePeriodMs, *config) : prepareSamples(samplePeriodMs);
         if (const auto* error = std::get_if<PlanningError>(&result)) {
             if (*error == PlanningError::InvalidSamplePeriod) throw std::runtime_error("Sample period must be greater than zero.");
             throw std::runtime_error("Trajectory planning failed (error " + std::to_string(static_cast<int>(*error)) + ").");
         }
         return std::get<std::size_t>(result);
     },
-    py::arg("sample_period_ms")
+    py::arg("sample_period_ms"), py::arg("config") = py::none()
     );
 
     m.def("getSample", &getSample, py::arg("index"));
