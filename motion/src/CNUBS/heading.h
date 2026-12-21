@@ -2,15 +2,10 @@
 #include "CNUBS.h"
 #include <variant>
 
-struct HeadingDerivatives {
-    float first; // radians per u
-    float second; // radians per u²
-};
-
 struct EvaluatedHeading {
     double angle;  // radians
     double first;  // radians per global u
-    double second; // radian per global u squared
+    double second; // radians per global u squared
 };
 
 // all angles are converted to radians
@@ -49,9 +44,9 @@ using HeadingSettings = std::variant<
     LockHeadingSetting
 >;
 
-float calculateHeading(const EvaluatedSpline& sample, const HeadingSettings& settings);
 float constantHeading(const ConstantHeadingSetting& settings);
 float tangentHeading(const TangentHeadingSetting& settings, float dxdu, float dydu);
 float linearHeading(const LinearHeadingSetting& settings, float u);
 float lockHeading(const LockHeadingSetting& settings, const Point& coordinate);
-HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, const HeadingSettings& settings);
+EvaluatedHeading evaluateTangentHeading(const EvaluatedSpline& sample, const TangentHeadingSetting& setting);
+EvaluatedHeading evaluateLockHeading(const EvaluatedSpline& sample, const LockHeadingSetting& setting);

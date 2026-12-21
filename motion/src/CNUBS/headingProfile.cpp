@@ -66,7 +66,7 @@ PreparedHeadingProfile prepareHeadingProfile(const PreparedSpline& spline, const
     // ensures at least one range exists
     if (settings.empty()) {
         // TODO: create actual error type
-        throw std::invalid_argument("Heading profile needs at least one range.");
+        throw std::invalid_argument("A heading profile needs at least one range.");
     }
 
     std::vector<PreparedHeadingRange> prepared;
@@ -120,7 +120,7 @@ PreparedHeadingProfile prepareHeadingProfile(const PreparedSpline& spline, const
             auto next = prepareRange(settings[i + 1], handoffEndU, previousEnd.angle);
             const auto nextStart = evaluateRange(spline, next, handoffEndU, handoffEndU);
 
-            // adds the smooth turn and next range to the prepared profile`
+            // adds the smooth turn and next range to the prepared profile
             prepared.push_back({
                 handoffEndU,
                 PreparedHeadingTransition(startU, handoffEndU, previousEnd, nextStart)

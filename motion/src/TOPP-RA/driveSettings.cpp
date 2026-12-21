@@ -155,7 +155,6 @@ WheelPathCoefficients calculateWheelPathCoefficients(const std::array<WheelKinem
     
     // heading
     const float heading = sample.heading;
-    const HeadingDerivatives headingDerivatives = sample.headingDerivatives;
     const float cosHeading = std::cos(heading);
     const float sinHeading = std::sin(heading);
 
@@ -164,14 +163,14 @@ WheelPathCoefficients calculateWheelPathCoefficients(const std::array<WheelKinem
     const float left = -sinHeading * first.x + cosHeading * first.y;
 
     // differentiate the rotated derivative with respect to u
-    const float forwardDerivative = cosHeading * second.x + sinHeading * second.y + headingDerivatives.first * left;
-    const float leftDerivative = -sinHeading * second.x + cosHeading * second.y - headingDerivatives.first * forward;
+    const float forwardDerivative = cosHeading * second.x + sinHeading * second.y + sample.headingFirstDerivative * left;
+    const float leftDerivative = -sinHeading * second.x + cosHeading * second.y - sample.headingFirstDerivative * forward;
 
     // calculate wheel path coefficients
     WheelPathCoefficients result{};
 
-    result.speedCoefficient = calculateWheelSpeeds(kinematics, forward, left, headingDerivatives.first);
-    result.speedCoefficientDerivative = calculateWheelSpeeds(kinematics, forwardDerivative, leftDerivative, headingDerivatives.second);
+    result.speedCoefficient = calculateWheelSpeeds(kinematics, forward, left, sample.headingFirstDerivative);
+    result.speedCoefficientDerivative = calculateWheelSpeeds(kinematics, forwardDerivative, leftDerivative, sample.headingSecondDerivative);
 
     return result;      
 }

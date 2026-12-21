@@ -8,7 +8,8 @@ struct EvaluatedPathing {
     Point firstDerivative;
     Point secondDerivative;
     float heading;
-    HeadingDerivatives headingDerivatives;
+    float headingFirstDerivative;
+    float headingSecondDerivative;
 };
 
 // heading profile with heading changes

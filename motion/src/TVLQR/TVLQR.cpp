@@ -44,7 +44,7 @@ std::optional<std::vector<TVLQRIntervalResult>> calculateTVLQRGains(std::span<co
     std::vector<TVLQRIntervalResult> gains(intervals.size());
     StateMatrix nextCostToGo = weights.endingError;
 
-    // loops backwards to find how error at one point effects the correction for the rest of the trajectory
+    // loops backwards to find how error at one point affects the correction for the rest of the trajectory
     for (std::size_t remaining = intervals.size(); remaining > 0; remaining--) {
         const std::size_t i = remaining - 1;
         const TVLQRInterval& interval = intervals[i];
@@ -55,7 +55,7 @@ std::optional<std::vector<TVLQRIntervalResult>> calculateTVLQRGains(std::span<co
             return std::nullopt;
         }
 
-        // determines how much the current interval effects the total cost
+        // determines how much the current interval affects the total cost
         const StateMatrix stateCost = weights.stateError * dt;
         const VoltageCostMatrix voltageCost = weights.voltageCorrection * dt;
         const auto step = calculateRiccatiStep(interval.model, nextCostToGo, stateCost, voltageCost);

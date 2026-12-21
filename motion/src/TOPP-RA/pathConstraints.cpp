@@ -42,7 +42,7 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
             double low = 0.0;
             double high = maximumSpeed;
 
-            // finds the fastest wheel speed=
+            // finds the fastest wheel speed
             for (int iteration = 0; iteration < 30; ++iteration) {
                 const double middle = (low + high) * 0.5;
                 if (evaluateSpeedVoltage(wheel, middle, wheel.kV).voltage <= cruiseFraction * planningVoltage &&

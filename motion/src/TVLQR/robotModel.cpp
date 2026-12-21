@@ -13,7 +13,7 @@ std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& d
         return std::nullopt;
     }
 
-    // creates matrixes for inertia calculations
+    // creates matrices for inertia calculations
     Eigen::Matrix<double, 8, 3> wheelMap;
     Eigen::Array<double, 8, 1> inertia;       
     Eigen::Array<double, 8, 1> torquePerVolt;
@@ -48,7 +48,7 @@ std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& d
     const Eigen::DiagonalMatrix<double, 3> fromSi(1000.0, 1000.0, 1.0);
     const auto voltsPerTorque = torquePerVolt.inverse().matrix().eval();
 
-    // solves the matrixes to fill out the maps
+    // solves the matrices to fill out the maps
     result.accelerationFromVoltage = fromSi * effectiveInertia.llt().solve(
         wheelMap.transpose() * torquePerVolt.matrix().asDiagonal());
     result.voltageFromAcceleration = voltsPerTorque.asDiagonal() * (torqueAllocation.solve(bodyInertia) + wheelInertia) * toSI;
@@ -71,12 +71,12 @@ DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const Prepare
     const Eigen::Vector3d first {
         cosHeading * path.firstDerivative.x + sinHeading * path.firstDerivative.y,
         -sinHeading * path.firstDerivative.x + cosHeading * path.firstDerivative.y,
-        path.headingDerivatives.first 
+        path.headingFirstDerivative
     };
     const Eigen::Vector3d second{
         cosHeading * path.secondDerivative.x + sinHeading * path.secondDerivative.y,
         -sinHeading * path.secondDerivative.x + cosHeading * path.secondDerivative.y,
-        path.headingDerivatives.second
+        path.headingSecondDerivative
     };
 
     // convert acceleration to voltage for each motor
@@ -96,7 +96,7 @@ DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const Prepare
     return result;
 }
 
-// predicts drivetrain acceleration from state and motor voltages (determines how voltage change effect the robot's physical movement)
+// predicts drivetrain acceleration from state and motor voltages (determines how voltage changes affect the robot's physical movement)
 RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, 
     const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
     const auto dynamics = prepareDriveDynamics(driveSettings, kinematics, modelSettings);

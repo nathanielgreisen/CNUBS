@@ -11,9 +11,7 @@ EvaluatedPathing evaluatePathing(const PreparedSpline& spline, double u, const P
         sample.values[1],
         sample.values[2],
         static_cast<float>(heading.angle),
-        { 
-            static_cast<float>(heading.first),
-            static_cast<float>(heading.second)
-        }
+        static_cast<float>(heading.first),
+        static_cast<float>(heading.second)
     };
 }

@@ -6,7 +6,7 @@ Ordered from what needs to be done first to done last
 
 - Backend
     - Add heading transition per spline [Y]
-    - Combine heading transition into heading settings [N]
+    - Condense heading files for clarity [Y]
     - Move robot model into TOPP-RA [N]
     - Add ability to have different robot model for each robot [N]
     - Ability to pass robot model settings to the frontend [N]
@@ -55,7 +55,7 @@ Ordered from what needs to be done first to done last
 
 - CNUBS [N]
     - Add heading transition per spline [Y]
-    - Combine heading transition into heading settings [N]
+    - Condense heading files for clarity
     - Add ability to handle frontend flagging [N]
     - Add ability to wait or slow down at specific times [N]
 

@@ -90,7 +90,7 @@ namespace {
                     sample.heading,
                     static_cast<float>(sample.firstDerivative.x * parameterState->speed),
                     static_cast<float>(sample.firstDerivative.y * parameterState->speed),
-                    static_cast<float>(sample.headingDerivatives.first * parameterState->speed)
+                    static_cast<float>(sample.headingFirstDerivative * parameterState->speed)
                 }, {}
             };
 

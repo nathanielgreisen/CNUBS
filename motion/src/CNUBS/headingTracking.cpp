@@ -11,15 +11,11 @@ static int trackingDerivativeOrder(const TrackingHeadingSetting& settings) {
 
 // calculate heading from an existing spline sample
 static EvaluatedHeading evaluateRawTrackingHeading(const EvaluatedSpline& sample, const TrackingHeadingSetting& setting) {
-    const HeadingSettings existingSettings = std::visit(
-        [](const auto& mode) -> HeadingSettings { return mode; },
-        setting
-    );
-    const float angle = calculateHeading(sample, existingSettings);
-    const HeadingDerivatives derivatives = evaluateHeadingDerivatives(sample, existingSettings);
+    if (const auto* tangent = std::get_if<TangentHeadingSetting>(&setting)) {
+        return evaluateTangentHeading(sample, *tangent);
+    }
 
-    // returns calculated heading and its derivatives
-    return {angle, derivatives.first, derivatives.second};
+    return evaluateLockHeading(sample, std::get<LockHeadingSetting>(setting));
 }
 
 // finds which way the robot should be facing at one u value
