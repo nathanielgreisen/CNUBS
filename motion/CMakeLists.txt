@@ -19,6 +19,8 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(Eigen)
 
 add_library(cnubs_motion STATIC
+    src/Robot/robotConfig.cpp
+
     src/CNUBS/CNUBS.cpp
     src/CNUBS/heading.cpp
     src/CNUBS/pathing.cpp

@@ -1,4 +1,5 @@
 #pragma once
+#include "Robot/robotConfig.h"
 #include "TOPP-RA/driveSettings.h"
 #include <array>
 #include <Eigen/Core>
@@ -9,11 +10,6 @@ struct RobotAcceleration {
     double x;
     double y;
     double angular;
-};
-
-struct RobotModelSettings {
-    double massKg = 8.437; // kilograms (approx 18.6 lb)
-    double yawInertiaKgM2 = 0.181; // kg·m²
 };
 
 struct PreparedDriveDynamics {

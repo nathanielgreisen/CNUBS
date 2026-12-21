@@ -342,8 +342,10 @@ namespace {
     }
 
     // prepares the samples
-    PrepareSamplesResult prepareSamplesForPath(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const DriveSettings& settings, std::uint32_t samplePeriodMs,
+    PrepareSamplesResult prepareSamplesForPath(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const RobotConfig& config, std::uint32_t samplePeriodMs,
         int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
+        const auto& settings = config.drive;
+
         // clear any previously prepared samples
         activeSamples.clear();
 
@@ -365,8 +367,7 @@ namespace {
         }
 
         const auto kinematics = prepareDriveKinematics(settings);
-        const RobotModelSettings modelSettings{};
-        const auto dynamics = prepareDriveDynamics(settings, kinematics, modelSettings);
+        const auto dynamics = prepareDriveDynamics(settings, kinematics, config.model);
 
         // check dynamics validity
         if (!dynamics) {
@@ -489,7 +490,7 @@ PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs) {
     return prepareSamplesForPath(
         activePath->spline,
         activePath->heading,
-        makeDriveSettings(),
+        makeDefaultRobotConfig(),
         samplePeriodMs,
         201, // constraint sample count
         0.0, // starting parameter speed
