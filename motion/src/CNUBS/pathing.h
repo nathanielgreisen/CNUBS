@@ -11,8 +11,5 @@ struct EvaluatedPathing {
     HeadingDerivatives headingDerivatives;
 };
 
-// one mode for the entire spline 
-EvaluatedPathing evaluatePathing(const PreparedSpline& spline, float u, const HeadingSettings& settings);
-
 // heading profile with heading changes
 EvaluatedPathing evaluatePathing(const PreparedSpline& spline, double u, const PreparedHeadingProfile& profile);

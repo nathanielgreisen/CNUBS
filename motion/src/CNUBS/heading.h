@@ -7,7 +7,13 @@ struct HeadingDerivatives {
     float second; // radians per u²
 };
 
-// All angles are converted to radians
+struct EvaluatedHeading {
+    double angle;  // radians
+    double first;  // radians per global u
+    double second; // radian per global u squared
+};
+
+// all angles are converted to radians
 const constexpr float pi = 3.14159265358979323846f;
 constexpr float degreesToRadians(float degrees) {
     return degrees * pi / 180.0f;
@@ -49,4 +55,3 @@ float tangentHeading(const TangentHeadingSetting& settings, float dxdu, float dy
 float linearHeading(const LinearHeadingSetting& settings, float u);
 float lockHeading(const LockHeadingSetting& settings, const Point& coordinate);
 HeadingDerivatives evaluateHeadingDerivatives(const EvaluatedSpline& sample, const HeadingSettings& settings);
-float unwrapHeading(float heading, float previousHeading);

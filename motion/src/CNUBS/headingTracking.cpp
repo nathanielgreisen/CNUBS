@@ -4,11 +4,13 @@
 #include <stdexcept>
 #include <utility>
 
-// finds which way the robot should be facing at one u value 
-EvaluatedHeading evaluateRawTrackingHeading(const PreparedSpline& spline, float u, const TrackingHeadingSetting& setting) {
-    const bool followsTangent = std::holds_alternative<TangentHeadingSetting>(setting);
-    const int maxDerivativeOrder = followsTangent ? 3 : 2;
-    const EvaluatedSpline sample = evaluateSpline(spline, u, maxDerivativeOrder);
+// helper for finding tracking heading derivative order
+static int trackingDerivativeOrder(const TrackingHeadingSetting& settings) {
+    return std::holds_alternative<TangentHeadingSetting>(settings) ? 3 : 2;
+}
+
+// calculate heading from an existing spline sample
+static EvaluatedHeading evaluateRawTrackingHeading(const EvaluatedSpline& sample, const TrackingHeadingSetting& setting) {
     const HeadingSettings existingSettings = std::visit(
         [](const auto& mode) -> HeadingSettings { return mode; },
         setting
@@ -20,7 +22,13 @@ EvaluatedHeading evaluateRawTrackingHeading(const PreparedSpline& spline, float 
     return {angle, derivatives.first, derivatives.second};
 }
 
-// unwraps angles to be between 0 and > 360 degrees
+// finds which way the robot should be facing at one u value
+EvaluatedHeading evaluateRawTrackingHeading(const PreparedSpline& spline, float u, const TrackingHeadingSetting& setting) {
+    const auto sample = evaluateSpline(spline, u, trackingDerivativeOrder(setting));
+    return evaluateRawTrackingHeading(sample, setting);
+}
+
+// chooses the equivalent angle closest to the reference angle
 static double unwrapNear(double angle, double referenceAngle) {
     constexpr double fullTurn = 2.0 * pi;
     return referenceAngle + std::remainder(angle - referenceAngle, fullTurn);
@@ -78,8 +86,13 @@ PreparedTrackingHeading::PreparedTrackingHeading(const PreparedSpline& spline, f
     }
 }
 
-// finds the robot's facing angle and its derivatives at one u value inside the prepared range
-EvaluatedHeading PreparedTrackingHeading::evaluate(const PreparedSpline& spline, float u) const {
+int PreparedTrackingHeading::maxDerivativeOrder() const {
+    return trackingDerivativeOrder(settings);
+}
+
+// finds the robot's facing angle and its derivatives at a given sample
+EvaluatedHeading PreparedTrackingHeading::evaluate(const EvaluatedSpline& sample) const {
+    const float u = sample.u;
     auto interval = std::upper_bound(
         intervals.begin(), intervals.end(), u,
         [](float value, const AngleInterval& candidate) {
@@ -91,7 +104,13 @@ EvaluatedHeading PreparedTrackingHeading::evaluate(const PreparedSpline& spline,
         --interval;
     }
 
-    EvaluatedHeading result = evaluateRawTrackingHeading(spline, u, settings);
+    EvaluatedHeading result = evaluateRawTrackingHeading(sample, settings);
     result.angle = unwrapNear(result.angle, interval->startAngle);
     return result;
+}
+
+// evaluates the spline at the specific u value
+EvaluatedHeading PreparedTrackingHeading::evaluate(const PreparedSpline& spline, float u) const {
+    const auto sample = evaluateSpline(spline, u, maxDerivativeOrder());
+    return evaluate(sample);
 }

@@ -22,7 +22,6 @@ add_library(cnubs_motion STATIC
     src/CNUBS/CNUBS.cpp
     src/CNUBS/heading.cpp
     src/CNUBS/pathing.cpp
-    src/CNUBS/headingTransition.cpp
     src/CNUBS/headingProfile.cpp
     src/CNUBS/headingTracking.cpp
 

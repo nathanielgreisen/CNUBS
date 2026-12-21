@@ -1,9 +1,35 @@
 #pragma once
 #include "heading.h"
-#include "headingTransition.h"
 #include "headingTracking.h"
 #include <variant>
 #include <vector>
+#include <array>
+
+struct SmoothHeadingHandoff {};
+
+using HeadingRangeMode = std::variant<
+    ConstantHeadingSetting,
+    LinearHeadingSetting,
+    TangentHeadingSetting,
+    LockHeadingSetting,
+    SmoothHeadingHandoff
+>;
+
+struct HeadingRangeSetting {
+    double endU;
+    HeadingRangeMode mode;
+};
+
+class PreparedHeadingTransition {
+    public:
+        PreparedHeadingTransition(double startU, double endU, const EvaluatedHeading& start, const EvaluatedHeading& end);
+        EvaluatedHeading evaluate(double u) const;
+
+    private:
+        double startU;
+        double inverseWidth;
+        std::array<double, 6> coefficients;
+};
 
 using PreparedHeadingMode = std::variant<
     ConstantHeadingSetting,
@@ -20,24 +46,10 @@ class PreparedHeadingProfile {
     public:
         explicit PreparedHeadingProfile(std::vector<PreparedHeadingRange> ranges);
 
-        EvaluatedHeading evaluate(const PreparedSpline& spline, double u) const;
+        EvaluatedHeading evaluate(const PreparedSpline& spline, double u, EvaluatedSpline& pathSample) const;
 
     private:
         std::vector<PreparedHeadingRange> ranges;
-};
-
-struct SmoothHeadingHandoff {};
-
-using HeadingRangeMode = std::variant<
-    ConstantHeadingSetting,
-    LinearHeadingSetting,
-    TrackingHeadingSetting,
-    SmoothHeadingHandoff
->;
-
-struct HeadingRangeSetting {
-    double endU;
-    HeadingRangeMode mode;
 };
 
 PreparedHeadingProfile prepareHeadingProfile(const PreparedSpline& spline, const std::vector<HeadingRangeSetting>& settings);

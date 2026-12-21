@@ -9,7 +9,6 @@
 #include <utility>
 #include <limits>
 #include <algorithm>
-#include <type_traits>
 
 namespace {
     using TimeLawResult = std::variant<ParameterTimeLaw, PlanningError>;
@@ -473,13 +472,10 @@ void setActivePath(const PreparedSpline& spline, const std::vector<HeadingRangeS
 
 // treats a single heading setting as one range covering the whole spline
 void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading) {
-    const HeadingRangeMode mode = std::visit([](const auto& value) -> HeadingRangeMode {
-        if constexpr (std::is_constructible_v<TrackingHeadingSetting, decltype(value)>) {
-            return TrackingHeadingSetting{value};
-        } else {
-            return value;
-        }
-    }, heading);
+    const HeadingRangeMode mode = std::visit(
+        [](const auto& value) -> HeadingRangeMode { return value; },
+        heading
+    );
 
     setActivePath(spline, std::vector<HeadingRangeSetting>{{1.0, mode}});
 }

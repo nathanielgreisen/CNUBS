@@ -14,11 +14,7 @@ namespace {
     template<typename Mode>
     void bindHeadingRangeMode(py::class_<HeadingRangeSetting>& binding) {
         binding.def(py::init([](double endU, const Mode& mode) {
-            if constexpr (std::is_constructible_v<TrackingHeadingSetting, const Mode&>) {
-                return HeadingRangeSetting{endU, TrackingHeadingSetting{mode}};
-            } else {
-                return HeadingRangeSetting{endU, mode};
-            }
+            return HeadingRangeSetting{endU, mode};
         }), py::arg("end_u"), py::arg("mode"));
     }
 

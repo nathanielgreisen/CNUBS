@@ -1,6 +1,5 @@
 #pragma once
 #include "heading.h"
-#include "headingTransition.h"
 #include <variant>
 #include <vector>
 
@@ -14,7 +13,8 @@ EvaluatedHeading evaluateRawTrackingHeading(const PreparedSpline& spline, float 
 class PreparedTrackingHeading {
     public:
         PreparedTrackingHeading(const PreparedSpline& spline, float startU, float endU, const TrackingHeadingSetting& settings, double referenceAngle);
-
+        int maxDerivativeOrder() const;
+        EvaluatedHeading evaluate(const EvaluatedSpline& sample) const;
         EvaluatedHeading evaluate(const PreparedSpline& spline, float u) const;
 
     private:
