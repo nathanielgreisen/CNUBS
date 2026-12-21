@@ -7,7 +7,7 @@ Ordered from what needs to be done first to done last
 - Backend
     - Add heading transition per spline [Y]
     - Condense heading files for clarity [Y]
-    - Move robot model into TOPP-RA [N]
+    - Combine the robot model [Y]
     - Add ability to have different robot model for each robot [N]
     - Ability to pass robot model settings to the frontend [N]
 
@@ -70,7 +70,7 @@ Ordered from what needs to be done first to done last
         - add limits validation during interval (instead of just endpoints)
 
 - TVLQR [N]
-    - Move robot model into TOPP-RA [N]
+    - Combine the robot model [Y]
     - Account for differing weights on each motor (if center of gravity is not centered) [N]
     - Fix TVLQR corrections so they cannot exceed current limits [N]
     - Reorganize files to clearly and cleanly pass between different files (tracibility) [N]

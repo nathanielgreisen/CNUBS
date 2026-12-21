@@ -49,7 +49,8 @@ PYBIND11_MODULE(motion, m) {
         .def_readwrite("resistance", &WheelSettings::resistance)
         .def_readwrite("torque_constant", &WheelSettings::torqueConstant)
         .def_readwrite("reflected_inertia", &WheelSettings::reflectedInertia)
-        .def_readwrite("maximum_current", &WheelSettings::maximumCurrent);
+        .def_readwrite("maximum_current", &WheelSettings::maximumCurrent)
+        .def_readwrite("friction_transition_speed", &WheelSettings::frictionTransitionSpeed);
 
     py::class_<DriveSettings>(m, "DriveSettings")
         .def_readwrite("wheels", &DriveSettings::wheels)

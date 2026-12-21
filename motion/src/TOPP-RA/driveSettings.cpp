@@ -3,7 +3,7 @@
 
 // calculates the effect of wheel friction for one wheel 
 WheelFrictionResponse evaluateWheelFriction(const WheelSettings& wheel, double wheelSpeed) {
-    constexpr double transitionSpeed = 1.0; // wheel rad/s TODO: This is not tuned!
+    const double transitionSpeed = wheel.frictionTransitionSpeed;
     const double blend = std::tanh(wheelSpeed / transitionSpeed);
 
     return {
@@ -49,7 +49,7 @@ bool areVoltageSettingsValid(const DriveSettings& settings) {
     // checks feedforward values
     for (const WheelSettings& wheel : settings.wheels) {
         if (!nonnegative(wheel.kS) || !positive(wheel.kV) || !positive(wheel.backEmf) || wheel.kV < wheel.backEmf || !positive(wheel.resistance) || !positive(wheel.torqueConstant) ||
-            !nonnegative(wheel.reflectedInertia) || !positive(wheel.maximumCurrent)) {
+            !nonnegative(wheel.reflectedInertia) || !positive(wheel.maximumCurrent) || !positive(wheel.frictionTransitionSpeed)) {
             return false;
         }
     }
