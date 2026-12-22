@@ -20,7 +20,7 @@ Ordered from what needs to be done first to done last
 - Backend
     - Add ability to handle frontend flagging [N]
     - Add ability to wait or slow down at specific times [N]
-    - Reorganize files to clearly and cleanly pass between different files (tracibility) [N]
+    - Reorganize files to clearly and cleanly pass between different files (traceability) [N]
     - Improve error correction use and descriptions [N]
 
 - Frontend
@@ -31,8 +31,8 @@ Ordered from what needs to be done first to done last
 
 - Backend
     - Decipher which gaps and bugs actually exist in codebase from noteslist [N]
-    - Fix gernal TOPP-RA bugs [N]
-        - accleration and timing smoothness
+    - Fix general TOPP-RA bugs [N]
+        - acceleration and timing smoothness
         - add limits validation during interval (instead of just endpoints)
     - Add wheel backlash and tuned transition speed to robot model [N]
     - Fix TVLQR corrections so they cannot exceed current limits [N]
@@ -65,15 +65,15 @@ Ordered from what needs to be done first to done last
     - Add wheel backlash and tuned transition speed to robot model [N]
     - Improve error correction use and descriptions [N]
     - Decipher which gaps and bugs actually exist in codebase from noteslist [N]
-    - Fix gernal TOPP-RA bugs [N]
-        - accleration and timing smoothness
+    - Fix general TOPP-RA bugs [N]
+        - acceleration and timing smoothness
         - add limits validation during interval (instead of just endpoints)
 
 - TVLQR [N]
     - Combine the robot model [Y]
     - Account for differing weights on each motor (if center of gravity is not centered) [N]
     - Fix TVLQR corrections so they cannot exceed current limits [N]
-    - Reorganize files to clearly and cleanly pass between different files (tracibility) [N]
+    - Reorganize files to clearly and cleanly pass between different files (traceability) [N]
     
 
 ## CNUBS Frontend TODO

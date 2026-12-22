@@ -4,6 +4,10 @@
 
 - Added heading transitions to the backend
     - The frontend is able to pass ranges of different heading types in a single spline and the backend applies those heading types and creates smooth transitions between them.
+- Combined the robot model into one centralized place 
+    - Now TOPP-RA and TVLQR can access the same settings together.
+    - The backend now supports the frontend to pass robot/drive settings into the backend.
+    - The backend now has individual robot configurations for both big and small robots. 
 
 ## 1.2.1
 
@@ -46,7 +50,7 @@
 - Added a menu bar, though most sections are not fully implemented.
     - The only implemented parts are the Help section, and the Export Trajectory Page.
 - Implemented tangent and locking heading modes
-    - When creating tangent or locking headings, it creates a intermediary linear heading to transition from the last heading mode to the current
+    - When creating tangent or locking headings, it creates an intermediary linear heading to transition from the last heading mode to the current
     - When creating a locking heading and having that specific row selected, a movable point is rendered on the field to allow for quick heading lock changes
 - Added the Export Trajectory Menu
     - Users can input the name of the trajectory, the current version, the total number of samples, and the export format type.

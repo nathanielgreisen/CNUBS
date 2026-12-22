@@ -9,7 +9,7 @@ I decided to use Python v3.14.0, so make sure you are using around that version.
 
 `pip install psutil` - This is needed for automatically formatting data and sending it to an SD card.
 
-I included my .vscode folder because it has some important runtime commands. The project can still be ran without it, but you would have to include some extra flags in your run. The .vscode folder SHOULD work on every device.
+I included my .vscode folder because it has some important runtime commands. The project can still be run without it, but you would have to include some extra flags in your run. The .vscode folder SHOULD work on every device.
 
 Make sure you build the backend before running the python file:
 ``` sh
