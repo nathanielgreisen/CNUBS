@@ -1,6 +1,5 @@
 #include "robotModel.h"
 #include <cmath>
-#include <limits>
 #include <Eigen/QR>
 #include <Eigen/Cholesky>
 
@@ -94,46 +93,4 @@ DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const Prepare
 
     // returns DrivePathVoltageCoefficients struct with calculated coefficients 
     return result;
-}
-
-// predicts drivetrain acceleration from state and motor voltages (determines how voltage changes affect the robot's physical movement)
-RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, 
-    const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings) {
-    const auto dynamics = prepareDriveDynamics(driveSettings, kinematics, modelSettings);
-
-    // check validity
-    if (!dynamics) {
-        const double invalid = std::numeric_limits<double>::quiet_NaN();
-        return {invalid, invalid, invalid};
-    }
-
-    // translates robot state into robot centric perspective 
-    const double cosHeading = std::cos(state[2]);
-    const double sinHeading = std::sin(state[2]);
-    const double forwardVelocity = cosHeading * state[3] + sinHeading * state[4];
-    const double leftVelocity = -sinHeading * state[3] + cosHeading * state[4];
-    const double angularVelocity = state[5];
-    Eigen::Matrix<double, 8, 1> effectiveVoltage;
-
-    // iterates through all eight motors and sums up each of their forces
-    for (std::size_t i = 0; i < kinematics.size(); i++) {
-        const WheelSettings& wheel = driveSettings.wheels[i];
-        const WheelKinematics& coefficients = kinematics[i];
-        const double wheelSpeed = coefficients.forwardCoefficient * forwardVelocity + coefficients.leftCoefficient * leftVelocity + coefficients.rotationCoefficient * angularVelocity;
-        const double frictionCompensation = evaluateWheelFriction(wheel, wheelSpeed).voltage;
-        
-        // motor's voltage after accounting for the voltage to keep the motor at its current speed
-        effectiveVoltage[i] = motorVoltages[i] - wheel.kV * wheelSpeed - frictionCompensation;
-    }
-
-    const Eigen::Vector3d frameRotation{angularVelocity * leftVelocity, -angularVelocity * forwardVelocity, 0.0};
-    const Eigen::Vector3d acceleration = dynamics->accelerationFromVoltage *
-        (effectiveVoltage - dynamics->voltageFromFrameRotation * frameRotation);
-
-    // returns predicted acceleration that the motor voltages will produce from TOPP-RA
-    return {
-        cosHeading * acceleration.x() - sinHeading * acceleration.y(),
-        sinHeading * acceleration.x() + cosHeading * acceleration.y(),
-        acceleration.z()
-    };
 }

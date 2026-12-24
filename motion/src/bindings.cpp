@@ -2,7 +2,6 @@
 #include <pybind11/stl.h>
 #include <stdexcept>
 #include <string>
-#include <type_traits>
 #include "CNUBS/CNUBS.h"
 #include "CNUBS/heading.h"
 #include "CNUBS/headingProfile.h"

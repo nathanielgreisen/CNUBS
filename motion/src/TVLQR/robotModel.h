@@ -5,13 +5,6 @@
 #include <Eigen/Core>
 #include <optional>
 
-// kilograms, millimeters, seconds
-struct RobotAcceleration {
-    double x;
-    double y;
-    double angular;
-};
-
 struct PreparedDriveDynamics {
     // rows: forward, left, angular acceleration
     // columns: eight motor voltages
@@ -33,4 +26,3 @@ struct DrivePathVoltageCoefficients {
 
 std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings);
 DrivePathVoltageCoefficients calculateDrivePathVoltageCoefficients(const PreparedDriveDynamics& dynamics, const EvaluatedPathing& path);
-RobotAcceleration calculateRobotAcceleration(const std::array<float, 6>& state, const std::array<float, 8>& motorVoltages, const DriveSettings& driveSettings, const std::array<WheelKinematics, 8>& kinematics, const RobotModelSettings& modelSettings);
