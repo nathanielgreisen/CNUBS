@@ -30,7 +30,7 @@ Ordered from what needs to be done first to done last
 ### Dec 27th - Jan 2nd
 
 - Backend
-    - Decipher which gaps and bugs actually exist in codebase from noteslist [N]
+    - Decipher which gaps and bugs actually exist in codebase from noteslist [Y]
     - Fix general TOPP-RA bugs [N]
         - acceleration and timing smoothness
         - add limits validation during interval (instead of just endpoints)
@@ -64,7 +64,7 @@ Ordered from what needs to be done first to done last
     - Ability to pass robot model settings to the frontend [N]
     - Add wheel backlash and tuned transition speed to robot model [N]
     - Improve error correction use and descriptions [N]
-    - Decipher which gaps and bugs actually exist in codebase from noteslist [N]
+    - Decipher which gaps and bugs actually exist in codebase from noteslist [Y]
     - Fix general TOPP-RA bugs [N]
         - acceleration and timing smoothness
         - add limits validation during interval (instead of just endpoints)

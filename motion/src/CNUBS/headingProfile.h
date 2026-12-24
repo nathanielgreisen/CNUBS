@@ -48,6 +48,8 @@ class PreparedHeadingProfile {
 
         EvaluatedHeading evaluate(const PreparedSpline& spline, double u, EvaluatedSpline& pathSample) const;
 
+        const std::vector<PreparedHeadingRange>& getRanges() const { return ranges; }
+
     private:
         std::vector<PreparedHeadingRange> ranges;
 };

@@ -128,7 +128,8 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
 
 // constraints for each sampled u value along spline
 std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics, const PreparedDriveDynamics& dynamics, const PreparedSpline& spline, 
-    const PreparedHeadingProfile& headingSettings, int sampleCount, const std::vector<double>* pathSpeedEstimates) {
+    const PreparedHeadingProfile& headingSettings, const std::vector<double>& grid, const std::vector<double>* pathSpeedEstimates) {
+    const std::size_t sampleCount = grid.size();
     std::vector<PathConstraintSample> samples;
     samples.reserve(sampleCount);
     std::vector<WheelPathCoefficients> wheelCoefficients;
@@ -136,9 +137,7 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
     wheelCoefficients.reserve(sampleCount);
     driveVoltageCoefficients.reserve(sampleCount);
 
-    // assume sampleCount >= 2
-    for (int i = 0; i < sampleCount; i++) {
-        const float u = static_cast<float>(i) / static_cast<float>(sampleCount - 1);
+    for (double u : grid) {
         const EvaluatedPathing sample = evaluatePathing(spline, u, headingSettings);
         
         // calculates and stores coefficients
@@ -147,8 +146,7 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
     }
 
     // builds constraints 
-    for(int i = 0; i < sampleCount; i++) {
-        const float u = static_cast<float>(i) / static_cast<float>(sampleCount - 1);
+    for (std::size_t i = 0; i < sampleCount; i++) {
         const auto* previous = (i > 0) ? &wheelCoefficients[i - 1] : nullptr;
         const auto* next = (i + 1 < sampleCount) ? &wheelCoefficients[i + 1] : nullptr;
 
@@ -158,7 +156,7 @@ std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& set
             speedEstimate = (*pathSpeedEstimates)[i];
         }
 
-        samples.push_back({u, calculatePathConstraints(settings, wheelCoefficients[i], driveVoltageCoefficients[i], speedEstimate, previous, next)});
+        samples.push_back({grid[i], calculatePathConstraints(settings, wheelCoefficients[i], driveVoltageCoefficients[i], speedEstimate, previous, next)});
     }
 
     return samples;

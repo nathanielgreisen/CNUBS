@@ -119,9 +119,10 @@ std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::
 static std::optional<double> calculateForwardAcceleration(const std::vector<LinearPathConstraint>& constraints, double deltaU, double squaredSpeed, const SquaredSpeedInterval& nextInterval) {
     const double accelerationFactor = 2.0 * deltaU;
 
-    // calculates next permitted acceleration range at next interval 
-    double minimumAcceleration = (nextInterval.minimum - squaredSpeed) / accelerationFactor;
-    double maximumAcceleration = (nextInterval.maximum - squaredSpeed) / accelerationFactor;
+    const double nextMinimumAcceleration = (nextInterval.minimum - squaredSpeed) / accelerationFactor;
+    const double nextMaximumAcceleration = (nextInterval.maximum - squaredSpeed) / accelerationFactor;
+    double pathMinimumAcceleration = -std::numeric_limits<double>::infinity();
+    double pathMaximumAcceleration = std::numeric_limits<double>::infinity();
 
     // determines the largest permitted acceleration range
     for (const LinearPathConstraint& rule : constraints) {
@@ -131,21 +132,26 @@ static std::optional<double> calculateForwardAcceleration(const std::vector<Line
         const double ruleTolerance = 1e-12 * std::max({1.0, std::abs(rule.upperBound), std::abs(speedContribution)});
 
         if (rule.accelerationCoefficient > 0.0) {
-            maximumAcceleration = std::min(maximumAcceleration, remaining / rule.accelerationCoefficient);
+            pathMaximumAcceleration = std::min(pathMaximumAcceleration, remaining / rule.accelerationCoefficient);
         } else if (rule.accelerationCoefficient < 0.0) {
-            minimumAcceleration = std::max(minimumAcceleration, remaining / rule.accelerationCoefficient);
+            pathMinimumAcceleration = std::max(pathMinimumAcceleration, remaining / rule.accelerationCoefficient);
         } else if (remaining < -ruleTolerance) {
             // a speed constraint is violated
             return std::nullopt;
         }
     }
 
-    // account for tolerances 
+    const double minimumAcceleration = std::max(pathMinimumAcceleration, nextMinimumAcceleration);
+    const double maximumAcceleration = std::min(pathMaximumAcceleration, nextMaximumAcceleration);
     const double accelerationTolerance = 1e-12 * std::max({1.0, std::abs(minimumAcceleration), std::abs(maximumAcceleration)});
 
-    // min cannot be greater than max
     if (minimumAcceleration > maximumAcceleration + accelerationTolerance) {
-        return std::nullopt;
+        const double speedRoundoff = std::numeric_limits<double>::epsilon() * squaredSpeed;
+        if (pathMinimumAcceleration > pathMaximumAcceleration ||
+            (minimumAcceleration - maximumAcceleration) * accelerationFactor > speedRoundoff) {
+            return std::nullopt;
+        }
+        return std::clamp(maximumAcceleration, pathMinimumAcceleration, pathMaximumAcceleration);
     }
 
     // there is no maximum acceleration limit to apply 

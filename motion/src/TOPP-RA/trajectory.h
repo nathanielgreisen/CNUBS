@@ -38,7 +38,9 @@ enum class PlanningError {
     TVLQRPreparationFailed,
     TVLQRGainsDoNotExist,
     MotorCurrentLimitExceeded, 
-    BatteryCurrentLimitExceeded
+    BatteryCurrentLimitExceeded,
+    WheelSpeedLimitExceeded,
+    WheelAccelerationLimitExceeded
 };
 using PrepareSamplesResult = std::variant<std::size_t, PlanningError>;
 

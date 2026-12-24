@@ -237,6 +237,121 @@ namespace {
         return std::nullopt;
     }
 
+    // splits spline at geometry and heading boundaries into intervals 
+    std::vector<double> makeConstraintGrid(const PreparedSpline& spline, const PreparedHeadingProfile& heading) {
+        std::vector<double> boundaries{0.0, 1.0};
+
+        // adds interior knots to boundaries list
+        for (double knot : spline.curve(0).knots) {
+            if (knot > 0.0 && knot < 1.0) {
+                boundaries.push_back(knot);
+            }
+        }
+
+        // adds interior heading ranges to boundaries list
+        for (const auto& range : heading.getRanges()) {
+            if (range.endU > 0.0 && range.endU < 1.0) {
+                boundaries.push_back(range.endU);
+            }
+        }
+
+        std::sort(boundaries.begin(), boundaries.end());
+        boundaries.erase(std::unique(boundaries.begin(), boundaries.end()), boundaries.end());
+
+        constexpr double maximumStep = 0.005;
+        constexpr int minimumSegmentsPerSpan = 16;
+        std::vector<double> grid{0.0};
+
+        // picks each interval of boundaries and slices it into smaller segments
+        for (std::size_t i = 1; i < boundaries.size(); i++) {
+            const double start = boundaries[i - 1];
+            const double end = boundaries[i];
+            const int segments = std::max(minimumSegmentsPerSpan, static_cast<int>(std::ceil((end - start) / maximumStep)));
+            
+            // adds evenly spaced points inside a single interval
+            for (int j = 1; j < segments; j++) {
+                const double u = std::lerp(start, end, static_cast<double>(j) / segments);
+                if (u > grid.back() && u < end) {
+                    grid.push_back(u);
+                }
+            }
+
+            grid.push_back(end);
+        }
+
+        // return final grid with all interval boundaries
+        return grid;
+    }
+
+    struct WheelLimitUsage {
+        double speed = 0.0;
+        double acceleration = 0.0;
+    };
+
+    // checks each interval and tracks the highest wheel speed and acceleration ratios 
+    std::optional<WheelLimitUsage> measureWheelLimits(const PreparedSpline& spline, const PreparedHeadingProfile& heading, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
+        const std::vector<double>& grid, const std::vector<double>& squaredSpeeds) {
+        WheelLimitUsage usage;
+        constexpr int checksPerSegment = 32;
+
+        // iterates through each interval to check if a wheel constraint is violated 
+        for (std::size_t i = 1; i < grid.size(); i++) {
+            const double start = grid[i - 1];
+            const double end = grid[i];
+            const double acceleration = (squaredSpeeds[i] - squaredSpeeds[i - 1]) / (2.0 * (end - start));
+            std::array<float, 8> previousCoefficients{};
+            std::array<double, 8> previousAccelerations{};
+
+            // iterates through points throughout the interval
+            for (int j = 0; j <= checksPerSegment; j++) {
+                const double fraction = static_cast<double>(j) / checksPerSegment;
+                const double u = end == 1.0 ? std::lerp(start, end, fraction) : std::min(std::lerp(start, end, fraction), std::nextafter(end, start));
+                const double squaredSpeed = std::lerp(squaredSpeeds[i - 1], squaredSpeeds[i], fraction);
+                const auto wheels = calculateWheelPathCoefficients(kinematics, evaluatePathing(spline, u, heading));
+
+                // checks a single motor at that point
+                for (std::size_t w = 0; w < settings.wheels.size(); w++) {
+                    const auto& wheel = settings.wheels[w];
+                    const double c = wheels.speedCoefficient[w];
+                    const double speed = std::abs(c) * std::sqrt(squaredSpeed);
+                    const double signedAcceleration = c * acceleration + wheels.speedCoefficientDerivative[w] * squaredSpeed;
+
+                    // checks validity
+                    if (!std::isfinite(speed) || !std::isfinite(signedAcceleration)) {
+                        return std::nullopt;
+                        //TODO: should be an error type
+                    }
+
+                    // finds how much of the speed and acceleration limit is used
+                    const double speedUsage = wheel.maxSpeed > 0.0 ? speed / wheel.maxSpeed : (speed == 0.0 ? 0.0 : std::numeric_limits<double>::infinity());
+                    const auto recordAcceleration = [&](double magnitude, double limit) {
+                        const double ratio = limit > 0.0 ? magnitude / limit : (magnitude == 0.0 ? 0.0 : std::numeric_limits<double>::infinity());
+                        usage.acceleration = std::max(usage.acceleration, ratio);
+                    };
+                    const double directed = std::copysign(1.0, c) * signedAcceleration;
+                    const double reversalLimit = std::min(wheel.maxAcceleration, -wheel.minAcceleration);
+                    const double limit = c == 0.0 ? reversalLimit : (directed >= 0.0 ? wheel.maxAcceleration : -wheel.minAcceleration);
+                    recordAcceleration(std::abs(directed), limit);
+
+                    // checks if the wheel changed direction
+                    if (j > 0 && std::signbit(c) != std::signbit(previousCoefficients[w])) {
+                        // uses tighter acceleration limit
+                        const double bracketPeak = std::max(std::abs(signedAcceleration), previousAccelerations[w]);
+                        recordAcceleration(bracketPeak, reversalLimit);
+                    }
+
+                    // saves measurements for next check and saves highest speed ratio
+                    previousCoefficients[w] = wheels.speedCoefficient[w];
+                    previousAccelerations[w] = std::abs(signedAcceleration);
+                    usage.speed = std::max(usage.speed, speedUsage);
+                }
+            }
+        }
+
+        // returns the highest ratios of speed and acceleration
+        return usage;
+    }
+
     // holds the time law and the squared parameter speeds
     struct PlanPass {
         ParameterTimeLaw timeLaw;
@@ -246,9 +361,9 @@ namespace {
 
     // runs TOPP-RA and the calculated time law
     PlanPassResult planPass(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
+        const PreparedDriveDynamics& dynamics, const std::vector<double>& grid, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
         // wheel constraints along the spline
-        auto constraintSamples = samplePathConstraints(settings, kinematics, dynamics, spline, headingSettings, constraintSampleCount, pathSpeedEstimates);
+        auto constraintSamples = samplePathConstraints(settings, kinematics, dynamics, spline, headingSettings, grid, pathSpeedEstimates);
         
         // stores constraints for each segment
         std::vector<std::vector<LinearPathConstraint>> segmentConstraints;
@@ -277,21 +392,18 @@ namespace {
             return PlanningError::TimestampCalculationFailed;
         }
 
-        // TODO: check drive limits (TOPP-RA passes) inside each segment
-        // right now we are only checking limits at the segment endpoints
-        // in theory invalidities could also happen inside an interval
-
         return PlanPass{std::move(*plannedTimeLaw), std::move(squaredSpeeds)};
     }
 
     // helper method that determines when to run TOPP-RA for improving timing 
     TimeLawResult planTimeLaw(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        const PreparedDriveDynamics& dynamics, int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
+        const PreparedDriveDynamics& dynamics, double startingParameterSpeed, double endingParameterSpeed) {
+        const auto grid = makeConstraintGrid(spline, headingSettings);
         constexpr int maximumRefinements = 8;
         constexpr double convergenceFraction = 0.002;
 
         // runs the first complete planning round 
-        auto firstPass = planPass(spline, headingSettings, settings, kinematics, dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, nullptr);
+        auto firstPass = planPass(spline, headingSettings, settings, kinematics, dynamics, grid, startingParameterSpeed, endingParameterSpeed, nullptr);
 
         // check first pass errors
         if (const auto* error = std::get_if<PlanningError>(&firstPass)) {
@@ -311,7 +423,7 @@ namespace {
             }
 
             // runs next pass based on the updated speed estimates 
-            auto nextPass = planPass(spline, headingSettings, settings, kinematics, dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
+            auto nextPass = planPass(spline, headingSettings, settings, kinematics, dynamics, grid, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
 
             // check next pass errors
             if (std::holds_alternative<PlanningError>(nextPass)) {
@@ -337,13 +449,36 @@ namespace {
             }
         }
 
+        // uses wheel limit ratio to determine error type if applicable
+        const auto usage = measureWheelLimits(spline, headingSettings, settings, kinematics, grid, best.squaredSpeeds);
+        if (!usage) {
+            return PlanningError::NonFiniteOutput;
+        }
+        if (!std::isfinite(usage->speed)) {
+            return PlanningError::WheelSpeedLimitExceeded;
+        }
+        if (!std::isfinite(usage->acceleration)) {
+            return PlanningError::WheelAccelerationLimitExceeded;
+        }
+
+        // slows down trajectory or report limit error
+        constexpr double limitFraction = 0.995;
+        if (startingParameterSpeed == 0.0 && endingParameterSpeed == 0.0) {
+            const double factor = std::max({1.0, usage->speed / limitFraction, std::sqrt(usage->acceleration / limitFraction)});
+            best.timeLaw.slowDown(factor);
+        } else if (usage->speed > limitFraction) {
+            return PlanningError::WheelSpeedLimitExceeded;
+        } else if (usage->acceleration > limitFraction) {
+            return PlanningError::WheelAccelerationLimitExceeded;
+        }
+
         // returns the best plan
         return std::move(best.timeLaw);
     }
 
     // prepares the samples
     PrepareSamplesResult prepareSamplesForPath(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const RobotConfig& config, std::uint32_t samplePeriodMs,
-        int constraintSampleCount, double startingParameterSpeed, double endingParameterSpeed) {
+        double startingParameterSpeed, double endingParameterSpeed) {
         const auto& settings = config.drive;
 
         // clear any previously prepared samples
@@ -374,7 +509,7 @@ namespace {
             return PlanningError::DriveDynamicsPreparationFailed;
         }
 
-        auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, *dynamics, constraintSampleCount, startingParameterSpeed, endingParameterSpeed);
+        auto plan = planTimeLaw(spline, headingSettings, settings, kinematics, *dynamics, startingParameterSpeed, endingParameterSpeed);
 
         // return error type is applicable
         if (const auto* error = std::get_if<PlanningError>(&plan)) {
@@ -497,7 +632,6 @@ PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs, const RobotCon
         activePath->heading,
         config,
         samplePeriodMs,
-        201, // constraint sample count
         0.0, // starting parameter speed
         0.0  // ending parameter speed
     );
