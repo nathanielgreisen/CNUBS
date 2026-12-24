@@ -3,6 +3,20 @@
 #include <cmath>
 #include <limits>
 
+// helper for restricting squared speed using inequalities
+static bool restrictSquaredSpeed(SquaredSpeedInterval& interval, double coefficient, double bound) {
+    if (coefficient > 0.0) { // upper bound
+        interval.maximum = std::min(interval.maximum, bound / coefficient);
+    } else if (coefficient < 0.0) { // lower bound
+        interval.minimum = std::max(interval.minimum, bound / coefficient);
+    } else if (bound < 0.0) {
+        // there is no allowed speed
+        return false; // final function returns std::nullopt
+    }
+
+    return interval.minimum <= interval.maximum;
+}
+
 // BACKWARDS PASS
 static std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::vector<LinearPathConstraint>& constraints, double deltaU, const SquaredSpeedInterval& nextInterval) {
     std::vector<LinearPathConstraint> rules;
@@ -23,24 +37,10 @@ static std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::
     // begin with an unrestricted nonnegative squared speed
     SquaredSpeedInterval interval{0.0, std::numeric_limits<double>::infinity()};
 
-    // helper for restricting squared speed using inequalities
-    auto restrictSquaredSpeed = [&](double coefficient, double bound) -> bool {
-        if (coefficient > 0.0) { // upper bound
-            interval.maximum = std::min(interval.maximum, bound / coefficient);
-        } else if (coefficient < 0.0) { // lower bound
-            interval.minimum = std::max(interval.minimum, bound / coefficient);
-        } else if (bound < 0.0) {
-            // there is no allowed speed
-            return false; // final function returns std::nullopt
-        }
-
-        return interval.minimum <= interval.maximum;
-    };
-
     // apply rules that already depend only on z
     for (const LinearPathConstraint& rule: rules) {
         if (rule.accelerationCoefficient == 0.0) {
-            if (!restrictSquaredSpeed(rule.squaredSpeedCoefficient, rule.upperBound)) {
+            if (!restrictSquaredSpeed(interval, rule.squaredSpeedCoefficient, rule.upperBound)) {
                 return std::nullopt;
             }
         }
@@ -64,7 +64,7 @@ static std::optional<SquaredSpeedInterval> calculateBackwardInterval(const std::
             const double bound = upper.accelerationCoefficient * lower.upperBound - lower.accelerationCoefficient * upper.upperBound;
 
             // apply constraint and ensure another rule does not have a stricter limit
-            if (!restrictSquaredSpeed(zCoefficient, bound)) {
+            if (!restrictSquaredSpeed(interval, zCoefficient, bound)) {
                 return std::nullopt;
             }
         }
@@ -118,24 +118,23 @@ std::optional<std::vector<SquaredSpeedInterval>> computeBackwardPass(const std::
 // FORWARD PASS
 static std::optional<double> calculateForwardAcceleration(const std::vector<LinearPathConstraint>& constraints, double deltaU, double squaredSpeed, const SquaredSpeedInterval& nextInterval) {
     const double accelerationFactor = 2.0 * deltaU;
-
     const double nextMinimumAcceleration = (nextInterval.minimum - squaredSpeed) / accelerationFactor;
     const double nextMaximumAcceleration = (nextInterval.maximum - squaredSpeed) / accelerationFactor;
     double pathMinimumAcceleration = -std::numeric_limits<double>::infinity();
     double pathMaximumAcceleration = std::numeric_limits<double>::infinity();
+    SquaredSpeedInterval currentSpeed{squaredSpeed, squaredSpeed};
 
     // determines the largest permitted acceleration range
     for (const LinearPathConstraint& rule : constraints) {
         // account for tolerances
         const double speedContribution = rule.squaredSpeedCoefficient * squaredSpeed;
         const double remaining = rule.upperBound - speedContribution;
-        const double ruleTolerance = 1e-12 * std::max({1.0, std::abs(rule.upperBound), std::abs(speedContribution)});
 
         if (rule.accelerationCoefficient > 0.0) {
             pathMaximumAcceleration = std::min(pathMaximumAcceleration, remaining / rule.accelerationCoefficient);
         } else if (rule.accelerationCoefficient < 0.0) {
             pathMinimumAcceleration = std::max(pathMinimumAcceleration, remaining / rule.accelerationCoefficient);
-        } else if (remaining < -ruleTolerance) {
+        } else if (!restrictSquaredSpeed(currentSpeed, rule.squaredSpeedCoefficient, rule.upperBound)) {
             // a speed constraint is violated
             return std::nullopt;
         }
