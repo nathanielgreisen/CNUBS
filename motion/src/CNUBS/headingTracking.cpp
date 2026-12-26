@@ -19,9 +19,15 @@ static EvaluatedHeading evaluateRawTrackingHeading(const EvaluatedSpline& sample
 }
 
 // finds which way the robot should be facing at one u value
-EvaluatedHeading evaluateRawTrackingHeading(const PreparedSpline& spline, float u, const TrackingHeadingSetting& setting) {
-    const auto sample = evaluateSpline(spline, u, trackingDerivativeOrder(setting));
-    return evaluateRawTrackingHeading(sample, setting);
+float evaluateRawTrackingAngle(const PreparedSpline& spline, float u, const TrackingHeadingSetting& setting) {
+    if (const auto* tangent = std::get_if<TangentHeadingSetting>(&setting)) {
+        const auto sample = evaluateSpline(spline, u, 1);
+        const Point& direction = sample.values[1];
+        return tangentHeading(*tangent, direction.x, direction.y);
+    }
+
+    const auto sample = evaluateSpline(spline, u, 0);
+    return lockHeading(std::get<LockHeadingSetting>(setting), sample.values[0]);
 }
 
 // chooses the equivalent angle closest to the reference angle
@@ -43,7 +49,7 @@ PreparedTrackingHeading::PreparedTrackingHeading(const PreparedSpline& spline, f
         maxRate = std::max(maxRate, rate);
     }
 
-    double startAngle = unwrapNear(evaluateRawTrackingHeading(spline, startU, settings).angle, referenceAngle);
+    double startAngle = unwrapNear(evaluateRawTrackingAngle(spline, startU, settings), referenceAngle);
     std::vector<std::pair<float, float>> pending{{startU, endU}};
     constexpr int subdivisionBudget = 16384;
     int remaining = subdivisionBudget;
@@ -63,7 +69,7 @@ PreparedTrackingHeading::PreparedTrackingHeading(const PreparedSpline& spline, f
         // checks if interval is small enough to use one reference angle
         if (length > 0.0 && maxChange <= 0.5 * length) {
             intervals.push_back({right, startAngle});
-            const double rawEnd = evaluateRawTrackingHeading(spline, right, settings).angle;
+            const double rawEnd = evaluateRawTrackingAngle(spline, right, settings);
             startAngle =unwrapNear(rawEnd, startAngle);
             continue;
         }

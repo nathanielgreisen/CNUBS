@@ -89,7 +89,7 @@ PreparedHeadingProfile prepareHeadingProfile(const PreparedSpline& spline, const
         const auto end = static_cast<float>(range.endU);
 
         if (prepared.empty()) {
-            referenceAngle = evaluateRawTrackingHeading(spline, start, tracking).angle;
+            referenceAngle = evaluateRawTrackingAngle(spline, start, tracking);
         }
 
         return {

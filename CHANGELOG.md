@@ -8,6 +8,7 @@
     - Now TOPP-RA and TVLQR can access the same settings together.
     - The backend now supports the frontend to pass robot/drive settings into the backend.
     - The backend now has individual robot configurations for both big and small robots. 
+- Fixed mid-segment constraint checks. Instead of only checking the constraints at the endpoints of a constant number of intervals per spline, the system now creates a dynamic grid based on the shape and length of the spline to create nonuniform intervals that are then checked within the interval and at the endpoints. 
 
 ## 1.2.1
 

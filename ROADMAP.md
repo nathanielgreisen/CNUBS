@@ -31,9 +31,9 @@ Ordered from what needs to be done first to done last
 
 - Backend
     - Decipher which gaps and bugs actually exist in codebase from noteslist [Y]
-    - Fix general TOPP-RA bugs [N]
-        - acceleration and timing smoothness
-        - add limits validation during interval (instead of just endpoints)
+    - Fix general TOPP-RA bugs [Y]
+        - acceleration and timing smoothness [Y]
+        - add limits validation during interval (instead of just endpoints) [Y]
     - Add wheel backlash and tuned transition speed to robot model [N]
     - Fix TVLQR corrections so they cannot exceed current limits [N]
     - Account for differing weights on each motor (if center of gravity is not centered) [N]
@@ -65,9 +65,9 @@ Ordered from what needs to be done first to done last
     - Add wheel backlash and tuned transition speed to robot model [N]
     - Improve error correction use and descriptions [N]
     - Decipher which gaps and bugs actually exist in codebase from noteslist [Y]
-    - Fix general TOPP-RA bugs [N]
-        - acceleration and timing smoothness
-        - add limits validation during interval (instead of just endpoints)
+    - Fix general TOPP-RA bugs [Y]
+        - acceleration and timing smoothness [Y]
+        - add limits validation during interval (instead of just endpoints) [Y]
 
 - TVLQR [N]
     - Combine the robot model [Y]

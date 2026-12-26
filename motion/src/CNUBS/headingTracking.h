@@ -8,7 +8,7 @@ using TrackingHeadingSetting = std::variant<
     LockHeadingSetting
 >;
 
-EvaluatedHeading evaluateRawTrackingHeading(const PreparedSpline& spline, float u, const TrackingHeadingSetting& setting);
+float evaluateRawTrackingAngle(const PreparedSpline& spline, float u, const TrackingHeadingSetting& setting);
 
 class PreparedTrackingHeading {
     public:
