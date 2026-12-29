@@ -84,6 +84,7 @@ try {
         '--name', $appName, '--icon', (Join-Path $repoRoot 'packaging/CNUBS.ico'),
         # PyInstaller resolves data sources relative to --specpath.
         '--paths', $nativeDir, '--add-data', "$(Join-Path $repoRoot 'resources'):resources",
+        '--add-data', "$(Join-Path $repoRoot 'VERSION'):.",
         '--specpath', $workDir, '--workpath', (Join-Path $workDir 'pyinstaller'),
         '--distpath', $appDir, (Join-Path $repoRoot 'src/main.py')
     )

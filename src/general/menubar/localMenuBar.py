@@ -3,6 +3,7 @@ from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtCore import QUrl, Qt
 from general.menubar.ExportTrajectoryMenu import ExportTrajectoryMenu
 from general.menubar.PreferencesMenu import PreferencesMenu
+from general.resourcePaths import get_version
 from general import globals
 from motion import setActivePath
 
@@ -118,7 +119,7 @@ def createAboutMenu(window):
     title = QLabel("CNUBS")
     title.setAlignment(Qt.AlignmentFlag.AlignCenter)
     title.setStyleSheet("font-size: 26px; font-weight: bold;")
-    version = QLabel("Version 1.2.2")
+    version = QLabel(f"Version {get_version()}")
     version.setAlignment(Qt.AlignmentFlag.AlignCenter)
     version.setStyleSheet("font-size: 14px; color: gray;")
 

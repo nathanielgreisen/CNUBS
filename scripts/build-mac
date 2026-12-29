@@ -53,6 +53,7 @@ app_name="CNUBS Development Build"
     --osx-bundle-identifier com.github.nathanielgreisen.cnubs.dev \
     --icon "$repo_root/packaging/CNUBS.icns" --paths "$native_dir" \
     --add-data "$repo_root/resources:resources" \
+    --add-data "$repo_root/VERSION:." \
     --specpath "$work_dir" --workpath "$work_dir/pyinstaller" \
     --distpath "$work_dir/app" "$repo_root/src/main.py"
 
