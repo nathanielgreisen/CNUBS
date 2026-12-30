@@ -1,7 +1,6 @@
 from PySide6.QtWidgets import QFormLayout, QGroupBox, QHBoxLayout, QLineEdit, QScrollArea, QSizePolicy, QWidget, QVBoxLayout, QLabel, QPushButton, QDoubleSpinBox, QToolButton, QGridLayout
 from PySide6.QtCore import Qt
 import general.globals as globals
-import ast
 
 class FlaggingTab(QWidget):
     def __init__(self, parent=None):
@@ -50,8 +49,8 @@ class FlaggingTab(QWidget):
         
         if flagLabel and flagSettingsLayout: # do they exist
             if type == "function":
-                currentID = len(globals.flags[uDict]["functions"]) + 1
-                globals.flags[uDict]["functions"].append({"id": currentID, "function": "temp", "args": {}}) # examples
+                currentID = max((flag["id"] for flag in globals.flags[uDict]["functions"]), default=0) + 1
+                globals.flags[uDict]["functions"].append({"id": currentID, "function": f"function{currentID}", "args": {}}) # examples
                 
                 currentNum = int(flagLabel.text().split()[0])
                 flagLabel.setText(f"{currentNum + 1} Flag(s)")
@@ -110,15 +109,30 @@ class FlaggingTab(QWidget):
         
         # Display the function flags for this uDict
         for flag in globals.flags[uDict]["functions"]:
-            flagWidget = self.createFlagSettingsWidget(flag, False)
+            flagWidget = self.createFlagSettingsWidget(uDict, flag, False)
             flagSettingsLayout.insertRow(flagSettingsLayout.rowCount() - 2, flagWidget)
             
         # display heading flag
         if globals.flags[uDict]["heading"] is not None:
-            flagWidget = self.createFlagSettingsWidget(globals.flags[uDict]["heading"], True)
+            flagWidget = self.createFlagSettingsWidget(uDict, globals.flags[uDict]["heading"], True)
             flagSettingsLayout.insertRow(flagSettingsLayout.rowCount() - 2, flagWidget)
 
-    def createFlagSettingsWidget(self, flag, heading=False):
+    def removeFlag(self, uDict, flag, heading, flagWidget):
+        marker = globals.flags[uDict]
+        if heading:
+            marker["heading"] = None
+        else:
+            marker["functions"].remove(flag)
+
+        flagCount = len(marker["functions"]) + int(marker["heading"] is not None)
+        flagLabel = self.findChild(QLabel, f"flagLabel_{uDict}")
+        flagLabel.setText(f"{flagCount} Flag(s)") if flagLabel else None
+        flagSettingsLayout = self.findChild(QFormLayout, f"flagSettingsLayout_{uDict}")
+        flagSettingsLayout.takeRow(flagWidget) if flagSettingsLayout else None
+        flagWidget.hide()
+        flagWidget.deleteLater()
+
+    def createFlagSettingsWidget(self, uDict, flag, heading=False):
         # create the entire flag settings widget
         flagSettingsWidget = QWidget()
         flagSettingsLayout = QVBoxLayout(flagSettingsWidget)
@@ -148,7 +162,7 @@ class FlaggingTab(QWidget):
             # flag information labels
             mainFlagButtonFunction = QLabel(f"<b>{flag.get('function')}</b>")
             mainFlagButtonLayout.addWidget(mainFlagButtonFunction)
-            mainFlagButtonArgs = QLabel(f"{flag.get('args')}")
+            mainFlagButtonArgs = QLabel(self.formatArgs(flag))
             mainFlagButtonLayout.addWidget(mainFlagButtonArgs)
             mainFlagButton.setMinimumHeight(mainFlagButtonLayout.sizeHint().height()) # fix height
             
@@ -159,29 +173,101 @@ class FlaggingTab(QWidget):
             functionInput.editingFinished.connect(lambda: flag.update({"function": functionInput.text()}))
             functionInput.editingFinished.connect(lambda: mainFlagButtonFunction.setText(f"<b>{flag.get('function')}</b>"))
             settings.addWidget(functionInput, 1, 2)
-            #args
-            settings.addWidget(QLabel("Arguments"), 2, 0)
-            argsInput = QLineEdit(str(flag.get("args", {})))
-            argsInput.editingFinished.connect(lambda: self.updateArgs(flag, mainFlagButtonArgs, argsInput))
-            settings.addWidget(argsInput, 2, 2)
-        
+
+            # reserve space for the delete buttons before the first argument is added
+            argumentHeight = functionInput.sizeHint().height()
+            deleteButtonSpace = QWidget()
+            deleteButtonSpace.setFixedWidth(argumentHeight)
+            settings.addWidget(deleteButtonSpace, 1, 3)
+
+            # create a row for each argument
+            addArgumentButton = QPushButton("Add Argument")
+            settings.addWidget(addArgumentButton, 2, 2)
+
+            def addArgument(name="", value=""):
+                row = settings.rowCount() - 1
+                nameInput = QLineEdit(name)
+                nameInput.setPlaceholderText("Name")
+                valueInput = QLineEdit(str(value))
+                valueInput.setPlaceholderText("Value")
+                settings.addWidget(nameInput, row, 0, 1, 2)
+                settings.addWidget(valueInput, row, 2)
+                argumentDeleteButton = QToolButton()
+                argumentDeleteButton.setText("X")
+                argumentDeleteButton.setStyleSheet("QToolButton { color: #a6362e; }") # red text
+                argumentDeleteButton.setFixedSize(argumentHeight, argumentHeight)
+                argumentDeleteButton.setToolTip("Delete argument")
+                argumentDeleteButton.setAccessibleName("Delete argument")
+                settings.addWidget(argumentDeleteButton, row, 3)
+                settings.addWidget(addArgumentButton, row + 1, 2)
+
+                def removeArgument():
+                    flag["args"].pop(name, None)
+                    mainFlagButtonArgs.setText(self.formatArgs(flag))
+                    for widget in (nameInput, valueInput, argumentDeleteButton):
+                        settings.removeWidget(widget)
+                        widget.hide()
+                        widget.deleteLater()
+
+                argumentDeleteButton.clicked.connect(removeArgument)
+
+                def updateArgument():
+                    nonlocal name, value
+                    newName = nameInput.text().strip()
+                    args = flag["args"]
+                    if not newName or (newName != name and newName in args):
+                        nameInput.setText(name)
+                        return
+
+                    if valueInput.text() != str(value):
+                        value = self.convertArgument(valueInput.text())
+                    if name != newName:
+                        args.pop(name, None)
+                        name = newName
+                    args[name] = value
+                    mainFlagButtonArgs.setText(self.formatArgs(flag))
+
+                nameInput.editingFinished.connect(updateArgument)
+                valueInput.editingFinished.connect(updateArgument)
+
+            for name, value in flag["args"].items():
+                addArgument(name, value)
+            addArgumentButton.clicked.connect(lambda: addArgument())
+
         # connection
         mainFlagButton.toggled.connect(flagSettingsMessageBox.setVisible)
         
+        flagDeleteButton = QToolButton()
+        flagDeleteButton.setText("X")
+        flagDeleteButton.setFixedHeight(max(mainFlagButton.minimumHeight(), mainFlagButton.sizeHint().height()))
+        flagDeleteButton.setStyleSheet("QToolButton { color: #a6362e; }") # red text
+        flagDeleteButton.setToolTip("Delete flag")
+        flagDeleteButton.setAccessibleName("Delete flag")
+        flagDeleteButton.clicked.connect(lambda: self.removeFlag(uDict, flag, heading, flagSettingsWidget))
+
         # add button and box to main layout
-        flagSettingsLayout.addWidget(mainFlagButton)
+        flagRow = QHBoxLayout()
+        flagRow.setSpacing(3)
+        flagRow.addWidget(mainFlagButton, 1)
+        flagRow.addWidget(flagDeleteButton)
+        flagSettingsLayout.addLayout(flagRow)
         flagSettingsLayout.addWidget(flagSettingsMessageBox)
         return flagSettingsWidget
 
-    def updateArgs(self, flag, mainFlagButtonArgs, argsInput):
-        try:
-            parsed = ast.literal_eval(argsInput.text())
-        except (SyntaxError, ValueError, TypeError):
-            return
+    def formatArgs(self, flag):
+        return ", ".join(f"{name}: {value}" for name, value in flag["args"].items())
 
-        if isinstance(parsed, dict):
-            flag["args"] = parsed
-            mainFlagButtonArgs.setText(str(parsed))
+    def convertArgument(self, text):
+        if text.lower() in ("true", "false"):
+            return text.lower() == "true"
+
+        try:
+            return int(text)
+        except ValueError:
+            try:
+                return float(text)
+            except ValueError:
+                return text
 
     def displayMarker(self, uDict):
         if not globals.flags.get(uDict): # look to see if it already exists

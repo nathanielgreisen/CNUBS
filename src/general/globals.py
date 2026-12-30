@@ -33,7 +33,7 @@ flags = {
         "heading": {"mode": "linear", "end_angle_deg": 90.0},
         "functions": [
             {"id": 1, "function": "lift_arm", "args": {"height": 0.0}},
-            {"id": 2, "function": "set_claw", "args": {"open": True}}
+            {"id": 2, "function": "set_claw", "args": {"open": True, "speed": 1.0}}
         ]
     },
     51: { # u = 0.51
