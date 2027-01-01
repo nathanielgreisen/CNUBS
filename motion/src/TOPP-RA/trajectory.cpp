@@ -362,10 +362,9 @@ namespace {
     using PlanPassResult = std::variant<PlanPass, PlanningError>;
 
     // runs TOPP-RA and the calculated time law
-    PlanPassResult planPass(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
-        const PreparedDriveDynamics& dynamics, const std::vector<double>& grid, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
+    PlanPassResult planPass(const DriveSettings& settings, const std::vector<PathConstraintPoint>& points, double startingParameterSpeed, double endingParameterSpeed, const std::vector<double>* pathSpeedEstimates) {
         // wheel constraints along the spline
-        auto constraintSamples = samplePathConstraints(settings, kinematics, dynamics, spline, headingSettings, grid, pathSpeedEstimates);
+        auto constraintSamples = samplePathConstraints(settings, points, pathSpeedEstimates);
         
         // stores constraints for each segment
         std::vector<std::vector<LinearPathConstraint>> segmentConstraints;
@@ -401,11 +400,12 @@ namespace {
     TimeLawResult planTimeLaw(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics,
         const PreparedDriveDynamics& dynamics, double startingParameterSpeed, double endingParameterSpeed) {
         const auto grid = makeConstraintGrid(spline, headingSettings);
+        const auto points = preparePathConstraintPoints(kinematics, dynamics, spline, headingSettings, grid);
         constexpr int maximumRefinements = 8;
         constexpr double convergenceFraction = 0.002;
 
         // runs the first complete planning round 
-        auto firstPass = planPass(spline, headingSettings, settings, kinematics, dynamics, grid, startingParameterSpeed, endingParameterSpeed, nullptr);
+        auto firstPass = planPass(settings, points, startingParameterSpeed, endingParameterSpeed, nullptr);
 
         // check first pass errors
         if (const auto* error = std::get_if<PlanningError>(&firstPass)) {
@@ -425,7 +425,7 @@ namespace {
             }
 
             // runs next pass based on the updated speed estimates 
-            auto nextPass = planPass(spline, headingSettings, settings, kinematics, dynamics, grid, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
+            auto nextPass = planPass(settings, points, startingParameterSpeed, endingParameterSpeed, &speedEstimates);
 
             // check next pass errors
             if (std::holds_alternative<PlanningError>(nextPass)) {

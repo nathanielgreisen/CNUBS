@@ -1,5 +1,4 @@
 #include "pathConstraints.h"
-#include "TVLQR/robotModel.h"
 #include <algorithm>
 #include <cmath>
 
@@ -126,37 +125,45 @@ static std::vector<LinearPathConstraint> calculatePathConstraints(const DriveSet
     return constraints;
 }
 
-// constraints for each sampled u value along spline
-std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::array<WheelKinematics, 8>& kinematics, const PreparedDriveDynamics& dynamics, const PreparedSpline& spline, 
-    const PreparedHeadingProfile& headingSettings, const std::vector<double>& grid, const std::vector<double>* pathSpeedEstimates) {
-    const std::size_t sampleCount = grid.size();
-    std::vector<PathConstraintSample> samples;
-    samples.reserve(sampleCount);
-    std::vector<WheelPathCoefficients> wheelCoefficients;
-    std::vector<DrivePathVoltageCoefficients> driveVoltageCoefficients;
-    wheelCoefficients.reserve(sampleCount);
-    driveVoltageCoefficients.reserve(sampleCount);
+// prepare the coefficients shared by all timing passes
+std::vector<PathConstraintPoint> preparePathConstraintPoints(const std::array<WheelKinematics, 8>& kinematics, const PreparedDriveDynamics& dynamics,
+    const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const std::vector<double>& grid) {
+    std::vector<PathConstraintPoint> points;
+    points.reserve(grid.size());
 
     for (double u : grid) {
         const EvaluatedPathing sample = evaluatePathing(spline, u, headingSettings);
-        
-        // calculates and stores coefficients
-        wheelCoefficients.push_back(calculateWheelPathCoefficients(kinematics, sample));
-        driveVoltageCoefficients.push_back(calculateDrivePathVoltageCoefficients(dynamics, sample));
+        points.push_back({
+            u,
+            calculateWheelPathCoefficients(kinematics, sample),
+            calculateDrivePathVoltageCoefficients(dynamics, sample),
+        });
     }
 
-    // builds constraints 
+    return points;
+}
+
+// constraints for each sampled u value along spline
+std::vector<PathConstraintSample> samplePathConstraints(const DriveSettings& settings, const std::vector<PathConstraintPoint>& points, const std::vector<double>* pathSpeedEstimates) {
+    const std::size_t sampleCount = points.size();
+    std::vector<PathConstraintSample> samples;
+    samples.reserve(sampleCount);
+
     for (std::size_t i = 0; i < sampleCount; i++) {
-        const auto* previous = (i > 0) ? &wheelCoefficients[i - 1] : nullptr;
-        const auto* next = (i + 1 < sampleCount) ? &wheelCoefficients[i + 1] : nullptr;
+        const auto& point = points[i];
+        const auto* previous = (i > 0) ? &points[i - 1].wheelCoefficients : nullptr;
+        const auto* next = (i + 1 < sampleCount) ? &points[i + 1].wheelCoefficients : nullptr;
 
         // using previous planned speed if available to edit the voltage split
         double speedEstimate = -1.0; // no estimate
-        if (pathSpeedEstimates != nullptr && static_cast<std::size_t>(i) < pathSpeedEstimates->size()) {
+        if (pathSpeedEstimates != nullptr && i < pathSpeedEstimates->size()) {
             speedEstimate = (*pathSpeedEstimates)[i];
         }
 
-        samples.push_back({grid[i], calculatePathConstraints(settings, wheelCoefficients[i], driveVoltageCoefficients[i], speedEstimate, previous, next)});
+        samples.push_back({
+            point.u,
+            calculatePathConstraints(settings, point.wheelCoefficients, point.voltageCoefficients, speedEstimate, previous, next),
+        });
     }
 
     return samples;

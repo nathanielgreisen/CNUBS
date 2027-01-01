@@ -35,7 +35,7 @@ Ordered from what needs to be done first to done last
         - acceleration and timing smoothness [Y]
         - add limits validation during interval (instead of just endpoints) [Y]
     - Add wheel backlash and tuned transition speed to robot model [N]
-    - Fix TVLQR corrections so they cannot exceed current limits [N]
+    - Fix TVLQR corrections so they cannot exceed current limits [Y]
     - Account for differing weights on each motor (if center of gravity is not centered) [N]
 
 - Frontend
@@ -54,27 +54,29 @@ Ordered from what needs to be done first to done last
 ## Motion Backend TODO
 
 - CNUBS [N]
-    - Add heading transition per spline [Y]
-    - Condense heading files for clarity [Y]
-    - Add ability to handle frontend flagging [Y]
     - Add ability to wait or slow down at specific times [N]
 
 - TOPP-RA [N]
-    - Add ability to have different robot model for each robot [Y]
-    - Ability to pass robot model settings to the frontend [Y]
     - Add wheel backlash and tuned transition speed to robot model [N]
     - Improve error correction use and descriptions [N]
+
+- TVLQR [N]
+    - Account for differing weights on each motor (if center of gravity is not centered) [N]
+    - Reorganize files to clearly and cleanly pass between different files (traceability) [N]
+
+- Finished [Y]
+    - Add heading transition per spline [Y]
+    - Condense heading files for clarity [Y]
+    - Add ability to handle frontend flagging [Y]
+    - Add ability to have different robot model for each robot [Y]
+    - Ability to pass robot model settings to the frontend [Y]
     - Decipher which gaps and bugs actually exist in codebase from noteslist [Y]
     - Fix general TOPP-RA bugs [Y]
         - acceleration and timing smoothness [Y]
         - add limits validation during interval (instead of just endpoints) [Y]
-
-- TVLQR [N]
     - Combine the robot model [Y]
-    - Account for differing weights on each motor (if center of gravity is not centered) [N]
-    - Fix TVLQR corrections so they cannot exceed current limits [N]
-    - Reorganize files to clearly and cleanly pass between different files (traceability) [N]
-    
+    - Fix TVLQR corrections so they cannot exceed current limits [Y]
+
 
 ## CNUBS Frontend TODO
 
