@@ -1,6 +1,5 @@
 #pragma once
 #include "driveSettings.h"
-#include "TVLQR/robotModel.h"
 #include <vector>
 #include <array>
 

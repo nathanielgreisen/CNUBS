@@ -1,5 +1,5 @@
 #pragma once
-#include "robotModel.h"
+#include "TOPP-RA/driveSettings.h"
 
 // Continuous model (how quickly the error changes)
 

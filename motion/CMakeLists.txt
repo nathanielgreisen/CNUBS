@@ -34,7 +34,6 @@ add_library(cnubs_motion STATIC
     src/TOPP-RA/timeParameterization.cpp
     src/TOPP-RA/trajectory.cpp
 
-    src/TVLQR/robotModel.cpp
     src/TVLQR/linearization.cpp
     src/TVLQR/discretization.cpp
     src/TVLQR/TVLQR.cpp

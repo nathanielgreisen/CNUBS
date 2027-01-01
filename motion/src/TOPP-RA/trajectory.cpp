@@ -1,6 +1,6 @@
 #include "trajectory.h"
 #include "timeParameterization.h"
-#include "TVLQR/robotModel.h"
+#include "driveSettings.h"
 #include "TVLQR/TVLQR.h"
 #include "passes.h"
 #include <cmath>
@@ -673,7 +673,7 @@ PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs) {
     return prepareSamples(samplePeriodMs, makeDefaultRobotConfig());
 }
 
-// starts TOPP-RA computations and passes data to helper function to find the final sample count (PASSED to frontend)
+//& starts TOPP-RA computations and passes data to helper function to find the final sample count (PASSED to frontend)
 PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs, const RobotConfig& config) {    
     if (!activePath) {
         return PlanningError::NoActivePath;
@@ -690,7 +690,7 @@ PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs, const RobotCon
     );
 }
 
-// returns single prepared sample by index (PASSED to frontend)
+//& returns single prepared sample by index (PASSED to frontend)
 TrajectoryReferenceSample getSample(std::size_t index) {
     return activeSamples.at(index);
 }
