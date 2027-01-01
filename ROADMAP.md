@@ -9,7 +9,7 @@ Ordered from what needs to be done first to done last
     - Condense heading files for clarity [Y]
     - Combine the robot model [Y]
     - Add ability to have different robot model for each robot [Y]
-    - Ability to pass robot model settings to the frontend [N]
+    - Ability to pass robot model settings to the frontend [Y]
 
 - Frontend
     - Continue Flagging Tab [N]
@@ -18,7 +18,7 @@ Ordered from what needs to be done first to done last
 ### Dec 20th - 26th
 
 - Backend
-    - Add ability to handle frontend flagging [N]
+    - Add ability to handle frontend flagging [Y]
     - Add ability to wait or slow down at specific times [N]
     - Reorganize files to clearly and cleanly pass between different files (traceability) [N]
     - Improve error correction use and descriptions [N]
@@ -56,12 +56,12 @@ Ordered from what needs to be done first to done last
 - CNUBS [N]
     - Add heading transition per spline [Y]
     - Condense heading files for clarity [Y]
-    - Add ability to handle frontend flagging [N]
+    - Add ability to handle frontend flagging [Y]
     - Add ability to wait or slow down at specific times [N]
 
 - TOPP-RA [N]
     - Add ability to have different robot model for each robot [Y]
-    - Ability to pass robot model settings to the frontend [N]
+    - Ability to pass robot model settings to the frontend [Y]
     - Add wheel backlash and tuned transition speed to robot model [N]
     - Improve error correction use and descriptions [N]
     - Decipher which gaps and bugs actually exist in codebase from noteslist [Y]

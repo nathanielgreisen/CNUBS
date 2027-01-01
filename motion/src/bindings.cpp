@@ -25,6 +25,23 @@ namespace {
         py::arg("spline"),
         py::arg("heading"));
     }
+
+    FunctionArgument readFunctionArgument(py::handle value) {
+        if (py::isinstance<py::bool_>(value)) {
+            return py::cast<bool>(value);
+        }
+        if (py::isinstance<py::int_>(value)) {
+            return py::cast<std::int64_t>(value);
+        }
+        if (py::isinstance<py::float_>(value)) {
+            return py::cast<double>(value);
+        }
+        if (py::isinstance<py::str>(value)) {
+            return py::cast<std::string>(value);
+        }
+
+        throw py::type_error("Function arguments must be bool, int, float, or string");
+    }
 } 
 
 PYBIND11_MODULE(motion, m) {
@@ -80,15 +97,15 @@ PYBIND11_MODULE(motion, m) {
     m.def("evaluateSinglePoint", 
     [](const PreparedSpline& spline, float u) {
         return evaluateSpline(spline, u, 0).values[0];
-      }, 
-      py::arg("spline"), py::arg("u"));
+    },
+    py::arg("spline"), py::arg("u"));
 
     // slight rework of evaluateSpline() to return a vector of Point objects instead of a SplineResult struct
     m.def("evaluateSplineDerivative",
     [](const PreparedSpline& spline, float u) {
         return evaluateSpline(spline, u, 1).values[1];
-       },
-       py::arg("spline"), py::arg("u"));
+    },
+    py::arg("spline"), py::arg("u"));
 
     // ConstantHeadingSetting struct from heading.h
     py::class_<ConstantHeadingSetting>(m, "ConstantHeadingSetting")
@@ -132,12 +149,56 @@ PYBIND11_MODULE(motion, m) {
     },
     py::arg("spline"), py::arg("ranges"));
 
+    m.def("setFunctionFlags", [](const py::dict& flags) {
+        std::vector<FunctionMarker> markers;
+
+        for (const auto& [key, value] : flags) {
+            const auto data = py::cast<py::dict>(value);
+            const auto entries = data["functions"].cast<py::list>();
+            FunctionMarker marker{py::cast<int>(key) / 100.0, {}};
+
+            for (const auto& entry : entries) {
+                const auto record = py::cast<py::dict>(entry);
+                TrajectoryFunction function{
+                    record["id"].cast<std::int64_t>(),
+                    record["function"].cast<std::string>(),
+                    {}
+                };
+
+                const auto args = record["args"].cast<py::dict>();
+                for (const auto& [name, arg] : args) {
+                    function.args.emplace_back(py::cast<std::string>(name), readFunctionArgument(arg));
+                }
+                marker.functions.push_back(std::move(function));
+            }
+
+            markers.push_back(std::move(marker));
+        }
+
+        setFunctionFlags(std::move(markers));
+    }, py::arg("flags"));
+
     py::class_<TrajectoryReferenceSample>(m, "TrajectoryReferenceSample")
        .def_readonly("time_ms", &TrajectoryReferenceSample::time_ms)
        .def_readonly("nominal_state", &TrajectoryReferenceSample::nominal_state)
        .def_readonly("nominal_voltage", &TrajectoryReferenceSample::nominal_voltage)
        .def_readonly("feedback_gain", &TrajectoryReferenceSample::feedbackGain)
-       .def_readonly("correction_cost", &TrajectoryReferenceSample::correctionCost);
+       .def_readonly("correction_cost", &TrajectoryReferenceSample::correctionCost)
+       .def_property_readonly("functions", [](const TrajectoryReferenceSample& sample) {
+            py::list functions;
+            for (const auto& function : sample.functions) {
+                py::dict args;
+                for (const auto& [name, value] : function.args) {
+                    args[py::str(name)] = py::cast(value);
+                }
+                py::dict record;
+                record["id"] = function.id;
+                record["function"] = function.function;
+                record["args"] = std::move(args);
+                functions.append(std::move(record));
+            }
+            return functions;
+       });
 
     m.def("prepareSamples", [](std::uint32_t samplePeriodMs, const RobotConfig* config) {
         const auto result = config ? prepareSamples(samplePeriodMs, *config) : prepareSamples(samplePeriodMs);

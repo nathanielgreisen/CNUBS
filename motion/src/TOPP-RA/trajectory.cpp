@@ -9,6 +9,7 @@
 #include <utility>
 #include <limits>
 #include <algorithm>
+#include <iterator>
 
 namespace {
     using TimeLawResult = std::variant<ParameterTimeLaw, PlanningError>;
@@ -19,6 +20,7 @@ namespace {
     struct ActivePath {
         PreparedSpline spline;
         PreparedHeadingProfile heading;
+        std::vector<FunctionMarker> functionMarkers;
     };
     std::optional<ActivePath> activePath;
 
@@ -476,9 +478,32 @@ namespace {
         return std::move(best.timeLaw);
     }
 
+    // Finds the closest sample by time, choosing the later sample on a tie.
+    std::size_t findClosestSample(const std::vector<TrajectoryReferenceSample>& samples, double arrivalMs, double durationMs) {
+        const auto terminal = std::prev(samples.end());
+
+        // Search the regular rows and use the terminal row if none is late enough.
+        const auto later = std::lower_bound(samples.begin(), terminal, arrivalMs, [](const TrajectoryReferenceSample& sample, double timeMs) {
+            return sample.time_ms < timeMs;
+        });
+
+        if (later == samples.begin()) {
+            return 0;
+        }
+
+        const auto earlier = std::prev(later);
+        const double laterTimeMs = later == terminal ? durationMs : later->time_ms;
+
+        if (arrivalMs - earlier->time_ms < laterTimeMs - arrivalMs) {
+            return static_cast<std::size_t>(earlier - samples.begin());
+        }
+
+        return static_cast<std::size_t>(later - samples.begin());
+    }
+
     // prepares the samples
     PrepareSamplesResult prepareSamplesForPath(const PreparedSpline& spline, const PreparedHeadingProfile& headingSettings, const RobotConfig& config, std::uint32_t samplePeriodMs,
-        double startingParameterSpeed, double endingParameterSpeed) {
+        double startingParameterSpeed, double endingParameterSpeed, const std::vector<FunctionMarker>& functionMarkers) {
         const auto& settings = config.drive;
 
         // clear any previously prepared samples
@@ -594,6 +619,19 @@ namespace {
                 }
             }
         }
+
+        // places the function markers into the sample that is returned to the frontend
+        for (const auto& marker : functionMarkers) {
+            const auto arrivalMs = timeLaw.timeAtU(marker.u);
+
+            if (!arrivalMs) {
+                return PlanningError::TimeLawEvaluationFailed;
+            }
+
+            const std::size_t index = findClosestSample(samples, *arrivalMs, timeLaw.duration());
+            auto& functions = samples[index].functions;
+            functions.insert(functions.end(), marker.functions.begin(), marker.functions.end());
+        }
         
         activeSamples = std::move(samples);
         return activeSamples.size();
@@ -602,7 +640,7 @@ namespace {
 
 // prepares and stores the heading ranges with their spline
 void setActivePath(const PreparedSpline& spline, const std::vector<HeadingRangeSetting>& ranges) {
-    activePath = ActivePath{spline, prepareHeadingProfile(spline, ranges)};
+    activePath = ActivePath{spline, prepareHeadingProfile(spline, ranges), {}};
     activeSamples.clear();
 }
 
@@ -614,6 +652,15 @@ void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading)
     );
 
     setActivePath(spline, std::vector<HeadingRangeSetting>{{1.0, mode}});
+}
+
+// Replaces the active path's flags in ascending u order.
+void setFunctionFlags(std::vector<FunctionMarker> markers) {
+    std::stable_sort(markers.begin(), markers.end(), [](const FunctionMarker& left, const FunctionMarker& right) {
+        return left.u < right.u;
+    });
+
+    activePath->functionMarkers = std::move(markers);
 }
 
 // TODO: this is not needed once Nathan implements the two-robot model in the frontend
@@ -633,7 +680,8 @@ PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs, const RobotCon
         config,
         samplePeriodMs,
         0.0, // starting parameter speed
-        0.0  // ending parameter speed
+        0.0, // ending parameter speed
+        activePath->functionMarkers
     );
 }
 

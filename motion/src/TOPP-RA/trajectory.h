@@ -5,6 +5,22 @@
 #include <cstdint>
 #include <optional>
 #include <vector>
+#include <string>
+#include <utility>
+
+// function flagging types
+using FunctionArgument = std::variant<bool, std::int64_t, double, std::string>;
+
+struct TrajectoryFunction {
+    std::int64_t id;
+    std::string function;
+    std::vector<std::pair<std::string, FunctionArgument>> args;
+};
+
+struct FunctionMarker {
+    double u;
+    std::vector<TrajectoryFunction> functions;
+};
 
 struct TrajectoryReferenceSample {
     std::uint32_t time_ms; // milliseconds
@@ -17,6 +33,8 @@ struct TrajectoryReferenceSample {
     std::optional<std::array<std::array<double, 6>, 8>> feedbackGain;    
 
     std::optional<std::array<std::array<double, 8>, 8>> correctionCost;
+
+    std::vector<TrajectoryFunction> functions;
 };
 
 // error types
@@ -47,6 +65,7 @@ using PrepareSamplesResult = std::variant<std::size_t, PlanningError>;
 // combines spline data and heading settings or heading ranges
 void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading);
 void setActivePath(const PreparedSpline& spline, const std::vector<HeadingRangeSetting>& ranges);
+void setFunctionFlags(std::vector<FunctionMarker> markers);
 
 // prepares and saves samples; returns their final count
 PrepareSamplesResult prepareSamples(std::uint32_t samplePeriodMs); //TODO: will be deleted

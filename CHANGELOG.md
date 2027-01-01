@@ -10,6 +10,7 @@
     - The backend now has individual robot configurations for both big and small robots. 
 - Fixed mid-segment constraint checks. Instead of only checking the constraints at the endpoints of a constant number of intervals per spline, the system now creates a dynamic grid based on the shape and length of the spline to create nonuniform intervals that are then checked within the interval and at the endpoints. 
 - Added "About" menu, where users can view current version and see some basic links
+- Added backend ability to handle function flagging which returns the specific functions for each interval requested in getSamples()
 
 ## 1.2.1
 

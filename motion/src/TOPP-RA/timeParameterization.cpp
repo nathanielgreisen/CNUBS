@@ -128,3 +128,29 @@ std::optional<ParameterState> ParameterTimeLaw::evaluate(double timeMs) const {
 
     return state;
 }
+
+// takes u value and converts it to the corresponding time value (milliseconds)
+std::optional<double> ParameterTimeLaw::timeAtU(double u) const {
+    // check input validity
+    if (!std::isfinite(u) || u < parameters.front() || u > parameters.back()) {
+        return std::nullopt;
+    }
+
+    const auto upper = std::lower_bound(parameters.begin(), parameters.end(), u);
+    const std::size_t upperIndex = static_cast<std::size_t>(upper - parameters.begin());
+
+    // Return the stored timestamp for an exact grid match.
+    if (*upper == u) {
+        return timestamps[upperIndex];
+    }
+
+    // Find the interval containing u.
+    const std::size_t lowerIndex = upperIndex - 1;
+    const double deltaU = u - parameters[lowerIndex];
+    const double fraction = deltaU / (parameters[upperIndex] - parameters[lowerIndex]);
+    const double startSpeed = std::sqrt(squaredSpeeds[lowerIndex]);
+    const double markerSpeed = std::sqrt(std::lerp(squaredSpeeds[lowerIndex], squaredSpeeds[upperIndex], fraction));
+
+    // return the final time value for the corresponding u value
+    return timestamps[lowerIndex] + 2000.0 * deltaU / (startSpeed + markerSpeed);
+}
