@@ -1,5 +1,4 @@
 #include "pathing.h"
-#include <variant>
 
 // evaluates the spline and heading at u for a heading profile with multiple ranges
 EvaluatedPathing evaluatePathing(const PreparedSpline& spline, double u, const PreparedHeadingProfile& profile) {

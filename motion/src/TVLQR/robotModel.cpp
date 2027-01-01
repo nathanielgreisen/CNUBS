@@ -31,7 +31,7 @@ std::optional<PreparedDriveDynamics> prepareDriveDynamics(const DriveSettings& d
         return std::nullopt;
     }
 
-    // calculates how each motor share the work to produce the desired force and torque
+    // calculates how each motor shares the work to produce the desired force and torque
     const auto torqueAllocation = wheelMap.transpose().completeOrthogonalDecomposition();
 
     // check validity

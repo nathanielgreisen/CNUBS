@@ -7,7 +7,7 @@
 // final gain matrix returned to frontend
 using FeedbackGainMatrix = Eigen::Matrix<double, 8, 6>;
 
-// stores the voltages weights for all eight drive motors
+// stores the voltage weights for all eight drive motors
 using VoltageCostMatrix = Eigen::Matrix<double, 8, 8>;
 
 struct TVLQRWeights {
@@ -34,5 +34,5 @@ struct TVLQRInterval {
     double durationSeconds;
 };
 
-std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel& model, const StateMatrix& nextCostToGo, const StateMatrix& statecost, const VoltageCostMatrix& voltageCost);
+std::optional<RiccatiStepResult> calculateRiccatiStep(const DiscreteLinearModel& model, const StateMatrix& nextCostToGo, const StateMatrix& stateCost, const VoltageCostMatrix& voltageCost);
 std::optional<std::vector<TVLQRIntervalResult>> calculateTVLQRGains(std::span<const TVLQRInterval> intervals, const TVLQRWeights& weights);

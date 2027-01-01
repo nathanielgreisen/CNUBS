@@ -188,7 +188,7 @@ namespace {
             // creates temporary storage for the eight motor voltages for limit validation
             std::array<double, 8> heldVoltage;
             for (std::size_t i = 0; i < heldVoltage.size(); ++i) {
-                // Match the frontend's three-decimal rounding and TRJ1's float storage.
+                // matches the frontend's three-decimal rounding and TRJ2's float storage
                 heldVoltage[i] = static_cast<float>(
                     std::nearbyint(rows[heldIndex].nominal_voltage[i] * 1000.0) / 1000.0);
             }
@@ -432,7 +432,7 @@ namespace {
                 break;
             }
 
-            // accesses new plan and saves both plans durations for comparison 
+            // accesses new plan and saves both plan durations for comparison
             PlanPass& candidate = std::get<PlanPass>(nextPass);
             const double previousDuration = best.timeLaw.duration();
             const double candidateDuration = candidate.timeLaw.duration();
@@ -478,15 +478,16 @@ namespace {
         return std::move(best.timeLaw);
     }
 
-    // Finds the closest sample by time, choosing the later sample on a tie.
+    // helper for finding the closest existing index row
     std::size_t findClosestSample(const std::vector<TrajectoryReferenceSample>& samples, double arrivalMs, double durationMs) {
         const auto terminal = std::prev(samples.end());
 
-        // Search the regular rows and use the terminal row if none is late enough.
+        // finds the right endpoint of the desired interval
         const auto later = std::lower_bound(samples.begin(), terminal, arrivalMs, [](const TrajectoryReferenceSample& sample, double timeMs) {
             return sample.time_ms < timeMs;
         });
 
+        // if later is the first sample, there is no previous sample to compare against
         if (later == samples.begin()) {
             return 0;
         }
@@ -494,10 +495,12 @@ namespace {
         const auto earlier = std::prev(later);
         const double laterTimeMs = later == terminal ? durationMs : later->time_ms;
 
+        // rounds down
         if (arrivalMs - earlier->time_ms < laterTimeMs - arrivalMs) {
             return static_cast<std::size_t>(earlier - samples.begin());
         }
 
+        // rounds up
         return static_cast<std::size_t>(later - samples.begin());
     }
 
@@ -654,12 +657,14 @@ void setActivePath(const PreparedSpline& spline, const HeadingSettings& heading)
     setActivePath(spline, std::vector<HeadingRangeSetting>{{1.0, mode}});
 }
 
-// Replaces the active path's flags in ascending u order.
+// fills active path function type with sorted markers
 void setFunctionFlags(std::vector<FunctionMarker> markers) {
+    // sorts the flags by incoming u value (chronological order)
     std::stable_sort(markers.begin(), markers.end(), [](const FunctionMarker& left, const FunctionMarker& right) {
         return left.u < right.u;
     });
 
+    // updates active path with the sorted markers
     activePath->functionMarkers = std::move(markers);
 }
 

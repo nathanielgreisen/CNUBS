@@ -139,12 +139,12 @@ std::optional<double> ParameterTimeLaw::timeAtU(double u) const {
     const auto upper = std::lower_bound(parameters.begin(), parameters.end(), u);
     const std::size_t upperIndex = static_cast<std::size_t>(upper - parameters.begin());
 
-    // Return the stored timestamp for an exact grid match.
+    // if the u value is an exact grid match
     if (*upper == u) {
         return timestamps[upperIndex];
     }
 
-    // Find the interval containing u.
+    // find the interval containing the u value
     const std::size_t lowerIndex = upperIndex - 1;
     const double deltaU = u - parameters[lowerIndex];
     const double fraction = deltaU / (parameters[upperIndex] - parameters[lowerIndex]);
